@@ -139,6 +139,7 @@ function ScopedLeadershipWorkspace() {
   const [termResults, setTermResults] = useState<any[]>([]);
   const [termResultsLoading, setTermResultsLoading] = useState(false);
   const [termResultsError, setTermResultsError] = useState<string | null>(null);
+  const [termResultEvents, setTermResultEvents] = useState<any[]>([]);
   const [termResultActionLoading, setTermResultActionLoading] = useState(false);
 
   useEffect(() => {
@@ -599,8 +600,22 @@ function ScopedLeadershipWorkspace() {
       if (resultsResponse.error) {
         setTermResultsError(resultsResponse.error.message || "Term results could not be loaded.");
         setTermResults([]);
+        setTermResultEvents([]);
       } else {
         setTermResults(resultsResponse.data ?? []);
+        const eventsResponse = await db.from("school_term_result_events")
+          .select("id,event_type,grade_label,subject_name,reason,created_at")
+          .eq("school_id", schoolId)
+          .eq("term_id", selectedResultTermId)
+          .order("created_at", { ascending: false })
+          .limit(100);
+        if (cancelled) return;
+        if (eventsResponse.error) {
+          setTermResultsError(eventsResponse.error.message || "Result history could not be loaded.");
+          setTermResultEvents([]);
+        } else {
+          setTermResultEvents(eventsResponse.data ?? []);
+        }
       }
       setTermResultsLoading(false);
     };
@@ -636,6 +651,61 @@ function ScopedLeadershipWorkspace() {
       else setTermResults(refreshed ?? []);
     }
     setTermResultActionLoading(false);
+  };
+
+  const reopenTermResult = async (result: any) => {
+    const reason = window.prompt("Explain why this published result must be corrected (10–1000 characters):");
+    if (reason === null) return;
+    if (reason.trim().length < 10 || reason.trim().length > 1000) {
+      toast.error("Enter a correction reason between 10 and 1000 characters.");
+      return;
+    }
+    if (!window.confirm("Reopen this published subject result? Students and connected parents will no longer see it until it is recalculated and published again.")) return;
+    setTermResultActionLoading(true);
+    const { error } = await db.rpc("school_reopen_term_result", {
+      p_result_id: result.id,
+      p_reason: reason.trim(),
+    });
+    if (error) {
+      toast.error(error.message || "The result could not be reopened.");
+    } else {
+      toast.success("Result reopened. Recalculate and publish it again after correcting the source marks.");
+      const [resultsResponse, eventsResponse] = await Promise.all([
+        db.from("school_term_results")
+          .select("id,term_id,student_membership_id,section_id,grade_label,subject_name,average_score,letter_grade,rank_position,overall_average_score,overall_rank_position,status,calculated_at,published_at")
+          .eq("school_id", schoolId).eq("term_id", selectedResultTermId)
+          .order("grade_label").order("section_id").order("subject_name"),
+        db.from("school_term_result_events")
+          .select("id,event_type,grade_label,subject_name,reason,created_at")
+          .eq("school_id", schoolId).eq("term_id", selectedResultTermId)
+          .order("created_at", { ascending: false }).limit(100),
+      ]);
+      if (resultsResponse.error) setTermResultsError(resultsResponse.error.message);
+      else setTermResults(resultsResponse.data ?? []);
+      if (eventsResponse.error) setTermResultsError(eventsResponse.error.message);
+      else setTermResultEvents(eventsResponse.data ?? []);
+    }
+    setTermResultActionLoading(false);
+  };
+
+  const exportDivisionResultsCsv = () => {
+    if (!termResults.length) return toast.error("There are no division results to export.");
+    const columns = ["Student", "Grade", "Section", "Subject", "Average", "Letter grade", "Subject rank", "Overall average", "Overall rank", "Status"];
+    const quote = (value: unknown) => '"' + String(value ?? "").replace(/"/g, '""') + '"';
+    const rows = termResults.map((item) => {
+      const section = sections.find((entry) => entry.id === item.section_id);
+      return [memberName(item.student_membership_id), item.grade_label, section?.section_name ?? "", item.subject_name,
+        item.average_score, item.letter_grade, item.rank_position, item.overall_average_score, item.overall_rank_position, item.status];
+    });
+    const csv = [columns, ...rows].map((row) => row.map(quote).join(",")).join("\r\n");
+    const url = window.URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "division-results-" + selectedResultTermId + ".csv";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.URL.revokeObjectURL(url);
   };
 
   const studentTermSummaries = (() => {
@@ -1046,7 +1116,7 @@ function ScopedLeadershipWorkspace() {
       <div className="space-y-5">
         <SchoolPageHeading title="Academic results & publication" description={`Review academic results for your ${divisionInfo?.coverage || scopeLabel} division after teachers have recorded and submitted their marks.`} />
         <SchoolPanel title="Select academic term" description="Only results belonging to your assigned division are available in this workspace.">
-          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-end">
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto] sm:items-end">
             <label className="text-xs font-medium text-slate-600">Academic term
               <select value={selectedResultTermId} onChange={(event) => setSelectedResultTermId(event.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800">
                 <option value="">Choose term</option>
@@ -1055,6 +1125,7 @@ function ScopedLeadershipWorkspace() {
             </label>
             <button type="button" onClick={() => void runTermResultAction("calculate")} disabled={!selectedResultTermId || termResultActionLoading} className="rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{termResultActionLoading ? "Processing…" : "Calculate / refresh"}</button>
             <button type="button" onClick={() => void runTermResultAction("publish")} disabled={!canPublish || termResultActionLoading} className="rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-800 disabled:opacity-50">Publish division results</button>
+            <button type="button" onClick={exportDivisionResultsCsv} disabled={!termResults.length} className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 disabled:opacity-50">Export CSV</button>
           </div>
           {selectedTerm && <p className="mt-2 text-xs text-slate-500">{selectedTerm.starts_on} – {selectedTerm.ends_on} · {termResults.length} subject result records</p>}
         </SchoolPanel>
@@ -1071,7 +1142,10 @@ function ScopedLeadershipWorkspace() {
           ) : <SchoolEmptyState title={selectedTerm ? "No calculated results for this division" : "Choose an academic term"} description={selectedTerm ? "After teachers submit marks and required academic reviews are complete, calculate term results to preview averages and ranks." : "Select a term to review your division's academic results."} />}
         </SchoolPanel>
         <SchoolPanel title="Subject results" description="Subject averages and ranks use approved teacher marks and the school's configured grading weights.">
-          {termResults.length ? <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Student</th><th className="pb-2">Grade / section</th><th className="pb-2">Subject</th><th className="pb-2">Average</th><th className="pb-2">Letter</th><th className="pb-2">Subject rank</th><th className="pb-2">Status</th></tr></thead><tbody className="divide-y divide-slate-100">{termResults.map((item) => <tr key={item.id}><td className="py-3 font-medium text-slate-800">{memberName(item.student_membership_id)}</td><td className="py-3 text-slate-600">{item.grade_label} · {sectionName(item.section_id)}</td><td className="py-3 text-slate-600">{item.subject_name}</td><td className="py-3 tabular-nums text-slate-700">{item.average_score === null ? "—" : Number(item.average_score).toFixed(2) + "%"}</td><td className="py-3 text-slate-600">{item.letter_grade || "—"}</td><td className="py-3 tabular-nums text-slate-600">{item.rank_position ? "#" + item.rank_position : "—"}</td><td className="py-3"><SchoolStatus value={item.status} /></td></tr>)}</tbody></table></div> : <SchoolEmptyState title="No subject results yet" description="Calculated teacher-mark results will appear here." />}
+          {termResults.length ? <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Student</th><th className="pb-2">Grade / section</th><th className="pb-2">Subject</th><th className="pb-2">Average</th><th className="pb-2">Letter</th><th className="pb-2">Subject rank</th><th className="pb-2">Status</th><th className="pb-2">Correction</th></tr></thead><tbody className="divide-y divide-slate-100">{termResults.map((item) => <tr key={item.id}><td className="py-3 font-medium text-slate-800">{memberName(item.student_membership_id)}</td><td className="py-3 text-slate-600">{item.grade_label} · {sectionName(item.section_id)}</td><td className="py-3 text-slate-600">{item.subject_name}</td><td className="py-3 tabular-nums text-slate-700">{item.average_score === null ? "—" : Number(item.average_score).toFixed(2) + "%"}</td><td className="py-3 text-slate-600">{item.letter_grade || "—"}</td><td className="py-3 tabular-nums text-slate-600">{item.rank_position ? "#" + item.rank_position : "—"}</td><td className="py-3"><SchoolStatus value={item.status} /></td><td className="py-3">{item.status === "published" ? <button type="button" onClick={() => void reopenTermResult(item)} disabled={termResultActionLoading} className="rounded-md border border-amber-300 px-2.5 py-1.5 text-xs font-semibold text-amber-800 disabled:opacity-50">Reopen</button> : <span className="text-xs text-slate-400">—</span>}</td></tr>)}</tbody></table></div> : <SchoolEmptyState title="No subject results yet" description="Calculated teacher-mark results will appear here." />}
+        </SchoolPanel>
+        <SchoolPanel title="Publication & correction history" description="Every calculation, publication, and reopening is recorded with its before-and-after state.">
+          {termResultEvents.length ? <div className="space-y-2">{termResultEvents.map((event) => <div key={event.id} className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-slate-100 p-3"><div><p className="text-sm font-semibold capitalize text-slate-800">{event.event_type} · {event.subject_name}</p><p className="mt-1 text-xs text-slate-500">{event.grade_label} · {new Date(event.created_at).toLocaleString()}</p>{event.reason && <p className="mt-2 text-sm text-slate-600">Reason: {event.reason}</p>}</div><SchoolStatus value={event.event_type} /></div>)}</div> : <SchoolEmptyState title="No result history yet" description="Calculation and publication events will appear here after the first result workflow action." />}
         </SchoolPanel>
         <SchoolPanel title="Publication rules"><p className="text-sm leading-6 text-slate-600">Calculation uses existing assessment-category weights, approved teacher assessments and marks, required-category policy, grade scales and rank scope. Publication is blocked while any subject result in your division is incomplete. Once published, student and linked parent portals can read the published results. This workspace cannot publish another division's results.</p></SchoolPanel>
       </div>
@@ -1124,6 +1198,17 @@ function ScopedLeadershipWorkspace() {
         {can("view_attendance") && <SchoolMetric label="Attendance records" value={attendanceRecords.length} detail="Visible records" icon={CalendarCheck} />}
         {(can("view_academics") || can("review_assessments")) && <SchoolMetric label="Assessments" value={assessments.length} detail="Visible submissions" icon={ClipboardCheck} />}
       </div>
+      <SchoolPanel title="Academic results report" description="A division-only snapshot for the currently selected academic term.">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-slate-500">{resultTerms.find((term) => term.id === selectedResultTermId)?.name || "No term selected"}</p>
+          <button type="button" onClick={exportDivisionResultsCsv} disabled={!termResults.length} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50">Export results CSV</button>
+        </div>
+        {termResults.length ? <div className="grid gap-3 sm:grid-cols-3">
+          <SchoolMetric label="Published subject results" value={termResults.filter((item) => item.status === "published").length} detail="Officially released" icon={FileBarChart} />
+          <SchoolMetric label="Incomplete subject results" value={termResults.filter((item) => item.status === "incomplete").length} detail="Need mark or grading follow-up" icon={RefreshCw} />
+          <SchoolMetric label="Average subject score" value={(() => { const scores = termResults.filter((item) => item.average_score !== null); return scores.length ? (scores.reduce((sum, item) => sum + Number(item.average_score), 0) / scores.length).toFixed(2) + "%" : "—"; })()} detail="Across calculated rows in this division" icon={ClipboardCheck} />
+        </div> : <SchoolEmptyState title="No term results to report" description="Select a term and calculate results to populate the division report." />}
+      </SchoolPanel>
       <SchoolPanel title="Reporting boundary"><p className="text-sm leading-6 text-slate-600">These figures are scoped to the records your appointment can read. They are not school-wide totals unless your appointment covers the whole school.</p></SchoolPanel>
     </div>
   );

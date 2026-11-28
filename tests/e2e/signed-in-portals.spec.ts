@@ -641,6 +641,8 @@ test('Division Director can access scoped student enrollment and results publica
   await page.getByRole('button', { name: 'Results & Publication', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Academic results & publication' })).toBeVisible();
   await expect(page.getByLabel('Academic term')).toContainText('CI Term 1');
+  await expect(page.getByRole('heading', { name: 'Publication & correction history' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Export CSV', exact: true })).toBeVisible();
 
   if ((page.viewportSize()?.width ?? 1440) < 1024) {
     await page.getByRole('button', { name: 'Open navigation' }).click();
