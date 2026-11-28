@@ -14,8 +14,8 @@ import SchoolManagerTimetableCalendarWorkspace from "@/components/school/SchoolM
 import SchoolManagerParentCommunicationsWorkspace from "@/components/school/SchoolManagerParentCommunicationsWorkspace";
 import SchoolManagerStaffSupportWorkspace from "@/components/school/SchoolManagerStaffSupportWorkspace";
 import SchoolManagerContentGovernanceWorkspace from "@/components/school/SchoolManagerContentGovernanceWorkspace";
+import SchoolManagerReportsWorkspace from "@/components/school/SchoolManagerReportsWorkspace";
 import SchoolManagerStudentProfile from "@/components/school/SchoolManagerStudentProfile";
-import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import {
   SchoolPageHeading, SchoolMetric, SchoolPanel, SchoolStatus, SchoolEmptyState,
   SchoolPrimaryButton, SchoolSecondaryButton, SchoolField,
@@ -90,7 +90,6 @@ export default function SchoolManagerPortal() {
   const [formError, setFormError] = useState<string | null>(null);
   const [studentSearch, setStudentSearch] = useState("");
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
-  const [reportGradeFilter, setReportGradeFilter] = useState("all");
   const [financeInvoiceFilter, setFinanceInvoiceFilter] = useState<"all" | "outstanding" | "overdue" | "paid">("all");
   const [studentStatusFilter, setStudentStatusFilter] = useState("all");
   const [studentActionId, setStudentActionId] = useState<string | null>(null);
@@ -1838,61 +1837,6 @@ export default function SchoolManagerPortal() {
     );
   };
 
-  const renderReports = () => {
-    const gradeCounts = students.reduce((acc: Record<string, number>, student) => {
-      const grade = student.grade_label || "Unassigned";
-      acc[grade] = (acc[grade] || 0) + 1;
-      return acc;
-    }, {});
-    const enrollmentData = (Object.entries(gradeCounts) as [string, number][]).map(([grade, count]) => ({ grade, students: count })).sort((a, b) => a.grade.localeCompare(b.grade));
-    const staffData = [
-      { name: "Teachers", value: teachers.length },
-      { name: "Finance", value: activeMembers.filter((member) => member.school_role === "finance").length },
-      { name: "School admins", value: activeMembers.filter((member) => member.school_role === "admin").length },
-    ].filter((item) => item.value > 0);
-    const selectedStudents = reportGradeFilter === "all" ? [] : students.filter((student) => (student.grade_label || "Unassigned") === reportGradeFilter);
-    const activeInvoices = invoices.filter((invoice) => Number(invoice.balance || 0) > 0);
-    const balancesByCurrency = activeInvoices.reduce((acc: Record<string, number>, invoice) => {
-      const currency = invoice.currency || "ETB";
-      acc[currency] = (acc[currency] || 0) + Number(invoice.balance || 0);
-      return acc;
-    }, {});
-    return (
-      <div className="space-y-5">
-        <SchoolPageHeading title="Reports & analytics" description="Explore live school enrollment, staffing, and finance records. Select chart elements to drill into the underlying school records." action={<SchoolSecondaryButton onClick={() => { setReportGradeFilter("all"); void load(); }}><RefreshCw className="mr-2 h-4 w-4" />Refresh reports</SchoolSecondaryButton>} />
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
-          <div><p className="text-xs text-slate-500">Active enrollment</p><p className="text-xl font-bold text-slate-900">{students.length}</p></div>
-          <div className="h-9 w-px bg-slate-200" />
-          <div><p className="text-xs text-slate-500">Active staff</p><p className="text-xl font-bold text-slate-900">{staff.length}</p></div>
-          <div className="h-9 w-px bg-slate-200" />
-          <div><p className="text-xs text-slate-500">Suspended memberships</p><p className="text-xl font-bold text-slate-900">{members.filter((member) => member.status === "suspended").length}</p></div>
-          <div className="h-9 w-px bg-slate-200" />
-          <div><p className="text-xs text-slate-500">Recorded evaluations</p><p className="text-xl font-bold text-slate-900">{evaluations.length}</p></div>
-          <div className="h-9 w-px bg-slate-200" />
-          <div><p className="text-xs text-slate-500">Active fee structures</p><p className="text-xl font-bold text-slate-900">{feeStructures.filter((fee) => fee.active).length}</p></div>
-        </div>
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(280px,.7fr)]">
-          <SchoolPanel title="Enrollment distribution" description="Choose a bar to open the students in that grade.">
-            {enrollmentData.length ? <div className="h-[300px] w-full"><ResponsiveContainer width="100%" height="100%"><BarChart data={enrollmentData} margin={{ top: 12, right: 12, bottom: 12, left: 0 }} onClick={(event: any) => { const grade = event?.activePayload?.[0]?.payload?.grade; if (grade) setReportGradeFilter(String(grade)); }}><CartesianGrid strokeDasharray="3 3" vertical={false} /><XAxis dataKey="grade" tick={{ fontSize: 11 }} interval={0} angle={-20} textAnchor="end" height={58} /><YAxis allowDecimals={false} width={32} /><Tooltip cursor={{ fill: "#eff6ff" }} /><Bar dataKey="students" name="Students" fill="#2563eb" radius={[7, 7, 0, 0]} cursor="pointer" /></BarChart></ResponsiveContainer></div> : <SchoolEmptyState title="No enrollment data yet" description="The chart will populate from active school student memberships." />}
-          </SchoolPanel>
-          <SchoolPanel title="Staff composition" description="Active school memberships by staff role.">
-            {staffData.length ? <div className="h-[260px] w-full"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={staffData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={88} innerRadius={52} paddingAngle={3}>{staffData.map((entry, index) => <Cell key={entry.name} fill={["#1d4ed8", "#0f766e", "#d97706"][index % 3]} />)}</Pie><Tooltip /></PieChart></ResponsiveContainer><div className="flex flex-wrap justify-center gap-4 text-xs text-slate-600">{staffData.map((item) => <span key={item.name}>{item.name}: <strong>{item.value}</strong></span>)}</div></div> : <SchoolEmptyState title="No active staff records" description="Staff role distribution will appear when staff memberships are active." />}
-          </SchoolPanel>
-        </div>
-        {reportGradeFilter !== "all" && <SchoolPanel title={reportGradeFilter + " student roster"} description={selectedStudents.length + " active student records. Use a student profile for academic rank, attendance, marks, homework, and fee details."} action={<div className="flex gap-2"><SchoolSecondaryButton onClick={() => setReportGradeFilter("all")}>Clear filter</SchoolSecondaryButton><SchoolSecondaryButton onClick={() => setPage("students")}>Open directory</SchoolSecondaryButton></div>}>
-          {selectedStudents.length ? <div className="grid gap-2 sm:grid-cols-2">{selectedStudents.map((student) => <button key={student.id} type="button" onClick={() => { setSelectedStudentId(student.id); setPage("students"); }} className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 p-3 text-left hover:border-blue-200 hover:bg-blue-50/40"><span className="min-w-0"><span className="block truncate text-sm font-semibold text-slate-800">{profiles[student.user_id]?.name || student.school_username || "Student"}</span><span className="mt-1 block text-xs text-slate-500">ID {student.student_number || "not assigned"} · {sectionLabel(student.section_id)}</span></span><GraduationCap className="h-5 w-5 shrink-0 text-blue-700" /></button>)}</div> : <SchoolEmptyState title="No active students in this grade" description="Choose another grade in the chart." />}
-        </SchoolPanel>}
-        <div className="grid gap-4 md:grid-cols-2">
-          <SchoolPanel title="Outstanding balances" description="Open invoice balances, grouped by currency so unlike currencies are never combined.">
-            {Object.keys(balancesByCurrency).length ? <div className="space-y-3">{(Object.entries(balancesByCurrency) as [string, number][]).map(([currency, amount]) => <div key={currency} className="flex items-center justify-between rounded-lg bg-slate-50 p-3"><span className="text-sm font-medium text-slate-700">{currency}</span><span className="text-lg font-bold tabular-nums text-slate-900">{amount.toLocaleString()}</span></div>)}</div> : <SchoolEmptyState title="No outstanding invoice balances" description="Unpaid and partial invoices will appear here when recorded." />}
-          </SchoolPanel>
-          <SchoolPanel title="Explore a workflow" description="Reports are linked to the operational pages where the underlying records are managed.">
-            <div className="grid gap-2 sm:grid-cols-2">{[{ label: "Attendance", page: "attendance" }, { label: "Academic results", page: "academics" }, { label: "Fees & finance", page: "finance" }, { label: "Staff support", page: "staff-support" }].map((item) => <button key={item.page} type="button" onClick={() => setPage(item.page)} className="rounded-lg border border-slate-200 px-3 py-3 text-left text-sm font-semibold text-slate-700 hover:border-blue-200 hover:bg-blue-50/40">{item.label}<span className="mt-1 block text-xs font-normal text-slate-500">Open workflow →</span></button>)}</div>
-          </SchoolPanel>
-        </div>
-      </div>
-    );
-  };
 
   let content: React.ReactNode;
   switch (page) {
@@ -1912,7 +1856,7 @@ export default function SchoolManagerPortal() {
     case "content-governance": content = <SchoolManagerContentGovernanceWorkspace schoolId={schoolId} members={members} profiles={profiles} sections={sections} />; break;
     case "grading": content = renderGrading(); break;
     case "finance": content = renderFinance(); break;
-    case "reports": content = renderReports(); break;
+    case "reports": content = <SchoolManagerReportsWorkspace schoolId={schoolId} years={years} terms={terms} sections={sections} members={members} profiles={profiles} invoices={invoices} />; break;
     case "leadership": content = renderLeadership(); break;
     default: content = renderOverview();
   }
