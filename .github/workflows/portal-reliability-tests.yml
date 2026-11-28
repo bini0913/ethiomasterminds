@@ -81,6 +81,27 @@ jobs:
         with:
           version: 3.0.0
 
+      - name: Isolate Supabase database ports for CI
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          config = Path("supabase/config.toml")
+          contents = config.read_text()
+          if "[db]" in contents:
+              raise SystemExit("Unexpected existing [db] section; refusing to overwrite database configuration.")
+          marker = "[functions.ai-helper]"
+          if marker not in contents:
+              raise SystemExit("Could not find the expected Supabase config insertion point.")
+          contents = contents.replace(
+              marker,
+              "[db]\nport = 54332\nshadow_port = 54330\n\n" + marker,
+              1,
+          )
+          config.write_text(contents)
+          PY
+
       - name: Start isolated local Supabase
         run: supabase start -x studio,edge-runtime,logflare,vector,imgproxy,mailpit
 
@@ -130,7 +151,6 @@ jobs:
 
       - name: Test signed-in portals on desktop and mobile
         run: npx playwright test tests/e2e/signed-in-portals.spec.ts --project=desktop-chromium --project=mobile-chromium
-
 
       - name: Diagnose Supabase Auth failure
         if: failure()
