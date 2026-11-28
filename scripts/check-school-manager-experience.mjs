@@ -41,7 +41,7 @@ assert.match(portal, /Teacher assignment recommendations/);
 assert.match(portal, /school_review_teacher_assignment_recommendation/);
 assert.match(portal, /assignmentRecommendations\.map/);
 assert.match(reports, /ResponsiveContainer/);
-assert.match(portal, /onClick=\{\(event: any\) => \{ const grade = event\?\.activePayload/);
+assert.match(reports, /activePayload/);
 assert.match(shell, /group\?: string/);
 assert.match(shell, /startsGroup/);
 const navStart = portal.indexOf("const navItems: SchoolNavItem[] = [");
@@ -79,8 +79,6 @@ assert.match(e2e, /School Manager command center, grouped navigation, reports an
 assert.match(e2e, /Manager escalations/);
 assert.match(e2e, /Search student records/);
 
-console.log("School Manager experience and student profile contract checks passed.");
-
 assert.match(portal, /SchoolManagerReportsWorkspace/);
 assert.match(reports, /school_term_results/);
 assert.match(reports, /school_attendance_sessions/);
@@ -89,3 +87,6 @@ assert.match(reports, /\.eq\("school_id", schoolId\)/);
 assert.match(reports, /published_at/);
 assert.match(reports, /loadAllRows/);
 assert.match(reports, /No attendance records in this scope/);
+assert.match(e2e, /School Manager decision reports expose enrollment, published academics, attendance and finance across devices/);
+
+console.log("School Manager experience, student profile, and decision report contract checks passed.");
