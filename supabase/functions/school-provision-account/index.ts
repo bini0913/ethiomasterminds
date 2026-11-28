@@ -588,8 +588,8 @@ Deno.serve(async (req) => {
         if (!isSchoolManager && !divisionDirectorScope) {
           return json({ error: "Only the School Manager or an active Division Director can create student or parent accounts" }, 403);
         }
-        if (!isSchoolManager && !["student", "parent"].includes(role)) {
-          return json({ error: "Division Directors can create student and parent accounts only" }, 403);
+        if (!isSchoolManager && role !== "student") {
+          return json({ error: "Division Directors can create student accounts only" }, 403);
         }
       }
 
