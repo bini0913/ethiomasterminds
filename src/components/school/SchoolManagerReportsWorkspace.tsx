@@ -189,7 +189,7 @@ export default function SchoolManagerReportsWorkspace({ schoolId, years, terms, 
         Some report sources could not be loaded. Affected sections are not presented as complete.
         <ul className="mt-2 list-disc pl-5">{errors.map((error) => <li key={error}>{error}</li>)}</ul>
       </div>}
-      <SchoolPanel title="Report scope" description="Filters apply to academic results and attendance. Enrollment and staffing remain current active-membership snapshots.">
+      <SchoolPanel title="Report scope" description="Academic year and grade apply to academic results and attendance; term applies to published results. Enrollment and staffing remain current active-membership snapshots.">
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           <SchoolField label="Academic year"><select className={schoolSelectClass} value={yearFilter} onChange={(event) => { setYearFilter(event.target.value); setTermFilter("all"); }}><option value="all">All academic years</option>{years.map((year) => <option key={year.id} value={year.id}>{year.name}{year.is_current ? " · Current" : ""}</option>)}</select></SchoolField>
           <SchoolField label="Term"><select className={schoolSelectClass} value={termFilter} onChange={(event) => setTermFilter(event.target.value)}><option value="all">All terms</option>{terms.filter((term) => yearFilter === "all" || term.academic_year_id === yearFilter).map((term) => <option key={term.id} value={term.id}>{term.name}</option>)}</select></SchoolField>
