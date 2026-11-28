@@ -167,7 +167,7 @@ BEGIN
     RAISE EXCEPTION USING errcode = '42501', message = 'Student not found or outside your active division authority';
   END IF;
 
-  SELECT * INTO v_section
+  SELECT section.* INTO v_section
   FROM public.school_sections section
   JOIN public.school_academic_years academic_year
     ON academic_year.id = section.academic_year_id
