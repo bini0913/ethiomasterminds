@@ -4,7 +4,7 @@ BEGIN;
 -- The calculation RPC already targets this four-column identity. Remove
 -- any legacy three-column UNIQUE constraint by its actual column set rather
 -- than relying on PostgreSQL's generated (and possibly truncated) name.
-DO $
+DO $$
 DECLARE
   v_constraint record;
   v_term_attnum smallint;
@@ -40,7 +40,7 @@ BEGIN
     );
   END LOOP;
 END;
-$;
+$$;
 
 CREATE UNIQUE INDEX IF NOT EXISTS school_term_results_term_student_subject_section_uidx
   ON public.school_term_results(term_id, student_membership_id, subject_name, section_id);
