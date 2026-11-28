@@ -92,7 +92,7 @@ export default function AcademicDirectorTeacherPerformance({ schoolId }: { schoo
   }, [schoolId, termId]);
 
   useEffect(() => {
-    if (schoolId && !loadingTerms && terms.length >= 0) void load();
+    if (schoolId && !loadingTerms) void load();
   }, [schoolId, loadingTerms, termId, load]);
 
   const filtered = useMemo(() => {
