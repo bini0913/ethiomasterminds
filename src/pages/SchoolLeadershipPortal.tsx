@@ -165,6 +165,7 @@ function ScopedLeadershipWorkspace() {
   const [marks, setMarks] = useState<any[]>([]);
   const [divisionAppointments, setDivisionAppointments] = useState<any[]>([]);
   const [teamAssignments, setTeamAssignments] = useState<any[]>([]);
+  const [teacherAssignments, setTeacherAssignments] = useState<any[]>([]);
   const [divisionGradeMappings, setDivisionGradeMappings] = useState<any[]>([]);
   const [reviewFeedback, setReviewFeedback] = useState<Record<string, string>>({});
   const [taskTargetId, setTaskTargetId] = useState("");
@@ -257,6 +258,12 @@ function ScopedLeadershipWorkspace() {
           .eq("school_id", schoolId);
       }
     }
+    if (can("view_staff")) {
+      requests.teacherAssignments = db.from("school_teacher_assignments")
+        .select("id,teacher_membership_id,section_id,subject_name,assignment_kind")
+        .eq("school_id", schoolId)
+        .order("created_at", { ascending: false });
+    }
     if (can("view_discipline") || can("review_discipline")) {
       requests.behavior = db.from("school_behavior_reports")
         .select("id,student_membership_id,section_id,report_type,severity,description,status,created_at")
@@ -303,6 +310,7 @@ function ScopedLeadershipWorkspace() {
     if (results.marks) setMarks(results.marks.data ?? []);
     if (results.divisionAppointments) setDivisionAppointments(results.divisionAppointments.data ?? []);
     if (results.teamAssignments) setTeamAssignments(results.teamAssignments.data ?? []);
+    if (results.teacherAssignments) setTeacherAssignments(results.teacherAssignments.data ?? []);
     if (results.divisionGradeMappings) {
       const mappings = results.divisionGradeMappings.data ?? [];
       setDivisionGradeMappings(mappings);
@@ -344,7 +352,7 @@ function ScopedLeadershipWorkspace() {
     const currentYearId = academicYears[0]?.id;
     const divisionSections = sections.filter((section) => divisionGradeMappings.some((mapping) => mapping.grade_label === section.grade_label) && (!currentYearId || section.academic_year_id === currentYearId));
     const leaderMembershipIds = new Set(divisionTeamLeaders.map((leader) => leader.membership_id));
-    const divisionTeachers = members.filter((member) => member.school_role === "teacher" && !leaderMembershipIds.has(member.id));
+    const divisionTeachers = members.filter((member) => member.school_role === "teacher" && member.status === "active" && !leaderMembershipIds.has(member.id));
     return <div className="space-y-5">
       <SchoolPageHeading title="Team & teachers" description={`Create the Team Leaders and Teachers who work in your ${divisionInfo?.coverage || scopeLabel} division.`} />
       <SchoolPanel title="Create a team member" description="Create a Team Leader with a team name, or a Teacher with a class and subject assignment. Login details appear once.">
@@ -948,14 +956,35 @@ function ScopedLeadershipWorkspace() {
     );
   };
 
-  const renderStaff = () => (
-    <div className="space-y-5">
-      <SchoolPageHeading title="Staff and teachers" description="Staff memberships visible to your division or assigned Team Leader scope." />
-      <SchoolPanel title="Staff directory">
-        {activeStaff.length ? <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Name</th><th className="pb-2">School role</th><th className="pb-2">Grade</th><th className="pb-2">Status</th></tr></thead><tbody className="divide-y divide-slate-100">{activeStaff.map((member) => <tr key={member.id}><td className="py-3 font-medium text-slate-800">{memberName(member.id)}</td><td className="py-3 capitalize text-slate-600">{member.school_role}</td><td className="py-3 text-slate-600">{member.grade_label || "—"}</td><td className="py-3"><SchoolStatus value={member.status} /></td></tr>)}</tbody></table></div> : <SchoolEmptyState title="No staff in this scope" description="Staff assignments within your authorized scope will appear here." />}
-      </SchoolPanel>
-    </div>
-  );
+  const renderStaff = () => {
+    const staffRows = isDivisionDirector
+      ? activeStaff.filter((member) => member.school_role === "teacher" && !divisionTeamLeaders.some((leader) => leader.membership_id === member.id))
+      : activeStaff;
+    return (
+      <div className="space-y-5">
+        <SchoolPageHeading title="Staff and teachers" description="Teacher assignments and Team Leader coverage within your authorized division." />
+        <SchoolPanel title={isDivisionDirector ? "Teacher assignment register" : "Staff directory"} description={isDivisionDirector ? "Current class, subject and Team Leader assignments for active teachers in your division." : "Staff memberships visible to your division or assigned Team Leader scope."}>
+          {staffRows.length ? <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Teacher</th><th className="pb-2">Class / section</th><th className="pb-2">Subject / role</th><th className="pb-2">Team Leader</th><th className="pb-2">Status</th></tr></thead><tbody className="divide-y divide-slate-100">{staffRows.map((member) => {
+            const assignments = teacherAssignments.filter((item) => item.teacher_membership_id === member.id);
+            const leaders = teamAssignments.filter((item) => item.membership_id === member.id).map((item) => divisionAppointments.find((appointment) => appointment.id === item.appointment_id)).filter(Boolean);
+            return <tr key={member.id}>
+              <td className="py-3 font-medium text-slate-800">{memberName(member.id)}<p className="mt-1 text-xs font-normal text-slate-500">{member.school_username || "—"}</p></td>
+              <td className="py-3 text-slate-600">{assignments.length ? assignments.map((item) => <p key={item.id}>{sectionName(item.section_id)}</p>) : "No teaching assignment"}</td>
+              <td className="py-3 text-slate-600">{assignments.length ? assignments.map((item) => <p key={item.id}>{item.assignment_kind === "homeroom" ? "Homeroom" : item.subject_name}</p>) : "—"}</td>
+              <td className="py-3 text-slate-600">{leaders.length ? leaders.map((leader) => <p key={leader.id}>{leader.team_name || "Team"} · {memberName(leader.membership_id)}</p>) : "—"}</td>
+              <td className="py-3"><SchoolStatus value={member.status} /></td>
+            </tr>;
+          })}</tbody></table></div> : <SchoolEmptyState title="No active teachers in this scope" description="Active teachers and their class assignments will appear here when provisioned for your division." />}
+        </SchoolPanel>
+        {isDivisionDirector && <SchoolPanel title="Team Leader coverage" description="Team Leaders and the teachers assigned to each team.">
+          {divisionTeamLeaders.length ? <div className="divide-y divide-slate-100">{divisionTeamLeaders.map((leader) => {
+            const assignedTeachers = teamAssignments.filter((item) => item.appointment_id === leader.id).map((item) => members.find((member) => member.id === item.membership_id)).filter((member) => member?.status === "active");
+            return <div key={leader.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="text-sm font-semibold text-slate-800">{memberName(leader.membership_id)}</p><p className="mt-1 text-xs text-slate-500">{leader.team_name || "Team"} · {assignedTeachers.length} active teacher(s)</p><p className="mt-1 text-xs text-slate-600">{assignedTeachers.map((teacher) => memberName(teacher!.id)).join(", ") || "No active teachers assigned"}</p></div><SchoolStatus value={leader.status} /></div>;
+          })}</div> : <SchoolEmptyState title="No Team Leaders appointed" description="Team Leader appointments will appear here when assigned by the School Manager." />}
+        </SchoolPanel>}
+      </div>
+    );
+  };
 
   const renderAttendance = () => (
     <div className="space-y-5">
@@ -1056,7 +1085,7 @@ function ScopedLeadershipWorkspace() {
         <form onSubmit={createTeamTask} className="grid gap-3 sm:grid-cols-2">
           <label className="text-xs font-medium text-slate-600">Teacher in your scope
             <select required value={taskTargetId} onChange={(event) => setTaskTargetId(event.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm">
-              <option value="">Choose teacher</option>{members.filter((member) => member.school_role === "teacher").map((member) => <option key={member.id} value={member.id}>{memberName(member.id)}</option>)}
+              <option value="">Choose teacher</option>{members.filter((member) => member.school_role === "teacher" && member.status === "active").map((member) => <option key={member.id} value={member.id}>{memberName(member.id)}</option>)}
             </select>
           </label>
           <label className="text-xs font-medium text-slate-600">Due date
