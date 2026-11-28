@@ -35,7 +35,7 @@ const statusLabel: Record<string, string> = {
 
 const prettyCount = (value: Record<string, number>) =>
   Object.entries(value || {}).sort((a, b) => b[1] - a[1])
-    .map(([key, count]) => key.replaceAll("_", " ") + ": " + count).join(" · ") || "Not specified";
+    .map(([key, count]) => key.replace(/_/g, " ") + ": " + count).join(" · ") || "Not specified";
 
 export default function AcademicDirectorQuestionBank({ schoolId }: { schoolId?: string }) {
   const db = supabase as any;
@@ -84,7 +84,7 @@ export default function AcademicDirectorQuestionBank({ schoolId }: { schoolId?: 
       <SchoolPageHeading
         title="Question Bank Oversight"
         description="Review school quiz-set coverage, approval status and question composition across grades and subjects."
-        actions={<SchoolSecondaryButton onClick={() => void load()} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" />Refresh</SchoolSecondaryButton>}
+        action={<SchoolSecondaryButton onClick={() => void load()} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" />Refresh</SchoolSecondaryButton>}
       />
       {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -121,7 +121,7 @@ export default function AcademicDirectorQuestionBank({ schoolId }: { schoolId?: 
                       <td className="px-3 py-3"><p className="font-medium text-slate-800">{item.grade_label || "Grade not specified"}</p><p className="text-xs text-slate-500">{item.subject_name || "Subject not specified"}</p></td>
                       <td className="px-3 py-3 text-slate-700">{item.teacher_name || "School teacher"}</td>
                       <td className="px-3 py-3"><p className="font-semibold tabular-nums text-slate-900">{item.question_count}</p><p className="mt-1 max-w-xs text-xs text-slate-500">{prettyCount(item.question_type_counts)}</p><p className="mt-1 max-w-xs text-xs text-slate-500">{prettyCount(item.difficulty_counts)}</p></td>
-                      <td className="px-3 py-3"><SchoolStatus status={item.review_status} label={statusLabel[item.review_status] || item.review_status} /></td>
+                      <td className="px-3 py-3"><SchoolStatus value={statusLabel[item.review_status] || item.review_status} /></td>
                     </tr>
                   ))}
                 </tbody>
