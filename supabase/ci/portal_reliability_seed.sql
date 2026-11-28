@@ -223,6 +223,43 @@ begin
     '00000000-0000-4000-8000-000000000004'
   )
   on conflict do nothing;
+  -- Exercise the exact authenticated RPC used by the Division Director portal.
+  -- These checks catch authorization/query regressions before browser E2E runs.
+  declare
+    v_expected record;
+    v_mapping_count integer;
+  begin
+    for v_expected in
+      select *
+      from (values
+        ('00000000-0000-4000-8000-000000000010'::uuid, 'KG 1'::text),
+        ('00000000-0000-4000-8000-000000000011'::uuid, 'Grade 1'::text),
+        ('00000000-0000-4000-8000-000000000012'::uuid, 'Grade 5'::text),
+        ('00000000-0000-4000-8000-000000000013'::uuid, 'Grade 9'::text)
+      ) as expected(user_id, grade_label)
+    loop
+      perform set_config('request.jwt.claim.sub', v_expected.user_id::text, true);
+      perform set_config('request.jwt.claim.role', 'authenticated', true);
+      select count(*) into v_mapping_count
+      from public.school_list_division_grade_mappings(v_school_id)
+      where grade_label = v_expected.grade_label;
+
+      if v_mapping_count <> 1 then
+        raise exception 'Division grade mapping RPC returned % rows for user %, expected exactly one mapping for %',
+          v_mapping_count, v_expected.user_id, v_expected.grade_label;
+      end if;
+    end loop;
+
+    -- A regular teacher without a leadership appointment must not see mappings.
+    perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000002', true);
+    perform set_config('request.jwt.claim.role', 'authenticated', true);
+    select count(*) into v_mapping_count
+    from public.school_list_division_grade_mappings(v_school_id);
+    if v_mapping_count <> 0 then
+      raise exception 'Unappointed teacher unexpectedly received % division grade mappings', v_mapping_count;
+    end if;
+  end;
+
   perform set_config('request.jwt.claim.sub', '', true);
   perform set_config('request.jwt.claim.role', '', true);
 end;
