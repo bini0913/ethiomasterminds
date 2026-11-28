@@ -688,3 +688,32 @@ for (const director of [
     await expect(page.getByRole('heading', { name: 'Academic results & publication' })).toBeVisible();
   });
 }
+
+
+const divisionDirectorNotificationRoles = [
+  'ci-kg-director@masterminds.test',
+  'ci-elementary-director@masterminds.test',
+  'ci-middle-director@masterminds.test',
+  'ci-high-school-director@masterminds.test',
+] as const;
+
+for (const email of divisionDirectorNotificationRoles) {
+  test(`Division Director can open scoped notification composer: ${email}`, async ({ page }) => {
+    test.setTimeout(45_000);
+    const pageErrors: string[] = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+    await authenticateAs(page, email);
+    await page.goto('/school/admin', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading').first()).toBeVisible({ timeout: 25_000 });
+    await page.getByRole('button', { name: 'Notifications', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Send division notification' })).toBeVisible();
+    await expect(page.getByText('Choose recipients')).toBeVisible();
+    await expect(page.getByText('Students', { exact: true })).toBeVisible();
+    await expect(page.getByText('Parents', { exact: true })).toBeVisible();
+    await expect(page.getByText('Team members', { exact: true })).toBeVisible();
+    await expect(page.getByText('Selected students', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Preview recipients' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Send notification' })).toBeDisabled();
+    expect(pageErrors, `Unexpected browser errors in Division Director notification workspace for ${email}`).toEqual([]);
+  });
+}
