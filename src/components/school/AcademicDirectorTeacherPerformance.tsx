@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { BookOpen, CheckCircle2, ClipboardCheck, Clock3, GraduationCap, RefreshCw, Search, Users } from "lucide-react";
+import { BookOpen, CheckCircle2, ClipboardCheck, RefreshCw, Search, Users } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import {
