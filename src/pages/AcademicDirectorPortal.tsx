@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   LayoutDashboard, BookOpen, BookOpenCheck, ClipboardCheck, Layers, Users, CalendarDays, CalendarCheck,
-  RefreshCw, GraduationCap, Network, CheckCircle2, Search, Trophy, UserRound, Activity,
+  RefreshCw, GraduationCap, Network, CheckCircle2, Search, Trophy, UserRound, Activity, FileText,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -14,12 +14,13 @@ import AcademicDirectorEvents from "@/components/school/AcademicDirectorEvents";
 import AcademicDirectorQuestionBank from "@/components/school/AcademicDirectorQuestionBank";
 import AcademicDirectorChallengeReadiness from "@/components/school/AcademicDirectorChallengeReadiness";
 import AcademicDirectorSchoolRankings from "@/components/school/AcademicDirectorSchoolRankings";
+import AcademicDirectorReports from "@/components/school/AcademicDirectorReports";
 import {
   SchoolPageHeading, SchoolMetric, SchoolPanel, SchoolStatus, SchoolEmptyState,
   SchoolPrimaryButton, SchoolSecondaryButton,
 } from "@/components/school/SchoolPortalPrimitives";
 
-type Page = "overview" | "students" | "teachers" | "teacher_performance" | "performance" | "app_performance" | "divisions" | "assessments" | "curriculum" | "curriculum_coverage" | "events" | "question_bank" | "challenge_readiness" | "rankings" | "leadership";
+type Page = "overview" | "students" | "teachers" | "teacher_performance" | "performance" | "app_performance" | "divisions" | "assessments" | "curriculum" | "curriculum_coverage" | "events" | "question_bank" | "challenge_readiness" | "rankings" | "reports" | "leadership";
 
 const divisions = [
   { id: "kg", label: "KG", coverage: "Nursery through KG 2" },
@@ -242,7 +243,7 @@ export default function AcademicDirectorPortal() {
     ...(can("view_students") ? [{ id: "students", label: "All Students", icon: Users }] : []),
     ...(can("view_staff") ? [{ id: "teachers", label: "Teachers", icon: GraduationCap }] : []),
     ...(can("view_staff") && can("review_results") ? [{ id: "teacher_performance", label: "Teacher Performance", icon: Activity }] : []),
-    ...(can("review_results") ? [{ id: "performance", label: "Student Performance", icon: Trophy }, { id: "rankings", label: "School Rankings", icon: Trophy }] : []),
+    ...(can("review_results") ? [{ id: "performance", label: "Student Performance", icon: Trophy }, { id: "rankings", label: "School Rankings", icon: Trophy }, { id: "reports", label: "Academic Reports", icon: FileText }] : []),
     ...(can("view_app_analytics") ? [{ id: "app_performance", label: "App Performance", icon: Activity }] : []),
     ...(can("view_academics") || can("review_assessments") || can("review_results") ? [{ id: "assessments", label: "Academic Oversight", icon: ClipboardCheck }] : []),
     ...(can("view_curriculum") ? [{ id: "curriculum", label: "Curriculum Setup", icon: BookOpen }] : []),
@@ -521,6 +522,7 @@ export default function AcademicDirectorPortal() {
         : page === "teacher_performance" ? <AcademicDirectorTeacherPerformance schoolId={schoolId} />
           : page === "performance" ? renderPerformance()
           : page === "rankings" ? <AcademicDirectorSchoolRankings results={termResults} students={students} profiles={profiles} terms={terms} mappings={mappings} />
+          : page === "reports" ? <AcademicDirectorReports results={termResults} students={students} profiles={profiles} terms={terms} mappings={mappings} sections={sections} assessments={assessments} marks={marks} homework={homework} attendanceSessions={attendanceSessions} attendanceRecords={attendanceRecords} />
             : page === "app_performance" ? renderAppPerformance()
             : page === "divisions" ? renderDivisions()
             : page === "assessments" ? renderAssessments()

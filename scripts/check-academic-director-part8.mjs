@@ -12,3 +12,6 @@ const checks=[
 ];
 for(const [ok,msg] of checks){assert.ok(ok,msg);console.log("✓ "+msg);}
 console.log("Academic Director Part 8 contract: "+checks.length+" checks passed.");
+
+import { execFileSync } from "node:child_process";
+execFileSync(process.execPath, ["scripts/check-academic-director-part9.mjs"], { stdio: "inherit" });
