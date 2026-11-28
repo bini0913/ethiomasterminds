@@ -338,7 +338,7 @@ function ScopedLeadershipWorkspace() {
   };
 
   const renderDivisionPeople = () => {
-    const currentYearId = academicYears.find((year) => year.is_current)?.id || academicYears[0]?.id;
+    const currentYearId = academicYears[0]?.id;
     const divisionSections = sections.filter((section) => divisionGradeMappings.some((mapping) => mapping.grade_label === section.grade_label) && (!currentYearId || section.academic_year_id === currentYearId));
     const leaderMembershipIds = new Set(divisionTeamLeaders.map((leader) => leader.membership_id));
     const divisionTeachers = members.filter((member) => member.school_role === "teacher" && !leaderMembershipIds.has(member.id));
@@ -609,6 +609,358 @@ function ScopedLeadershipWorkspace() {
       || memberName(a.student_membership_id).localeCompare(memberName(b.student_membership_id))
     );
   })();
+
+
+  const memberName = (memberId: string) => {
+    const item = members.find((member) => member.id === memberId);
+    return item ? profiles[item.user_id]?.name || item.school_username || "School member" : "School member";
+  };
+  const sectionName = (sectionId: string | null) => {
+    const section = sections.find((item) => item.id === sectionId);
+    return section ? `${section.grade_label} · ${section.section_name}` : "—";
+  };
+  const activeStudents = members.filter((member) => member.school_role === "student");
+  const activeStaff = members.filter((member) => ["teacher", "finance"].includes(member.school_role));
+  const pendingAssessments = assessments.filter((item) => item.status === "submitted");
+  const today = new Date().toLocaleDateString("en-CA");
+  const todaySessions = attendanceSessions.filter((session) => session.attendance_date === today);
+  const divisionViceDirector = divisionAppointments.find((item) => item.position === "vice_director");
+  const divisionTeamLeaders = divisionAppointments.filter((item) => item.position === "team_leader");
+
+  const renderClassSections = () => (
+    <div className="space-y-5">
+      <SchoolPageHeading title="Class sections" description={`Set the number of classes and name each section for grades in your ${divisionInfo?.coverage || scopeLabel} division.`} />
+      <SchoolPanel title="Create class sections" description="Set the total number and names of sections for each grade assigned to your division. Existing sections must remain in your submitted list; the system never removes or moves students from a class.">
+        {divisionGradeMappings.length && academicYears.length ? (
+          <form onSubmit={createDivisionSections} className="grid gap-3 md:grid-cols-2">
+            <label className="block text-xs font-medium text-slate-600">Academic year
+              <select className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800" value={sectionAcademicYearId} onChange={(event) => setSectionAcademicYearId(event.target.value)}>
+                {academicYears.map((year) => <option key={year.id} value={year.id}>{year.name}</option>)}
+              </select>
+            </label>
+            <label className="block text-xs font-medium text-slate-600">Grade
+              <select className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800" value={sectionGradeLabel} onChange={(event) => setSectionGradeLabel(event.target.value)}>
+                {divisionGradeMappings.map((mapping) => <option key={mapping.id} value={mapping.grade_label}>{mapping.grade_label}</option>)}
+              </select>
+            </label>
+            <label className="block text-xs font-medium text-slate-600">Number of classes
+              <input type="number" min={1} max={30} step={1} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm text-slate-800" value={sectionCount} onChange={(event) => { const count = Math.max(sections.filter((section) => section.academic_year_id === sectionAcademicYearId && section.grade_label === sectionGradeLabel).length, Math.min(30, Number(event.target.value) || 1)); const names = sectionNamesText.split(",").map((name) => name.trim()).filter(Boolean); while (names.length < count) { const index = names.length; const candidate = index < 26 ? String.fromCharCode(65 + index) : `A${index - 25}`; names.push(candidate); } setSectionCount(Math.min(30, count)); setSectionNamesText(names.slice(0, count).join(", ")); }} />
+            </label>
+            <label className="block text-xs font-medium text-slate-600">Section names (comma-separated)
+              <input type="text" maxLength={400} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm text-slate-800" value={sectionNamesText} onChange={(event) => setSectionNamesText(event.target.value)} placeholder="A, B, C" />
+            </label>
+            <div className="md:col-span-2 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+              <p className="text-xs leading-5 text-slate-500">Enter exactly {sectionCount} unique names. Existing sections are prefilled automatically; include all of them when adding new sections. Existing student and teacher links are never moved.</p>
+              <button type="submit" className="rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800">Create sections</button>
+            </div>
+          </form>
+        ) : (
+          <SchoolEmptyState title={!divisionGradeMappings.length ? "No grades mapped to this division" : "No current academic year"} description={!divisionGradeMappings.length ? "Ask the School Manager to map the grades belonging to your division before creating classes." : "Ask the School Manager to activate the academic year before creating class sections."} />
+        )}
+      </SchoolPanel>
+      <SchoolPanel title="Sections in your division" description="Only sections belonging to your mapped grades are shown here.">
+        <div className="space-y-3">
+          {divisionGradeMappings.map((mapping) => {
+            const gradeSections = sections.filter((section) => section.grade_label === mapping.grade_label && (!sectionAcademicYearId || section.academic_year_id === sectionAcademicYearId));
+            return <div key={mapping.id} className="rounded-lg border border-slate-100 p-3">
+              <div className="flex items-center justify-between gap-2"><p className="text-sm font-semibold text-slate-800">{mapping.grade_label}</p><span className="text-xs text-slate-500">{gradeSections.length} {gradeSections.length === 1 ? "class" : "classes"}</span></div>
+              <div className="mt-2 flex flex-wrap gap-2">{gradeSections.map((section) => <span key={section.id} className="rounded-md bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-700">{section.section_name}</span>)}</div>
+              {!gradeSections.length && <p className="mt-2 text-xs text-slate-500">No classes configured for this grade yet.</p>}
+            </div>;
+          })}
+        </div>
+      </SchoolPanel>
+    </div>
+  );
+
+  const renderDivisionLeadership = () => (
+    <div className="space-y-5">
+      <SchoolPageHeading
+        title="Division leadership"
+        description={`${title} · ${divisionInfo?.coverage || scopeLabel}. Review the leadership team and staff assignments within your division.`}
+      />
+      <SchoolPanel title="Division responsibility" description="This workspace is limited to the division assigned by the School Manager.">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div><p className="text-xs text-slate-500">Division</p><p className="mt-1 text-sm font-semibold capitalize text-slate-900">{appointment.division_scope?.replace(/_/g, " ")}</p></div>
+          <div><p className="text-xs text-slate-500">Expected grade coverage</p><p className="mt-1 text-sm font-semibold text-slate-900">{divisionInfo?.grades || "School-configured grades"}</p></div>
+        </div>
+        <div className="mt-4 border-t border-slate-100 pt-3">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Actual school grade labels mapped to this division</p>
+          {divisionGradeMappings.length
+            ? <div className="flex flex-wrap gap-2">{divisionGradeMappings.map((mapping) => <span key={mapping.id} className="rounded-md bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-800">{mapping.grade_label}</span>)}</div>
+            : <SchoolEmptyState title="No grades mapped yet" description="Ask the School Manager to map the school's configured grade labels to this division. No grade records are invented here." />}
+        </div>
+      </SchoolPanel>
+      <SchoolPanel title="Leadership reporting line" description="The Division Director oversees the full division. The Vice Director and Team Leaders work under the Director's direction.">
+        <div className="grid gap-3 lg:grid-cols-3">
+          <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">Division Director</p>
+            <p className="mt-2 text-sm font-semibold text-slate-900">{memberName(membership.id)}</p>
+            <p className="mt-1 text-xs text-slate-600">You · {divisionInfo?.coverage || scopeLabel}</p>
+          </div>
+          <div className="rounded-lg border border-slate-200 p-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Vice Director</p>
+            <p className="mt-2 text-sm font-semibold text-slate-900">{divisionViceDirector ? memberName(divisionViceDirector.membership_id) : "Position vacant"}</p>
+            <p className="mt-1 text-xs text-slate-500">{divisionViceDirector ? "Active appointment" : "The School Manager can appoint an existing staff member."}</p>
+          </div>
+          <div className="rounded-lg border border-slate-200 p-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Team Leaders</p>
+            <p className="mt-2 text-2xl font-semibold tabular-nums text-slate-900">{divisionTeamLeaders.length}</p>
+            <p className="mt-1 text-xs text-slate-500">Active team leadership appointments</p>
+          </div>
+        </div>
+        <div className="mt-4 space-y-2">
+          {divisionTeamLeaders.map((leader) => {
+            const assigned = teamAssignments.filter((item) => item.appointment_id === leader.id);
+            return (
+              <div key={leader.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-100 p-3">
+                <div>
+                  <p className="text-sm font-semibold text-slate-800">{memberName(leader.membership_id)}</p>
+                  <p className="mt-1 text-xs text-slate-500">{leader.team_name || "Assigned team"} · {assigned.length} assigned staff</p>
+                </div>
+                <SchoolStatus value={leader.status} />
+              </div>
+            );
+          })}
+          {!divisionTeamLeaders.length && <SchoolEmptyState title="No Team Leaders appointed" description="Team Leader appointments for this division will appear here when assigned by the School Manager." />}
+        </div>
+      </SchoolPanel>
+      <SchoolPanel title="Division oversight boundaries">
+        <p className="text-sm leading-6 text-slate-600">You oversee students, teachers, the Vice Director and Team Leaders within this division, subject to your granted permissions. The School Manager retains authority to appoint, suspend, replace and change leadership permissions. Cross-division academic policy remains under the Academic Director.</p>
+      </SchoolPanel>
+    </div>
+  );
+
+  const renderOverview = () => (
+    <div className="space-y-5">
+      <SchoolPageHeading
+        title={isDivisionDirector ? `${title} · ${divisionInfo?.coverage || scopeLabel}` : title}
+        description={isDivisionDirector
+          ? divisionFocusCopy[appointment.division_scope || "elementary"].description
+          : `${activeSchool?.name || "School"} · ${scopeLabel} · Your appointment is limited to its assigned permissions and school scope.`}
+      />
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {can("view_students") && <SchoolMetric label="Students in scope" value={activeStudents.length} detail="Active student memberships visible to your appointment" icon={Users} />}
+        {can("view_staff") && <SchoolMetric label="Staff in scope" value={activeStaff.length} detail="Active staff memberships visible to your appointment" icon={UserCog} />}
+        {(can("view_attendance") || can("review_attendance")) && <SchoolMetric label="Today's attendance sessions" value={todaySessions.length} detail="Sessions in your authorized scope" icon={CalendarCheck} />}
+        {(can("view_academics") || can("review_assessments")) && <SchoolMetric label="Pending assessments" value={pendingAssessments.length} detail="Submissions awaiting academic review" icon={ClipboardCheck} />}
+        {(can("manage_team_tasks") || can("assign_team_tasks")) && <SchoolMetric label="Team tasks" value={tasks.length} detail="Tasks visible to your assigned team or division" icon={ClipboardList} />}
+      </div>
+      {isDivisionDirector && (
+        <SchoolPanel
+          title={divisionFocusCopy[appointment.division_scope || "elementary"].heading}
+          description={divisionFocusCopy[appointment.division_scope || "elementary"].supportingText}
+        >
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="rounded-lg border border-slate-100 p-3">
+              <p className="text-xs text-slate-500">Mapped grades</p>
+              <p className="mt-1 text-xl font-semibold tabular-nums text-slate-900">{divisionGradeMappings.length}</p>
+              <p className="mt-1 text-xs text-slate-500">{divisionGradeMappings.map((mapping) => mapping.grade_label).join(" · ") || "No grade mappings configured"}</p>
+            </div>
+            {(can("view_students") || can("view_curriculum") || can("view_academics")) && (
+              <div className="rounded-lg border border-slate-100 p-3">
+                <p className="text-xs text-slate-500">Visible class sections</p>
+                <p className="mt-1 text-xl font-semibold tabular-nums text-slate-900">{sections.length}</p>
+                <p className="mt-1 text-xs text-slate-500">Configured sections in your division scope</p>
+              </div>
+            )}
+            {(can("view_academics") || can("review_assessments")) && (
+              <div className="rounded-lg border border-slate-100 p-3">
+                <p className="text-xs text-slate-500">Assessment submissions</p>
+                <p className="mt-1 text-xl font-semibold tabular-nums text-slate-900">{assessments.length}</p>
+                <p className="mt-1 text-xs text-slate-500">{pendingAssessments.length} awaiting review</p>
+              </div>
+            )}
+            {(can("view_academics") || can("review_assessments")) && (
+              <div className="rounded-lg border border-slate-100 p-3">
+                <p className="text-xs text-slate-500">Homework assignments</p>
+                <p className="mt-1 text-xl font-semibold tabular-nums text-slate-900">{homework.length}</p>
+                <p className="mt-1 text-xs text-slate-500">Existing assignments in the mapped grades</p>
+              </div>
+            )}
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {can("view_students") && <button onClick={() => setPage("students")} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Student directory</button>}
+            {can("view_staff") && <button onClick={() => setPage("staff")} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Staff directory</button>}
+            {(can("view_attendance") || can("review_attendance")) && <button onClick={() => setPage("attendance")} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Attendance oversight</button>}
+            {(can("view_academics") || can("review_assessments") || can("review_results")) && <button onClick={() => setPage("academics")} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Academic oversight</button>}
+            {(can("assign_team_tasks") || can("manage_team_tasks")) && <button onClick={() => setPage("tasks")} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Team tasks</button>}
+          </div>
+        </SchoolPanel>
+      )}
+      <SchoolPanel title="Leadership appointment">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div><p className="text-xs text-slate-500">Position</p><p className="mt-1 text-sm font-semibold capitalize text-slate-900">{title}</p></div>
+          <div><p className="text-xs text-slate-500">Scope</p><p className="mt-1 text-sm font-semibold capitalize text-slate-900">{scopeLabel}</p></div>
+          <div><p className="text-xs text-slate-500">Start date</p><p className="mt-1 text-sm font-medium text-slate-800">{appointment.start_date}</p></div>
+          <div><p className="text-xs text-slate-500">End date</p><p className="mt-1 text-sm font-medium text-slate-800">{appointment.end_date || "No scheduled end date"}</p></div>
+        </div>
+        <div className="mt-4 border-t border-slate-100 pt-3">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Granted permissions</p>
+          <div className="flex flex-wrap gap-2">{(appointment.permissions || []).map((permission) => <span key={permission} className="rounded-md bg-slate-100 px-2 py-1 text-xs text-slate-700">{permission.replace(/_/g, " ")}</span>)}</div>
+        </div>
+      </SchoolPanel>
+      <SchoolPanel title="Scope and access">
+        <p className="text-sm leading-6 text-slate-600">Your workspace only displays records the school database authorizes for this appointment. Division Directors are restricted to their mapped grades. Team Leaders are restricted to their assigned team and linked sections. The School Manager controls appointments and permissions.</p>
+      </SchoolPanel>
+      {isDivisionDirector && can("view_staff") && <div>{renderDivisionLeadership()}</div>}
+    </div>
+  );
+
+  const renderStudents = () => {
+    const currentYearId = academicYears.find((year) => year.is_current)?.id || academicYears[0]?.id;
+    const availableSections = sections.filter((section) =>
+      divisionGradeMappings.some((mapping) => mapping.grade_label === section.grade_label)
+      && (!currentYearId || section.academic_year_id === currentYearId)
+      && (!newStudentGrade || section.grade_label === newStudentGrade)
+    );
+    return (
+      <div className="space-y-5">
+        <SchoolPageHeading title={isDivisionDirector ? "Students & accounts" : "Students"} description={isDivisionDirector ? `Create student portal accounts, enroll students in your ${divisionInfo?.coverage || scopeLabel} division, connect existing parent portals, and manage the division student directory.` : `Student records visible within your ${scopeLabel} appointment.`} />
+        {isDivisionDirector && <SchoolPanel title="Create a student portal account" description="The system generates the student's school username/code and a one-time temporary password. The student must change the password after first sign-in.">
+          <form onSubmit={createDivisionStudent} className="grid gap-3 md:grid-cols-2">
+            <label className="text-xs font-medium text-slate-600">Student full name
+              <input required minLength={2} maxLength={160} value={newStudentName} onChange={(event) => setNewStudentName(event.target.value)} placeholder="Enter full name" className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm text-slate-800" />
+            </label>
+            <label className="text-xs font-medium text-slate-600">Age at enrollment
+              <input required type="number" min={3} max={120} step={1} value={newStudentAge} onChange={(event) => setNewStudentAge(event.target.value)} placeholder="Age" className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm text-slate-800" />
+            </label>
+            <label className="text-xs font-medium text-slate-600">Grade
+              <select required value={newStudentGrade} onChange={(event) => { setNewStudentGrade(event.target.value); setNewStudentSectionId(""); }} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800">
+                <option value="">Choose mapped grade</option>
+                {divisionGradeMappings.map((mapping) => <option key={mapping.id} value={mapping.grade_label}>{mapping.grade_label}</option>)}
+              </select>
+            </label>
+            <label className="text-xs font-medium text-slate-600">Class / section
+              <select required value={newStudentSectionId} onChange={(event) => setNewStudentSectionId(event.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800">
+                <option value="">Choose class section</option>
+                {availableSections.map((section) => <option key={section.id} value={section.id}>{section.grade_label} · {section.section_name}</option>)}
+              </select>
+            </label>
+            <label className="text-xs font-medium text-slate-600 md:col-span-2">Parent portal username(s), optional
+              <input value={newStudentParentUsernames} onChange={(event) => setNewStudentParentUsernames(event.target.value)} placeholder="Existing parent usernames, separated by commas" className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm text-slate-800" />
+              <span className="mt-1 block text-[11px] font-normal text-slate-500">Each username must belong to an active parent account in this school. Parent-child links are checked against your division.</span>
+            </label>
+            {newStudentError && <p role="alert" className="md:col-span-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{newStudentError}</p>}
+            <div className="md:col-span-2"><button type="submit" disabled={newStudentCreating || !divisionGradeMappings.length || !availableSections.length} className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"><UserPlus className="h-4 w-4" />{newStudentCreating ? "Creating student account…" : "Create student account"}</button></div>
+          </form>
+          {newStudentCredentials && <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-4">
+            <div className="flex items-center gap-2 text-sm font-semibold text-emerald-900"><KeyRound className="h-4 w-4" />Student login credentials — save now</div>
+            <div className="mt-3 grid gap-2 sm:grid-cols-3">
+              <div><p className="text-xs text-emerald-800">Student code / username</p><p className="mt-1 break-all font-mono text-sm font-bold text-emerald-950">{newStudentCredentials.username}</p></div>
+              <div><p className="text-xs text-emerald-800">Temporary password</p><p className="mt-1 break-all font-mono text-sm font-bold text-emerald-950">{newStudentCredentials.initial_password}</p></div>
+              <div><p className="text-xs text-emerald-800">Student number</p><p className="mt-1 font-mono text-sm font-bold text-emerald-950">{newStudentCredentials.student_id ?? "Created"}</p></div>
+            </div>
+            <p className="mt-2 text-xs text-emerald-800">Credentials are shown once. Share them securely with the student and parent.</p>
+          </div>}
+        </SchoolPanel>}
+        <SchoolPanel title="Division student directory" description="Active student accounts enrolled in your mapped grades and class sections.">
+          {activeStudents.length ? <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Student</th><th className="pb-2">School code</th><th className="pb-2">Grade</th><th className="pb-2">Section</th><th className="pb-2">Status</th></tr></thead><tbody className="divide-y divide-slate-100">{activeStudents.map((student) => <tr key={student.id}><td className="py-3 font-medium text-slate-800">{memberName(student.id)}</td><td className="py-3 font-mono text-xs text-slate-600">{student.school_username || "—"}</td><td className="py-3 text-slate-600">{student.grade_label || "—"}</td><td className="py-3 text-slate-600">{sectionName(student.section_id)}</td><td className="py-3"><SchoolStatus value={student.status} /></td></tr>)}</tbody></table></div> : <SchoolEmptyState title="No students in this division yet" description={isDivisionDirector ? "Create the first student portal account above." : "Student records will appear when assigned to your authorized scope."} />}
+        </SchoolPanel>
+      </div>
+    );
+  };
+
+  const renderStaff = () => (
+    <div className="space-y-5">
+      <SchoolPageHeading title="Staff and teachers" description="Staff memberships visible to your division or assigned Team Leader scope." />
+      <SchoolPanel title="Staff directory">
+        {activeStaff.length ? <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Name</th><th className="pb-2">School role</th><th className="pb-2">Grade</th><th className="pb-2">Status</th></tr></thead><tbody className="divide-y divide-slate-100">{activeStaff.map((member) => <tr key={member.id}><td className="py-3 font-medium text-slate-800">{memberName(member.id)}</td><td className="py-3 capitalize text-slate-600">{member.school_role}</td><td className="py-3 text-slate-600">{member.grade_label || "—"}</td><td className="py-3"><SchoolStatus value={member.status} /></td></tr>)}</tbody></table></div> : <SchoolEmptyState title="No staff in this scope" description="Staff assignments within your authorized scope will appear here." />}
+      </SchoolPanel>
+    </div>
+  );
+
+  const renderAttendance = () => (
+    <div className="space-y-5">
+      <SchoolPageHeading title="Attendance oversight" description="Attendance sessions and records from the grades or team your appointment covers." />
+      <div className="grid gap-3 sm:grid-cols-4">{["present", "absent", "late", "excused"].map((status) => <SchoolMetric key={status} label={status} value={attendanceRecords.filter((record) => record.attendance_status === status).length} detail="Visible attendance records" icon={CalendarCheck} />)}</div>
+      <SchoolPanel title="Recent attendance sessions">
+        {attendanceSessions.length ? <div className="overflow-x-auto"><table className="w-full min-w-[600px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Date</th><th className="pb-2">Section</th><th className="pb-2">Records</th><th className="pb-2">Status</th></tr></thead><tbody className="divide-y divide-slate-100">{attendanceSessions.map((session) => <tr key={session.id}><td className="py-3 text-slate-700">{session.attendance_date}</td><td className="py-3 text-slate-600">{sectionName(session.section_id)}</td><td className="py-3 text-slate-600">{attendanceRecords.filter((record) => record.session_id === session.id).length}</td><td className="py-3"><SchoolStatus value={session.status} /></td></tr>)}</tbody></table></div> : <SchoolEmptyState title="No attendance sessions" description="Attendance records will appear here when teachers submit them." />}
+      </SchoolPanel>
+      {can("review_attendance") && <SchoolPanel title="Attendance corrections" description="Corrections require a reason and are written to the leadership audit history.">
+        {attendanceRecords.length ? <div className="space-y-3">{attendanceRecords.slice(0, 50).map((record) => {
+          const session = attendanceSessions.find((item) => item.id === record.session_id);
+          const draft = attendanceDrafts[record.id] || { status: record.attendance_status, note: record.note || "", reason: "" };
+          return <div key={record.id} className="rounded-lg border border-slate-100 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-semibold text-slate-800">{memberName(record.student_membership_id)}</p><p className="mt-1 text-xs text-slate-500">{session?.attendance_date || "—"} · {sectionName(session?.section_id || null)}</p></div><SchoolStatus value={record.attendance_status} /></div>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              <label className="text-xs font-medium text-slate-600">Attendance status<select value={draft.status} onChange={(event) => setAttendanceDrafts((current) => ({ ...current, [record.id]: { ...draft, status: event.target.value } }))} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"><option value="present">Present</option><option value="absent">Absent</option><option value="late">Late</option><option value="excused">Excused</option></select></label>
+              <label className="text-xs font-medium text-slate-600">Attendance note<input value={draft.note} onChange={(event) => setAttendanceDrafts((current) => ({ ...current, [record.id]: { ...draft, note: event.target.value } }))} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="Optional note" /></label>
+              <label className="text-xs font-medium text-slate-600 sm:col-span-2">Reason for correction<input value={draft.reason} onChange={(event) => setAttendanceDrafts((current) => ({ ...current, [record.id]: { ...draft, reason: event.target.value } }))} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="Required — explain why the original record is being corrected" /></label>
+            </div>
+            <div className="mt-3"><button onClick={() => void reviewAttendance(record.id, record.attendance_status, record.note)} disabled={draft.status === record.attendance_status && draft.note === (record.note || "")} className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">Save correction</button></div>
+          </div>;
+        })}</div> : <SchoolEmptyState title="No attendance records to correct" description="Records will appear here after teachers submit attendance." />}
+      </SchoolPanel>}
+    </div>
+  );
+
+  const renderAcademics = () => (
+    <div className="space-y-5">
+      <SchoolPageHeading title="Academic oversight" description="Assessment and homework progress within your authorized school scope." />
+      <SchoolPanel title="Assessment submissions">
+        {assessments.length ? <div className="space-y-2">{assessments.map((item) => <div key={item.id} className="rounded-lg border border-slate-100 p-3"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-sm font-semibold text-slate-800">{item.title}</p><p className="mt-1 text-xs text-slate-500">{item.subject_name} · {sectionName(item.section_id)}</p></div><SchoolStatus value={item.status} /></div>{can("review_assessments") && item.status === "submitted" && <div className="mt-3 flex flex-col gap-2"><input value={reviewFeedback[item.id] || ""} onChange={(event) => setReviewFeedback((current) => ({ ...current, [item.id]: event.target.value }))} placeholder="Optional review feedback" className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /><div className="flex flex-wrap gap-2"><button onClick={() => void reviewAssessment(item.id, true)} className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white">Approve assessment</button><button onClick={() => void reviewAssessment(item.id, false)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700">Return to teacher</button></div></div>}</div>)}</div> : <SchoolEmptyState title="No assessments in scope" description="Teacher assessment submissions will appear here." />}
+      </SchoolPanel>
+      <SchoolPanel title="Homework oversight">
+        {homework.length ? <div className="space-y-2">{homework.map((item) => <div key={item.id} className="rounded-lg border border-slate-100 p-3"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-sm font-semibold text-slate-800">{item.title}</p><p className="mt-1 text-xs text-slate-500">{item.subject_name} · {sectionName(item.section_id)} · Due {item.due_at ? new Date(item.due_at).toLocaleDateString() : "—"}</p></div><SchoolStatus value={item.status} /></div>{can("review_assessments") && item.status === "pending" && <div className="mt-3 flex flex-col gap-2"><input value={reviewFeedback[item.id] || ""} onChange={(event) => setReviewFeedback((current) => ({ ...current, [item.id]: event.target.value }))} placeholder="Optional review feedback" className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /><div className="flex flex-wrap gap-2"><button onClick={() => void reviewHomework(item.id, true)} className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white">Approve homework</button><button onClick={() => void reviewHomework(item.id, false)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700">Return to teacher</button></div></div>}</div>)}</div> : <SchoolEmptyState title="No homework records in scope" description="Homework assignments will appear here." />}
+      </SchoolPanel>
+      {can("review_assessments") && <SchoolPanel title="Pending quizzes and library resources" description="Review school quizzes and uploaded learning resources within your active division permissions.">
+        {contentReviews.length ? <div className="space-y-3">{contentReviews.map((item) => (
+          <div key={`${item.content_type}:${item.content_id}`} className="rounded-lg border border-slate-100 p-3">
+            <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-sm font-semibold text-slate-800">{item.title}</p><p className="mt-1 text-xs text-slate-500">{item.content_type === "quiz" ? "School quiz" : "Library resource"} · {item.subject_name} · {item.grade_label} · {sectionName(item.section_id)}</p><p className="mt-1 text-xs text-slate-500">Submitted by {item.submitted_by_name} · {new Date(item.submitted_at).toLocaleDateString()}</p></div><SchoolStatus value="pending" /></div>
+            <input value={reviewFeedback[item.content_id] || ""} onChange={(event) => setReviewFeedback((current) => ({ ...current, [item.content_id]: event.target.value }))} placeholder="Optional review feedback" className="mt-3 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+            <div className="mt-3 flex flex-wrap gap-2"><button onClick={() => void reviewContentItem(item, true)} className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white">Approve</button><button onClick={() => void reviewContentItem(item, false)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700">Return to teacher</button></div>
+          </div>
+        ))}</div> : <SchoolEmptyState title="No pending quizzes or resources" description="Teacher-submitted school quizzes and library resources will appear here when they need review." />}
+      </SchoolPanel>}
+      {can("review_results") && <SchoolPanel title="Marks and results oversight" description="Marks visible to your appointment. Official calculation and publication remain with the authorized school academic leadership workflow.">
+        {marks.length ? <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Student</th><th className="pb-2">Assessment</th><th className="pb-2">Class</th><th className="pb-2">Score</th><th className="pb-2">Status</th></tr></thead><tbody className="divide-y divide-slate-100">{marks.map((mark) => { const student = members.find((item) => item.id === mark.student_membership_id); const assessment = assessments.find((item) => item.id === mark.assessment_id); return <tr key={mark.id}><td className="py-3 font-medium text-slate-800">{memberName(mark.student_membership_id)}</td><td className="py-3 text-slate-600">{assessment?.title || "Assessment"}</td><td className="py-3 text-slate-600">{student?.grade_label || "—"}</td><td className="py-3 tabular-nums text-slate-700">{mark.score ?? "—"}</td><td className="py-3"><SchoolStatus value={mark.status} /></td></tr>; })}</tbody></table></div> : <SchoolEmptyState title="No marks available" description="Teacher-entered marks will appear here when records are available within your scope." />}
+      </SchoolPanel>}
+
+    </div>
+  );
+
+  const renderResults = () => {
+    const selectedTerm = resultTerms.find((term) => term.id === selectedResultTermId);
+    const incompleteCount = termResults.filter((item) => item.status === "incomplete").length;
+    const calculatedCount = termResults.filter((item) => item.status === "calculated").length;
+    const publishedCount = termResults.filter((item) => item.status === "published").length;
+    const canPublish = termResults.length > 0 && incompleteCount === 0 && calculatedCount > 0;
+    return (
+      <div className="space-y-5">
+        <SchoolPageHeading title="Academic results & publication" description={`Review academic results for your ${divisionInfo?.coverage || scopeLabel} division after teachers have recorded and submitted their marks.`} />
+        <SchoolPanel title="Select academic term" description="Only results belonging to your assigned division are available in this workspace.">
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-end">
+            <label className="text-xs font-medium text-slate-600">Academic term
+              <select value={selectedResultTermId} onChange={(event) => setSelectedResultTermId(event.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800">
+                <option value="">Choose term</option>
+                {resultTerms.map((term) => <option key={term.id} value={term.id}>{term.name} · Term {term.term_number}</option>)}
+              </select>
+            </label>
+            <button type="button" onClick={() => void runTermResultAction("calculate")} disabled={!selectedResultTermId || termResultActionLoading} className="rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{termResultActionLoading ? "Processing…" : "Calculate / refresh"}</button>
+            <button type="button" onClick={() => void runTermResultAction("publish")} disabled={!canPublish || termResultActionLoading} className="rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-800 disabled:opacity-50">Publish division results</button>
+          </div>
+          {selectedTerm && <p className="mt-2 text-xs text-slate-500">{selectedTerm.starts_on} – {selectedTerm.ends_on} · {termResults.length} subject result records</p>}
+        </SchoolPanel>
+        {termResultsError && <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">{termResultsError}</div>}
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <SchoolMetric label="Student results" value={studentTermSummaries.length} detail="Students with a subject result row" icon={Users} />
+          <SchoolMetric label="Calculated" value={calculatedCount} detail="Subject results ready for publication" icon={ClipboardCheck} />
+          <SchoolMetric label="Incomplete" value={incompleteCount} detail="Missing required marks or grading inputs" icon={RefreshCw} />
+          <SchoolMetric label="Published" value={publishedCount} detail="Visible to students and connected parents" icon={FileBarChart} />
+        </div>
+        <SchoolPanel title="Student term averages and ranks" description="Overall average is calculated from the student's subject averages. Overall rank follows the configured grade-or-section ranking scope.">
+          {termResultsLoading ? <p className="text-sm text-slate-500">Loading term results…</p> : studentTermSummaries.length ? (
+            <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Student</th><th className="pb-2">Grade / section</th><th className="pb-2">Subjects</th><th className="pb-2">Overall average</th><th className="pb-2">Overall rank</th><th className="pb-2">Publication</th></tr></thead><tbody className="divide-y divide-slate-100">{studentTermSummaries.map((item) => <tr key={`${item.student_membership_id}:${item.section_id}`}><td className="py-3 font-medium text-slate-800">{memberName(item.student_membership_id)}</td><td className="py-3 text-slate-600">{item.grade_label} · {sectionName(item.section_id)}</td><td className="py-3 tabular-nums text-slate-600">{item.result_count}</td><td className="py-3 tabular-nums font-semibold text-slate-800">{item.incomplete_count || item.overall_average === null ? "Incomplete" : item.overall_average.toFixed(2) + "%"}</td><td className="py-3 tabular-nums text-slate-700">{item.overall_rank ? "#" + item.overall_rank : "—"}</td><td className="py-3"><SchoolStatus value={item.incomplete_count ? "incomplete" : item.published_count === item.result_count ? "published" : "calculated"} /></td></tr>)}</tbody></table></div>
+          ) : <SchoolEmptyState title={selectedTerm ? "No calculated results for this division" : "Choose an academic term"} description={selectedTerm ? "After teachers submit marks and required academic reviews are complete, calculate term results to preview averages and ranks." : "Select a term to review your division's academic results."} />}
+        </SchoolPanel>
+        <SchoolPanel title="Subject results" description="Subject averages and ranks use approved teacher marks and the school's configured grading weights.">
+          {termResults.length ? <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Student</th><th className="pb-2">Grade / section</th><th className="pb-2">Subject</th><th className="pb-2">Average</th><th className="pb-2">Letter</th><th className="pb-2">Subject rank</th><th className="pb-2">Status</th></tr></thead><tbody className="divide-y divide-slate-100">{termResults.map((item) => <tr key={item.id}><td className="py-3 font-medium text-slate-800">{memberName(item.student_membership_id)}</td><td className="py-3 text-slate-600">{item.grade_label} · {sectionName(item.section_id)}</td><td className="py-3 text-slate-600">{item.subject_name}</td><td className="py-3 tabular-nums text-slate-700">{item.average_score === null ? "—" : Number(item.average_score).toFixed(2) + "%"}</td><td className="py-3 text-slate-600">{item.letter_grade || "—"}</td><td className="py-3 tabular-nums text-slate-600">{item.rank_position ? "#" + item.rank_position : "—"}</td><td className="py-3"><SchoolStatus value={item.status} /></td></tr>)}</tbody></table></div> : <SchoolEmptyState title="No subject results yet" description="Calculated teacher-mark results will appear here." />}
+        </SchoolPanel>
+        <SchoolPanel title="Publication rules"><p className="text-sm leading-6 text-slate-600">Calculation uses existing assessment-category weights, approved teacher assessments and marks, required-category policy, grade scales and rank scope. Publication is blocked while any subject result in your division is incomplete. Once published, student and linked parent portals can read the published results. This workspace cannot publish another division's results.</p></SchoolPanel>
+      </div>
+    );
+  };
 
   const renderTasks = () => (
     <div className="space-y-5">
