@@ -16,7 +16,7 @@ const checks = [
   [migration.includes("position = 'academic_director'") && migration.includes("'view_curriculum' = ANY(appointment.permissions)"), "RPC requires an active Academic Director appointment with curriculum permission"],
   [migration.includes("LEFT JOIN public.school_curriculum_progress") && migration.includes("unit.is_active"), "RPC preserves units without recorded progress and excludes archived units"],
   [migration.includes("school_leadership_has_permission") && migration.includes("mapping.grade_label = unit.grade_label"), "RPC enforces mapped grade and leadership permission scope"],
-  [test.includes("plan(10)") && test.includes("anonymous sessions") && test.includes("units without progress"), "pgTAP covers authorization, read-only behavior and unrecorded units"],
+  [test.includes("plan(9)") && test.includes("anonymous sessions") && test.includes("units without progress"), "pgTAP covers authorization, read-only behavior and unrecorded units"],
 ];
 
 for (const [condition, message] of checks) {
