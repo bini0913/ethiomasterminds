@@ -49,10 +49,26 @@ jobs:
         id: setup-supabase-cli
         with:
           version: 3.0.0
+      - name: Isolate Supabase database ports for CI
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          config = Path("supabase/config.toml")
+          contents = config.read_text()
+          if "[db]" in contents:
+              raise SystemExit("Unexpected existing [db] section; refusing to overwrite database configuration.")
+          run_id = int(os.environ["GITHUB_RUN_ID"])
+          db_port = 40000 + (run_id % 10000)
+          shadow_port = 50000 + (run_id % 10000)
+          config.write_text(contents + f"\\n[db]\\nport = {db_port}\\nshadow_port = {shadow_port}\\n")
+          PY
       - name: Start local Supabase services
         # Inbucket is only a local email-capture service. Database migration
-        # replay and pgTAP do not require it, and its default host port can
-        # collide with ports reserved by hosted CI runners.
+        # replay and pgTAP do not require it. The database ports are isolated
+        # per CI run to avoid collisions with runner-reserved host ports.
         run: supabase start -x studio,edge-runtime,logflare,vector,imgproxy,mailpit
       - name: Apply every migration from a clean database
         run: supabase db reset --local
