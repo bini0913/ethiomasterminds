@@ -130,7 +130,6 @@ function ScopedLeadershipWorkspace() {
   const [resultTerms, setResultTerms] = useState<any[]>([]);
   const [selectedResultTermId, setSelectedResultTermId] = useState("");
   const [termResults, setTermResults] = useState<any[]>([]);
-  const [gradingPolicies, setGradingPolicies] = useState<any[]>([]);
   const [termResultsLoading, setTermResultsLoading] = useState(false);
   const [termResultsError, setTermResultsError] = useState<string | null>(null);
   const [termResultActionLoading, setTermResultActionLoading] = useState(false);
@@ -535,30 +534,19 @@ function ScopedLeadershipWorkspace() {
       }
       setTermResultsLoading(true);
       setTermResultsError(null);
-      const term = resultTerms.find((item) => item.id === selectedResultTermId);
-      const [resultsResponse, policiesResponse] = await Promise.all([
-        db.from("school_term_results")
-          .select("id,term_id,student_membership_id,section_id,grade_label,subject_name,average_score,letter_grade,rank_position,overall_average_score,overall_rank_position,status,calculated_at,published_at")
-          .eq("school_id", schoolId)
-          .eq("term_id", selectedResultTermId)
-          .order("grade_label")
-          .order("section_id")
-          .order("subject_name"),
-        term
-          ? db.from("school_grading_policies")
-              .select("grade_label,rank_scope,missing_mark_rule")
-              .eq("school_id", schoolId)
-              .eq("academic_year_id", term.academic_year_id)
-          : Promise.resolve({ data: [], error: null }),
-      ]);
+      const resultsResponse = await db.from("school_term_results")
+        .select("id,term_id,student_membership_id,section_id,grade_label,subject_name,average_score,letter_grade,rank_position,overall_average_score,overall_rank_position,status,calculated_at,published_at")
+        .eq("school_id", schoolId)
+        .eq("term_id", selectedResultTermId)
+        .order("grade_label")
+        .order("section_id")
+        .order("subject_name");
       if (cancelled) return;
-      if (resultsResponse.error || policiesResponse.error) {
-        setTermResultsError(resultsResponse.error?.message || policiesResponse.error?.message || "Term results could not be loaded.");
+      if (resultsResponse.error) {
+        setTermResultsError(resultsResponse.error.message || "Term results could not be loaded.");
         setTermResults([]);
-        setGradingPolicies([]);
       } else {
         setTermResults(resultsResponse.data ?? []);
-        setGradingPolicies(policiesResponse.data ?? []);
       }
       setTermResultsLoading(false);
     };
