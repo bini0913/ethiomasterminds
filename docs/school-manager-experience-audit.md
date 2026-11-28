@@ -68,3 +68,17 @@ The School Manager Fees & Finance workspace includes read-only accountability an
 - No new schema or production database writes are introduced. Existing row-level security on the payment and finance audit tables remains authoritative.
 
 CI acceptance covers the Manager finance workspace at desktop, tablet, and mobile viewports. Production acceptance still requires real Finance and Manager accounts with populated payment and audit records, including a reversed payment, plus a check that Manager payment mutations remain denied.
+
+
+## Part 4.2 — Reports, Analytics & Decision Support
+
+The Reports & Analytics workspace now provides a consolidated, read-only school decision view:
+
+- Enrollment by grade from active school student memberships, with chart-to-roster drill-down.
+- Academic performance by grade using only published `school_term_results` rows with a publication timestamp; unpublished or missing scores are excluded.
+- Attendance distribution from school-scoped attendance sessions and records. Unmarked students are not silently counted as absences.
+- Active staff composition by school role.
+- Outstanding invoice balances grouped by original currency; unlike currencies are never summed.
+- Academic year, term, and grade filters for academic and attendance reporting. Enrollment and staff remain explicitly labeled current active-membership snapshots.
+- Result and attendance sources load in bounded 500-row pages. Source errors are surfaced rather than presenting incomplete results as complete.
+- All report views are read-only and retain school-scoped RLS. Existing Finance, academic approval, attendance correction, and network-level permissions are unchanged.
