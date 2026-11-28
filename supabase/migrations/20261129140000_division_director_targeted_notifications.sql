@@ -44,7 +44,7 @@ AS $function$
      AND mapping.grade_label = student.grade_label
     WHERE student.school_id = p_school_id
       AND student.school_role = 'student'
-      AND student.status IN ('active','suspended')
+      AND student.status = 'active'
       AND (nullif(p_filters ->> 'grade_label','') IS NULL OR student.grade_label = p_filters ->> 'grade_label')
       AND (nullif(p_filters ->> 'section_id','') IS NULL OR student.section_id = (p_filters ->> 'section_id')::uuid)
   ),
@@ -100,6 +100,10 @@ AS $function$
       ON mapping.school_id = p_school_id
      AND mapping.division_scope = p_division_scope
      AND mapping.grade_label = section.grade_label
+    JOIN public.school_academic_years academic_year
+      ON academic_year.id = section.academic_year_id
+     AND academic_year.school_id = p_school_id
+     AND academic_year.is_current = true
     JOIN public.school_memberships teacher
       ON teacher.id = assignment.teacher_membership_id
      AND teacher.school_id = p_school_id
@@ -178,6 +182,8 @@ BEGIN
       AND director.status = 'active'
       AND appointment.position IN ('kg_director','elementary_director','middle_school_director','high_school_director')
       AND appointment.status = 'active'
+      AND appointment.start_date <= CURRENT_DATE
+      AND (appointment.end_date IS NULL OR appointment.end_date >= CURRENT_DATE)
       AND appointment.permissions @> ARRAY[v_required_permission]::text[]
       AND appointment.division_scope = v_scope
   ) THEN
