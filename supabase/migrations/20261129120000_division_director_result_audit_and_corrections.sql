@@ -4,8 +4,21 @@ BEGIN;
 -- The calculation RPC already targets this four-column identity. Align the
 -- database constraint with that contract so calculation works for students
 -- who have more than one section history during a term.
-ALTER TABLE public.school_term_results
-  DROP CONSTRAINT IF EXISTS school_term_results_term_id_student_membership_id_subject_name_key;
+DO $
+DECLARE v_constraint record;
+BEGIN
+  FOR v_constraint IN
+    SELECT conname
+    FROM pg_constraint
+    WHERE conrelid = 'public.school_term_results'::regclass
+      AND contype = 'u'
+      AND pg_get_constraintdef(oid) = 'UNIQUE (term_id, student_membership_id, subject_name)'
+  LOOP
+    EXECUTE format('ALTER TABLE public.school_term_results DROP CONSTRAINT %I', v_constraint.conname);
+  END LOOP;
+END;
+$;
+
 CREATE UNIQUE INDEX IF NOT EXISTS school_term_results_term_student_subject_section_uidx
   ON public.school_term_results(term_id, student_membership_id, subject_name, section_id);
 
