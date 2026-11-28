@@ -3,6 +3,12 @@
 -- weighted assessment-category workflow; this migration only scopes authority and reads.
 BEGIN;
 
+ALTER TABLE public.school_term_results
+  ADD COLUMN IF NOT EXISTS overall_average_score numeric(6,2)
+    CHECK (overall_average_score BETWEEN 0 AND 100),
+  ADD COLUMN IF NOT EXISTS overall_rank_position integer
+    CHECK (overall_rank_position > 0);
+
 CREATE OR REPLACE FUNCTION public.school_can_view_term_result(p_result_id uuid)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
   SELECT auth.uid() IS NOT NULL AND EXISTS (
@@ -267,23 +273,55 @@ BEGIN
       LIMIT 1
     ) scales ON true
   ),
+  student_totals AS (
+    SELECT
+      student_membership_id,
+      section_id,
+      grade_label,
+      term_id,
+      school_id,
+      CASE WHEN bool_or(final_average IS NULL) THEN NULL
+           ELSE round(avg(final_average), 2)
+      END AS overall_average,
+      coalesce(max(rank_scope), 'section') AS overall_rank_scope
+    FROM calculated
+    GROUP BY student_membership_id, section_id, grade_label, term_id, school_id
+  ),
+  overall_ranked AS (
+    SELECT totals.*,
+      CASE WHEN overall_average IS NULL THEN NULL
+           ELSE rank() OVER (
+             PARTITION BY CASE
+               WHEN overall_rank_scope = 'grade' THEN grade_label
+               ELSE section_id::text
+             END
+             ORDER BY overall_average DESC
+           )::integer
+      END AS overall_rank
+    FROM student_totals totals
+  ),
   ranked AS (
     SELECT calculated.*,
-      CASE WHEN final_average IS NULL THEN NULL
+      overall_ranked.overall_average,
+      overall_ranked.overall_rank,
+      CASE WHEN calculated.final_average IS NULL THEN NULL
            ELSE rank() OVER (
-             PARTITION BY subject_name,
-               CASE WHEN rank_scope = 'grade' THEN grade_label ELSE section_id::text END
-             ORDER BY final_average DESC
+             PARTITION BY calculated.subject_name,
+               CASE WHEN calculated.rank_scope = 'grade' THEN calculated.grade_label ELSE calculated.section_id::text END
+             ORDER BY calculated.final_average DESC
            )::integer
       END AS calculated_rank
     FROM calculated
+    JOIN overall_ranked USING (student_membership_id, section_id, grade_label, term_id, school_id)
   )
   INSERT INTO public.school_term_results(
     school_id, term_id, student_membership_id, section_id, grade_label,
-    subject_name, average_score, letter_grade, rank_position, status, calculated_at, updated_at
+    subject_name, average_score, letter_grade, rank_position,
+    overall_average_score, overall_rank_position, status, calculated_at, updated_at
   )
   SELECT school_id, term_id, student_membership_id, section_id, grade_label,
          subject_name, final_average, letter_grade, calculated_rank,
+         overall_average, overall_rank,
          CASE WHEN final_average IS NULL THEN 'incomplete' ELSE 'calculated' END,
          now(), now()
   FROM ranked
@@ -294,6 +332,8 @@ BEGIN
     average_score = EXCLUDED.average_score,
     letter_grade = EXCLUDED.letter_grade,
     rank_position = EXCLUDED.rank_position,
+    overall_average_score = EXCLUDED.overall_average_score,
+    overall_rank_position = EXCLUDED.overall_rank_position,
     status = EXCLUDED.status,
     calculated_at = now(),
     updated_at = now()
