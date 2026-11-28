@@ -29,7 +29,8 @@
     "check:academic-director-part5": "node scripts/check-academic-director-part5.mjs",
     "check:academic-director-part4": "node scripts/check-academic-director-part4.mjs",
     "check:academic-director-part6": "node scripts/check-academic-director-part6.mjs",
-    "check:academic-director-part7": "node scripts/check-academic-director-part7.mjs"
+    "check:academic-director-part7": "node scripts/check-academic-director-part7.mjs",
+    "check:academic-director-part8": "node scripts/check-academic-director-part8.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.5.2",
