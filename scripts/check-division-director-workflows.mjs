@@ -21,6 +21,7 @@ const checks = [
   [resultsMigration.includes("overall_average_score") && resultsMigration.includes("overall_rank_position"), "Official student overall averages and ranks are stored with published subject results"],
   [portal.includes("Results & Publication") && portal.includes("runTermResultAction"), "Division Director results workflow is accessible from the portal"],
   [portal.includes("overall_average_score") && portal.includes("overall_rank_position"), "Division Director workspace displays database-calculated student averages and ranks"],
+  [read("src/pages/SchoolStudentPortal.tsx").includes("overall_average_score") && read("src/pages/SchoolParentPortal.tsx").includes("overall_rank_position"), "Student and parent portals display published overall averages and ranks"],
   [workflow.includes("check:division-director"), "Division Director contract checks are registered in CI"],
 ];
 
