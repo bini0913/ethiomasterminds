@@ -218,6 +218,7 @@ export default function SchoolStudentPortal() {
       `${result.term_id}:${result.section_id}`,
       {
         term_id: result.term_id,
+        section_id: result.section_id,
         grade_label: result.grade_label,
         overall_average_score: result.overall_average_score,
         overall_rank_position: result.overall_rank_position,
@@ -228,7 +229,7 @@ export default function SchoolStudentPortal() {
         <SchoolPageHeading title="My academic results" description="Official results published by your Division Director appear here after teacher marks are reviewed and calculated." />
         {results.length ? <>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {summaries.map((summary) => <SchoolPanel key={`${summary.term_id}:${summary.grade_label}`} title={`${termName(summary.term_id)} · ${summary.grade_label}`}>
+            {summaries.map((summary) => <SchoolPanel key={`${summary.term_id}:${summary.section_id}`} title={`${termName(summary.term_id)} · ${summary.grade_label}`}>
               <div className="grid grid-cols-2 gap-3">
                 <div><p className="text-xs text-slate-500">Overall average</p><p className="mt-1 text-xl font-semibold tabular-nums text-slate-900">{summary.overall_average_score === null ? "Incomplete" : `${Number(summary.overall_average_score).toFixed(2)}%`}</p></div>
                 <div><p className="text-xs text-slate-500">Overall rank</p><p className="mt-1 text-xl font-semibold tabular-nums text-slate-900">{summary.overall_rank_position ? `#${summary.overall_rank_position}` : "—"}</p></div>
