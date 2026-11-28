@@ -105,6 +105,11 @@ export default function AcademicDirectorPortal() {
       }
     }
     if (can("review_results")) {
+      requests.termResults = db.from("school_term_results")
+        .select("id,term_id,student_membership_id,section_id,grade_label,subject_name,average_score,letter_grade,rank_position,overall_average_score,overall_rank_position,status,updated_at")
+        .eq("school_id", schoolId)
+        .order("overall_average_score", { ascending: false, nullsFirst: false })
+        .limit(2000);
       requests.marks = db.from("school_student_marks")
         .select("id,assessment_id,student_membership_id,score,status")
         .eq("school_id", schoolId)
