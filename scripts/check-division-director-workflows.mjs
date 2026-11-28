@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 const read = (path) => fs.readFileSync(path, "utf8");
 const portal = read("src/pages/SchoolLeadershipPortal.tsx");
 const provisioning = read("supabase/functions/school-provision-account/index.ts");
-const accountMigration = read("supabase/migrations/20261128195000_division_director_student_account_provisioning.sql");
-const resultsMigration = read("supabase/migrations/20261128201000_division_director_term_result_workflow.sql");
+const accountMigration = read("supabase/migrations/20261128220000_division_director_student_account_provisioning.sql");
+const resultsMigration = read("supabase/migrations/20261128221000_division_director_term_result_workflow.sql");
 const workflow = read(".github/workflows/portal-reliability-tests.yml");
 
 const checks = [
