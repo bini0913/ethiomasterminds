@@ -60,7 +60,7 @@ SELECT ok(
 );
 SELECT ok(
   has_function_privilege('authenticated','public.school_reopen_term_result(uuid,text)','EXECUTE')
-  AND NOT has_function_privilege('anon','public.school_reopen_term_result(uuid,text)','EXECUTE')
+  AND NOT has_function_privilege('anon','public.school_reopen_term_result(uuid,text)','EXECUTE'),
   'only authenticated sessions can request result correction'
 );
 SELECT ok(
