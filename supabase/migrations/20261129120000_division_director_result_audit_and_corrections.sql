@@ -64,7 +64,7 @@ USING (
        AND mapping.division_scope = appointment.division_scope
        AND mapping.grade_label = school_term_result_events.grade_label
       WHERE appointment.school_id = school_term_result_events.school_id
-        AND leader.user_id = auth.uid()
+        AND leader.user_id = (select auth.uid())
         AND leader.school_role = 'teacher'
         AND leader.status = 'active'
         AND appointment.position IN ('kg_director','elementary_director','middle_school_director','high_school_director')
@@ -166,7 +166,7 @@ BEGIN
      AND mapping.division_scope = appointment.division_scope
      AND mapping.grade_label = v_result.grade_label
     WHERE appointment.school_id = v_result.school_id
-      AND leader.user_id = auth.uid()
+      AND leader.user_id = (select auth.uid())
       AND leader.school_role = 'teacher'
       AND leader.status = 'active'
       AND appointment.position IN ('kg_director','elementary_director','middle_school_director','high_school_director')
