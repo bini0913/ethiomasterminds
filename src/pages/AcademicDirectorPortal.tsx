@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   LayoutDashboard, BookOpen, ClipboardCheck, Layers, Users, CalendarDays,
-  RefreshCw, GraduationCap, Network, CheckCircle2,
+  RefreshCw, GraduationCap, Network, CheckCircle2, Search, Trophy, UserRound,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -13,7 +13,7 @@ import {
   SchoolPrimaryButton, SchoolSecondaryButton,
 } from "@/components/school/SchoolPortalPrimitives";
 
-type Page = "overview" | "divisions" | "assessments" | "curriculum" | "leadership";
+type Page = "overview" | "students" | "teachers" | "performance" | "divisions" | "assessments" | "curriculum" | "leadership";
 
 const divisions = [
   { id: "kg", label: "KG", coverage: "Nursery through KG 2" },
@@ -30,7 +30,15 @@ export default function AcademicDirectorPortal() {
   const { appointment, membership } = useSchoolLeadership();
   const db = supabase as any;
   const schoolId = activeSchool?.id;
-  const permissions = useMemo(() => new Set(appointment.permissions || []), [appointment.permissions]);
+  const academicDirectorPermissions = [
+    "view_students", "view_staff", "view_attendance",
+    "view_academics", "review_assessments", "review_results", "view_curriculum",
+    "view_reports", "publish_announcements", "manage_meetings", "view_discipline",
+  ];
+  const permissions = useMemo(
+    () => new Set(appointment.position === "academic_director" ? academicDirectorPermissions : appointment.permissions || []),
+    [appointment.position, appointment.permissions],
+  );
   const can = (permission: string) => permissions.has(permission);
 
   const [page, setPage] = useState<Page>("overview");
@@ -45,6 +53,9 @@ export default function AcademicDirectorPortal() {
   const [homework, setHomework] = useState<any[]>([]);
   const [contentReviews, setContentReviews] = useState<any[]>([]);
   const [marks, setMarks] = useState<any[]>([]);
+  const [termResults, setTermResults] = useState<any[]>([]);
+  const [terms, setTerms] = useState<any[]>([]);
+  const [directorySearch, setDirectorySearch] = useState("");
   const [attendanceSessions, setAttendanceSessions] = useState<any[]>([]);
   const [attendanceRecords, setAttendanceRecords] = useState<any[]>([]);
   const [leaders, setLeaders] = useState<any[]>([]);
@@ -63,7 +74,7 @@ export default function AcademicDirectorPortal() {
     };
     if (can("view_staff")) {
       requests.teacherAssignments = db.from("school_teacher_assignments")
-        .select("teacher_membership_id,section_id")
+        .select("teacher_membership_id,section_id,subject_name,assignment_kind")
         .eq("school_id", schoolId)
         .limit(2000);
     }
@@ -95,6 +106,15 @@ export default function AcademicDirectorPortal() {
       }
     }
     if (can("review_results")) {
+      requests.terms = db.from("school_terms")
+        .select("id,name,term_number,starts_on,ends_on")
+        .eq("school_id", schoolId)
+        .order("starts_on", { ascending: false });
+      requests.termResults = db.from("school_term_results")
+        .select("id,term_id,student_membership_id,section_id,grade_label,subject_name,average_score,letter_grade,rank_position,overall_average_score,overall_rank_position,status,updated_at")
+        .eq("school_id", schoolId)
+        .order("updated_at", { ascending: false, nullsFirst: false })
+        .limit(2000);
       requests.marks = db.from("school_student_marks")
         .select("id,assessment_id,student_membership_id,score,status")
         .eq("school_id", schoolId)
@@ -136,13 +156,15 @@ export default function AcademicDirectorPortal() {
     if (results.homework) setHomework(results.homework.data ?? []);
     if (results.contentReviews) setContentReviews(results.contentReviews.data ?? []);
     if (results.marks) setMarks(results.marks.data ?? []);
+    if (results.termResults) setTermResults(results.termResults.data ?? []);
+    if (results.terms) setTerms(results.terms.data ?? []);
     if (results.attendanceSessions) setAttendanceSessions(results.attendanceSessions.data ?? []);
     if (results.attendanceRecords) setAttendanceRecords(results.attendanceRecords.data ?? []);
     if (results.leaders) setLeaders(results.leaders.data ?? []);
 
     const userIds = [...new Set((results.members?.data ?? []).map((item: any) => item.user_id))];
     if (userIds.length) {
-      const { data, error: profileError } = await db.from("profiles").select("id,name,username").in("id", userIds);
+      const { data, error: profileError } = await db.from("profiles").select("id,name,username,xp,level,rank,badges").in("id", userIds);
       if (!profileError) setProfiles(Object.fromEntries((data ?? []).map((profile: any) => [profile.id, profile])));
     }
     } catch (error: unknown) {
@@ -205,6 +227,9 @@ export default function AcademicDirectorPortal() {
 
   const navItems: SchoolNavItem[] = [
     { id: "overview", label: "Overview", icon: LayoutDashboard },
+    ...(can("view_students") ? [{ id: "students", label: "All Students", icon: Users }] : []),
+    ...(can("view_staff") ? [{ id: "teachers", label: "Teachers", icon: GraduationCap }] : []),
+    ...(can("review_results") ? [{ id: "performance", label: "Student Performance", icon: Trophy }] : []),
     ...(can("view_academics") || can("review_assessments") || can("review_results") ? [{ id: "assessments", label: "Academic Oversight", icon: ClipboardCheck }] : []),
     ...(can("view_curriculum") ? [{ id: "curriculum", label: "Curriculum & Coverage", icon: BookOpen }] : []),
     ...(can("view_students") || can("view_staff") ? [{ id: "divisions", label: "Division Performance", icon: Layers }] : []),
@@ -342,6 +367,61 @@ export default function AcademicDirectorPortal() {
     </div>
   );
 
+  const filteredStudents = students.filter((student) => {
+    const search = directorySearch.trim().toLowerCase();
+    if (!search) return true;
+    const name = (profiles[student.user_id]?.name || "").toLowerCase();
+    return name.includes(search) || (student.school_username || "").toLowerCase().includes(search) ||
+      (student.grade_label || "").toLowerCase().includes(search);
+  });
+  const filteredTeachers = teachers.filter((teacher) => {
+    const search = directorySearch.trim().toLowerCase();
+    if (!search) return true;
+    const name = (profiles[teacher.user_id]?.name || "").toLowerCase();
+    return name.includes(search) || (teacher.school_username || "").toLowerCase().includes(search);
+  });
+
+  const renderStudents = () => (
+    <div className="space-y-5">
+      <SchoolPageHeading title="School-wide student directory" description="Every active student across the school's mapped divisions, grades and sections." action={<SchoolSecondaryButton onClick={() => void load()} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" />Refresh</SchoolSecondaryButton>} />
+      <div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><input aria-label="Search students" value={directorySearch} onChange={(event) => setDirectorySearch(event.target.value)} placeholder="Search by student name, username or grade" className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm sm:max-w-md" /></div>
+      <SchoolPanel title={`Students (${filteredStudents.length})`} description="Student visibility is limited to active memberships in this school.">
+        {filteredStudents.length ? <div className="overflow-x-auto"><table className="w-full min-w-[680px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Student</th><th className="pb-2">Username</th><th className="pb-2">Grade</th><th className="pb-2">Section</th><th className="pb-2">Division</th><th className="pb-2">App XP</th><th className="pb-2">Level</th><th className="pb-2">Status</th></tr></thead><tbody className="divide-y divide-slate-100">{filteredStudents.map((student) => <tr key={student.id}><td className="py-2 font-medium text-slate-900">{profiles[student.user_id]?.name || "Student"}</td><td className="py-2">{student.school_username || "—"}</td><td className="py-2">{student.grade_label || "—"}</td><td className="py-2">{section(student.section_id)?.section_name || "Unassigned"}</td><td className="py-2">{divisionLabel(gradeDivision.get(student.grade_label) || null)}</td><td className="py-2 tabular-nums">{Number(profiles[student.user_id]?.xp || 0).toLocaleString()}</td><td className="py-2 tabular-nums">{profiles[student.user_id]?.level || 1}</td><td className="py-2"><SchoolStatus value={student.status} /></td></tr>)}</tbody></table></div> : <SchoolEmptyState title="No students found" description="No active student memberships match this search." />}
+      </SchoolPanel>
+    </div>
+  );
+
+  const renderTeachers = () => (
+    <div className="space-y-5">
+      <SchoolPageHeading title="School-wide teacher directory" description="Review all active teachers and their assigned teaching sections across the four divisions." action={<SchoolSecondaryButton onClick={() => void load()} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" />Refresh</SchoolSecondaryButton>} />
+      <div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><input aria-label="Search teachers" value={directorySearch} onChange={(event) => setDirectorySearch(event.target.value)} placeholder="Search by teacher name or username" className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm sm:max-w-md" /></div>
+      <SchoolPanel title={`Teachers (${filteredTeachers.length})`} description="Assignments are read from the existing school teacher-assignment records.">
+        {filteredTeachers.length ? <div className="overflow-x-auto"><table className="w-full min-w-[680px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Teacher</th><th className="pb-2">Username</th><th className="pb-2">Assigned sections</th><th className="pb-2">Subjects / roles</th><th className="pb-2">Divisions</th></tr></thead><tbody className="divide-y divide-slate-100">{filteredTeachers.map((teacher) => { const assignments = teacherAssignments.filter((item) => item.teacher_membership_id === teacher.id); const assignedSections = [...new Set(assignments.map((item) => item.section_id))].map((id) => sections.find((item) => item.id === id)).filter(Boolean); const scopes = [...new Set(assignedSections.map((item) => gradeDivision.get(item.grade_label)).filter(Boolean))]; return <tr key={teacher.id}><td className="py-2 font-medium text-slate-900">{profiles[teacher.user_id]?.name || "Teacher"}</td><td className="py-2">{teacher.school_username || "—"}</td><td className="py-2">{assignedSections.length ? assignedSections.map((item) => `${item.grade_label} · ${item.section_name}`).join(", ") : "No active assignment"}</td><td className="py-2">{[...new Set(assignments.map((item) => item.subject_name).filter(Boolean))].join(", ") || "—"}</td><td className="py-2">{scopes.map((scope) => divisionLabel(scope)).join(", ") || "Unmapped"}</td></tr>; })}</tbody></table></div> : <SchoolEmptyState title="No teachers found" description="No active teacher memberships match this search." />}
+      </SchoolPanel>
+    </div>
+  );
+
+  const renderPerformance = () => {
+    const publishedResults = termResults.filter((item) => item.status === "published" && item.overall_average_score !== null);
+    const studentIds = [...new Set(publishedResults.map((item) => item.student_membership_id))];
+    const rankedStudents = studentIds.map((studentId) => {
+      const result = publishedResults.find((item) => item.student_membership_id === studentId);
+      const student = students.find((item) => item.id === studentId);
+      return result && student ? { student, result } : null;
+    }).filter(Boolean).sort((a: any, b: any) => Number(b.result.overall_average_score) - Number(a.result.overall_average_score));
+    return <div className="space-y-5">
+      <SchoolPageHeading title="Student academic performance" description="Published official averages and rank positions from the existing term-results workflow." action={<SchoolSecondaryButton onClick={() => void load()} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" />Refresh</SchoolSecondaryButton>} />
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <SchoolMetric label="Students with published results" value={studentIds.length} icon={Users} />
+        <SchoolMetric label="Published subject results" value={publishedResults.length} icon={ClipboardCheck} />
+        <SchoolMetric label="Top published average" value={rankedStudents[0] ? `${Number((rankedStudents[0] as any).result.overall_average_score).toFixed(2)}%` : "—"} icon={Trophy} />
+      </div>
+      <SchoolPanel title="Top published student results" description="Official rank positions retain the school's configured grade or section ranking scope; averages across different grades are shown for visibility, not as an official cross-grade rank.">
+        {rankedStudents.length ? <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Student</th><th className="pb-2">Grade</th><th className="pb-2">Division</th><th className="pb-2">Overall average</th><th className="pb-2">Official rank</th><th className="pb-2">App XP</th><th className="pb-2">App level</th><th className="pb-2">Term</th></tr></thead><tbody className="divide-y divide-slate-100">{rankedStudents.slice(0, 100).map((entry: any) => <tr key={entry.student.id}><td className="py-2 font-medium text-slate-900">{profiles[entry.student.user_id]?.name || entry.student.school_username || "Student"}</td><td className="py-2">{entry.result.grade_label}</td><td className="py-2">{divisionLabel(gradeDivision.get(entry.result.grade_label) || null)}</td><td className="py-2 tabular-nums">{Number(entry.result.overall_average_score).toFixed(2)}%</td><td className="py-2">#{entry.result.overall_rank_position ?? "—"}</td><td className="py-2 tabular-nums">{Number(profiles[entry.student.user_id]?.xp || 0).toLocaleString()}</td><td className="py-2 tabular-nums">{profiles[entry.student.user_id]?.level || 1}</td><td className="py-2">{terms.find((term) => term.id === entry.result.term_id)?.name || `Term ${terms.find((term) => term.id === entry.result.term_id)?.term_number || "—"}` }</td></tr>)}</tbody></table></div> : <SchoolEmptyState title="No published results yet" description="Students appear here after Division Directors publish complete term results." />}
+      </SchoolPanel>
+    </div>;
+  };
+
   const renderCurriculum = () => (
     <div className="space-y-5">
       <SchoolPageHeading title="Curriculum and grade coverage" description="Use the school's own grade-to-division mapping and section records. Unmapped grades are not assigned to a division automatically." />
@@ -376,10 +456,13 @@ export default function AcademicDirectorPortal() {
   );
 
   const content = page === "overview" ? renderOverview()
-    : page === "divisions" ? renderDivisions()
-      : page === "assessments" ? renderAssessments()
-        : page === "curriculum" ? renderCurriculum()
-          : renderLeadership();
+    : page === "students" ? renderStudents()
+      : page === "teachers" ? renderTeachers()
+        : page === "performance" ? renderPerformance()
+          : page === "divisions" ? renderDivisions()
+            : page === "assessments" ? renderAssessments()
+              : page === "curriculum" ? renderCurriculum()
+                : renderLeadership();
 
   return <SchoolPortalShell role={membership.school_role} roleLabelOverride="Academic Director" title="Academic Director Portal" navItems={navItems} activeItem={page} onNavigate={(id) => setPage(id as Page)}>
     {content}

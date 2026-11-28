@@ -55,6 +55,41 @@ for (const portal of portals) {
   });
 }
 
+test('Academic Director school-wide student, teacher and performance views work on desktop, tablet and mobile', async ({ page }) => {
+  test.setTimeout(120_000);
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await authenticateAs(page, 'ci-academic-director@masterminds.test');
+
+  for (const viewport of [
+    { name: 'desktop', width: 1440, height: 1000 },
+    { name: 'tablet', width: 768, height: 1024 },
+    { name: 'mobile', width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await page.goto('/school/admin', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { name: 'Academic Director Portal' })).toBeVisible({ timeout: 25_000 });
+
+    const navigate = async (label: string, heading: string) => {
+      if (viewport.width < 1024) {
+        await page.getByRole('button', { name: 'Open navigation' }).click();
+      }
+      await page.getByRole('button', { name: label, exact: true }).click();
+      await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible({ timeout: 15_000 });
+    };
+
+    await navigate('All Students', 'School-wide student directory');
+    await expect(page.getByRole('textbox', { name: 'Search students' })).toBeVisible();
+    await navigate('Teachers', 'School-wide teacher directory');
+    await expect(page.getByRole('textbox', { name: 'Search teachers' })).toBeVisible();
+    await navigate('Student Performance', 'Student academic performance');
+    await expect(page.getByText('Top published student results')).toBeVisible();
+    await navigate('Division Performance', 'Division performance');
+  }
+
+  expect(pageErrors, 'Unexpected browser errors in Academic Director desktop/tablet/mobile workspace').toEqual([]);
+});
+
 test('student account is denied access to the Admin portal', async ({ page }) => {
   test.setTimeout(45_000);
   await authenticateAs(page, 'ci-student@masterminds.test');
