@@ -133,6 +133,10 @@ export default function AcademicDirectorInterventions({
       toast.error("Choose a student with an active section and academic year.");
       return;
     }
+    if (draft.subject.trim().length < 1 || draft.subject.trim().length > 120) {
+      toast.error("Enter the configured subject for this student.");
+      return;
+    }
     if (draft.concern.trim().length < 5 || draft.actionPlan.trim().length < 5) {
       toast.error("Add a clear learning concern and an actionable support plan.");
       return;
@@ -194,8 +198,8 @@ export default function AcademicDirectorInterventions({
             ))}
           </select>
         </label>
-        <label className="text-sm"><span className="mb-1 block text-xs font-medium text-slate-600">Subject (optional)</span>
-          <input value={draft.subject} onChange={(event) => setDraft((current) => ({ ...current, subject: event.target.value }))} placeholder="e.g. Mathematics" className="h-10 w-full rounded-lg border border-slate-200 px-3" />
+        <label className="text-sm"><span className="mb-1 block text-xs font-medium text-slate-600">Subject</span>
+          <input value={draft.subject} onChange={(event) => setDraft((current) => ({ ...current, subject: event.target.value }))} placeholder="e.g. Mathematics" required className="h-10 w-full rounded-lg border border-slate-200 px-3" />
         </label>
         <label className="text-sm"><span className="mb-1 block text-xs font-medium text-slate-600">Support area</span>
           <select value={draft.category} onChange={(event) => setDraft((current) => ({ ...current, category: event.target.value }))} className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3">
