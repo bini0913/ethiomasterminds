@@ -9,6 +9,7 @@ const workflow = fs.readFileSync(".github/workflows/portal-reliability-tests.yml
 const packageJson = JSON.parse(fs.readFileSync("package.json", "utf8"));
 const e2e = fs.readFileSync("tests/e2e/signed-in-portals.spec.ts", "utf8");
 const reports = fs.readFileSync("src/components/school/SchoolManagerReportsWorkspace.tsx", "utf8");
+const accountability = fs.readFileSync("src/components/school/SchoolManagerAccountabilityWorkspace.tsx", "utf8");
 
 assert.match(portal, /School command center/);
 assert.match(portal, /complete school invoice ledger in bounded pages/);
@@ -37,6 +38,10 @@ assert.match(portal, /selectedStudentId/);
 assert.match(portal, /student\.id, student\.user_id/);
 assert.match(portal, /Open profile/);
 assert.match(portal, /SchoolManagerReportsWorkspace/);
+assert.match(portal, /SchoolManagerAccountabilityWorkspace/);
+assert.match(portal, /Accountability & Improvement/);
+assert.match(portal, /onOpenStaffSupport/);
+assert.match(portal, /onOpenCurriculum/);
 assert.match(portal, /Teacher assignment recommendations/);
 assert.match(portal, /school_review_teacher_assignment_recommendation/);
 assert.match(portal, /assignmentRecommendations\.map/);
@@ -88,5 +93,16 @@ assert.match(reports, /published_at/);
 assert.match(reports, /loadAllRows/);
 assert.match(reports, /No attendance records in this scope/);
 assert.match(e2e, /School Manager decision reports expose enrollment, published academics, attendance and finance across devices/);
+assert.match(e2e, /School Manager accountability and improvement workspace is usable across devices/);
+for (const table of ["school_record_events", "school_leadership_structure_events", "school_leadership_audit_events", "school_leadership_action_events", "school_finance_audit_events", "school_operations_audit_events", "school_curriculum_unit_events", "school_curriculum_progress_events", "school_academic_intervention_events", "school_academic_interventions"]) {
+  assert.match(accountability, new RegExp(table));
+}
+assert.match(accountability, /School improvement follow-ups/);
+assert.match(accountability, /Academic improvement plans/);
+assert.match(accountability, /School-wide audit trail/);
+assert.match(accountability, /\.eq\("school_id", schoolId\)/);
+assert.doesNotMatch(accountability, /\\.insert\\(|\\.update\\(|\\.delete\\(|\\.rpc\\(/);
+assert.match(accountability, /not a complete audit export/);
+assert.match(accountability, /Individual student concerns and plan text are not exposed/);
 
-console.log("School Manager experience, student profile, and decision report contract checks passed.");
+console.log("School Manager experience, student profile, decision reports, accountability, and final integration contracts passed.");
