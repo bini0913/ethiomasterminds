@@ -39,7 +39,7 @@ SELECT ok(
 );
 SELECT ok(
   position('result.status = ''published''' IN pg_get_functiondef('public.school_academic_director_teacher_performance(uuid,uuid)'::regprocedure)) > 0
-  AND position('assignment.subject_name = result.subject_name' IN pg_get_functiondef('public.school_academic_director_teacher_performance(uuid,uuid)'::regprocedure)) > 0,
+  AND position('result.subject_name = assignment.subject_name' IN pg_get_functiondef('public.school_academic_director_teacher_performance(uuid,uuid)'::regprocedure)) > 0,
   'teacher outcome averages use only published results in matching assigned subjects and sections'
 );
 SELECT ok(
