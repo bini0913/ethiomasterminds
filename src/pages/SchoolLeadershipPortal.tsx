@@ -231,11 +231,7 @@ function ScopedLeadershipWorkspace() {
         .eq("school_id", schoolId)
         .eq("is_current", true)
         .order("starts_on", { ascending: false });
-      requests.divisionGradeMappings = db.from("school_division_grade_mappings")
-        .select("id,grade_label")
-        .eq("school_id", schoolId)
-        .eq("division_scope", appointment.division_scope)
-        .order("grade_label");
+      requests.divisionGradeMappings = db.rpc("school_list_division_grade_mappings", { p_school_id: schoolId });
       requests.subjects = db.from("school_subjects")
         .select("id,academic_year_id,grade_label,subject_name,active")
         .eq("school_id", schoolId)
