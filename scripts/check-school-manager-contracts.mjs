@@ -32,7 +32,7 @@ const requiredContracts = [
   ['manager settings preserve network-controlled school identity', /renderManagerSettings[\s\S]*?read-only in the School Manager portal/],
   ['manager settings update existing school policy rows', /school_policy_settings[\s\S]*?update\(\{/],
   ['school audit is read-only and school-scoped', /loadManagerAudit[\s\S]*?school_record_events[\s\S]*?eq\("school_id", schoolId\)[\s\S]*?school_leadership_structure_events/],
-  ['school audit is reachable from manager navigation', /id: "audit", label: "School Audit"/],
+  ['school audit is reachable from manager navigation', /id: "audit", label: "Accountability & Improvement"/],
   ['manager settings are reachable from manager navigation', /id: "settings", label: "Manager Settings"/],
 ];
 
