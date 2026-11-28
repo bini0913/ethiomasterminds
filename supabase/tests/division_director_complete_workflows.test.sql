@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(20);
+SELECT plan(31);
 
 SELECT ok(has_function_privilege('authenticated','public.school_next_student_number(uuid,text)','EXECUTE'),
   'authenticated callers can use the guarded student-number allocator');
@@ -46,6 +46,37 @@ SELECT ok(position('v_pending_assessments' in pg_get_functiondef('public.school_
   'result calculation is blocked until all teacher assessments in the division are reviewed');
 SELECT ok(position('expected_assessments' in pg_get_functiondef('public.school_calculate_term_results(uuid)'::regprocedure)) > 0,
   'required result categories detect missing student marks within an approved assessment');
+
+
+SELECT ok(to_regprocedure('public.school_division_director_update_student_status(uuid,text,text)') IS NOT NULL,
+  'Division Directors have a dedicated student lifecycle RPC');
+SELECT ok((SELECT prosecdef FROM pg_proc WHERE oid='public.school_division_director_update_student_status(uuid,text,text)'::regprocedure),
+  'student lifecycle updates run through a controlled security definer');
+SELECT ok(has_function_privilege('authenticated','public.school_division_director_update_student_status(uuid,text,text)','EXECUTE'),
+  'authenticated Division Directors can call the guarded student lifecycle RPC');
+SELECT ok(NOT has_function_privilege('anon','public.school_division_director_update_student_status(uuid,text,text)','EXECUTE'),
+  'anonymous users cannot update Division Director student lifecycle');
+SELECT ok(position('school_is_active_division_director_for_grade' IN pg_get_functiondef('public.school_division_director_update_student_status(uuid,text,text)'::regprocedure)) > 0,
+  'student lifecycle changes require an active Director appointment for the student grade');
+SELECT ok(position('school_leadership_has_permission' IN pg_get_functiondef('public.school_division_director_update_student_status(uuid,text,text)'::regprocedure)) > 0,
+  'student lifecycle changes honor the Director appointment permission');
+SELECT ok(to_regprocedure('public.school_division_director_update_student_placement(uuid,uuid,text)') IS NOT NULL,
+  'Division Directors have a dedicated student placement RPC');
+SELECT ok((SELECT prosecdef FROM pg_proc WHERE oid='public.school_division_director_update_student_placement(uuid,uuid,text)'::regprocedure),
+  'student placement updates run through a controlled security definer');
+SELECT ok(has_function_privilege('authenticated','public.school_division_director_update_student_placement(uuid,uuid,text)','EXECUTE')
+  AND NOT has_function_privilege('anon','public.school_division_director_update_student_placement(uuid,uuid,text)','EXECUTE'),
+  'only authenticated sessions can invoke guarded student placement');
+SELECT ok(position('is_current = true' IN pg_get_functiondef('public.school_division_director_update_student_placement(uuid,uuid,text)'::regprocedure)) > 0,
+  'student placement is restricted to current academic-year sections');
+SELECT ok(position('school_is_active_division_director_for_grade' IN pg_get_functiondef('public.school_division_director_update_student_placement(uuid,uuid,text)'::regprocedure)) > 0,
+  'student placement cannot move a student outside the Director mapped division');
+SELECT ok(EXISTS (
+  SELECT 1 FROM pg_constraint
+  WHERE conrelid='public.school_record_events'::regclass
+    AND conname='school_record_events_event_type_check'
+    AND pg_get_constraintdef(oid) LIKE '%section_changed%'
+), 'student placement history records section changes separately');
 
 SELECT * FROM finish();
 ROLLBACK;
