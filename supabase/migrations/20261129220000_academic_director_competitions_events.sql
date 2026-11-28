@@ -136,6 +136,7 @@ DECLARE
   v_actor_membership_id uuid;
   v_event public.school_academic_events%ROWTYPE;
   v_previous jsonb;
+  v_new_snapshot jsonb;
   v_new_id uuid;
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Authentication required'; END IF;
@@ -155,11 +156,11 @@ BEGIN
   LIMIT 1;
   IF v_actor_membership_id IS NULL THEN RAISE EXCEPTION 'Active Academic Director event-management permission is required'; END IF;
 
-  IF p_event_type NOT IN ('competition', 'tournament', 'challenge') THEN RAISE EXCEPTION 'Unsupported academic event type'; END IF;
+  IF p_event_type IS NULL OR p_event_type NOT IN ('competition', 'tournament', 'challenge') THEN RAISE EXCEPTION 'Unsupported academic event type'; END IF;
   IF nullif(trim(p_title), '') IS NULL OR length(trim(p_title)) > 160 THEN RAISE EXCEPTION 'A valid event title is required'; END IF;
-  IF p_status NOT IN ('draft', 'scheduled', 'registration_open', 'active', 'completed', 'cancelled') THEN RAISE EXCEPTION 'Unsupported event status'; END IF;
+  IF p_status IS NULL OR p_status NOT IN ('draft', 'scheduled', 'registration_open', 'active', 'completed', 'cancelled') THEN RAISE EXCEPTION 'Unsupported event status'; END IF;
   IF p_ends_at IS NULL OR p_starts_at IS NULL OR p_ends_at <= p_starts_at THEN RAISE EXCEPTION 'Event end must be after event start'; END IF;
-  IF p_registration_opens_at IS DISTINCT FROM NULL OR p_registration_closes_at IS DISTINCT FROM NULL THEN
+  IF p_registration_opens_at IS NOT NULL OR p_registration_closes_at IS NOT NULL THEN
     IF p_registration_opens_at IS NULL OR p_registration_closes_at IS NULL
       OR p_registration_closes_at < p_registration_opens_at
       OR p_registration_closes_at > p_starts_at THEN
@@ -167,7 +168,7 @@ BEGIN
     END IF;
   END IF;
   IF p_question_count IS NOT NULL AND p_question_count NOT BETWEEN 1 AND 200 THEN RAISE EXCEPTION 'Question count must be between 1 and 200'; END IF;
-  IF cardinality(p_division_scopes) NOT BETWEEN 1 AND 4 OR cardinality(p_grade_labels) < 1 THEN RAISE EXCEPTION 'Choose at least one division and grade'; END IF;
+  IF COALESCE(cardinality(p_division_scopes), 0) NOT BETWEEN 1 AND 4 OR COALESCE(cardinality(p_grade_labels), 0) < 1 THEN RAISE EXCEPTION 'Choose at least one division and grade'; END IF;
   IF EXISTS (
     SELECT 1 FROM unnest(p_division_scopes) selected(value)
     WHERE selected.value NOT IN ('kg', 'elementary', 'middle_school', 'high_school')
@@ -204,9 +205,9 @@ BEGIN
       p_starts_at, p_ends_at, p_registration_opens_at, p_registration_closes_at,
       p_status, v_actor_membership_id, v_actor_membership_id
     ) RETURNING id INTO v_new_id;
-    SELECT to_jsonb(event) INTO v_event FROM public.school_academic_events event WHERE event.id = v_new_id;
+    SELECT to_jsonb(event) INTO v_new_snapshot FROM public.school_academic_events event WHERE event.id = v_new_id;
     INSERT INTO public.school_academic_event_events(school_id, academic_event_id, actor_membership_id, event_type, new_snapshot)
-    VALUES (p_school_id, v_new_id, v_actor_membership_id, 'created', to_jsonb(v_event));
+    VALUES (p_school_id, v_new_id, v_actor_membership_id, 'created', v_new_snapshot);
     RETURN v_new_id;
   END IF;
 
@@ -235,11 +236,11 @@ BEGIN
       updated_at = now()
   WHERE id = p_event_id
   RETURNING id INTO v_new_id;
-  SELECT to_jsonb(event) INTO v_event FROM public.school_academic_events event WHERE event.id = v_new_id;
+  SELECT to_jsonb(event) INTO v_new_snapshot FROM public.school_academic_events event WHERE event.id = v_new_id;
   INSERT INTO public.school_academic_event_events(school_id, academic_event_id, actor_membership_id, event_type, previous_snapshot, new_snapshot)
   VALUES (p_school_id, v_new_id, v_actor_membership_id,
-    CASE WHEN v_previous->>'status' IS DISTINCT FROM v_event.status THEN 'status_changed' ELSE 'updated' END,
-    v_previous, to_jsonb(v_event));
+    CASE WHEN v_previous->>'status' IS DISTINCT FROM v_new_snapshot->>'status' THEN 'status_changed' ELSE 'updated' END,
+    v_previous, v_new_snapshot);
   RETURN v_new_id;
 END;
 $$;
