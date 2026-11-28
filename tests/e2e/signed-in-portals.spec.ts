@@ -633,3 +633,30 @@ test('Division Director can access scoped student enrollment and results publica
   await expect(page.getByLabel('Academic term')).toContainText('CI Term 1');
   expect(pageErrors, 'Unexpected browser errors in Division Director workflows').toEqual([]);
 });
+
+
+for (const director of [
+  { title: 'KG Director', email: 'ci-kg-director@masterminds.test', grade: 'KG 1' },
+  { title: 'Elementary Director', email: 'ci-elementary-director@masterminds.test', grade: 'Grade 1' },
+  { title: 'Middle School Director', email: 'ci-middle-director@masterminds.test', grade: 'Grade 5' },
+]) {
+  test(`${director.title} uses the shared division portal with its own grade scope`, async ({ page }) => {
+    test.setTimeout(45_000);
+    await authenticateAs(page, director.email);
+    await page.goto('/school/admin', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { name: new RegExp(director.title, 'i') }).first()).toBeVisible({ timeout: 25_000 });
+
+    if ((page.viewportSize()?.width ?? 1440) < 1024) {
+      await page.getByRole('button', { name: 'Open navigation' }).click();
+    }
+    await page.getByRole('button', { name: 'Students', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Students & accounts' })).toBeVisible();
+    await expect(page.getByLabel('Grade')).toContainText(director.grade);
+
+    if ((page.viewportSize()?.width ?? 1440) < 1024) {
+      await page.getByRole('button', { name: 'Open navigation' }).click();
+    }
+    await page.getByRole('button', { name: 'Results & Publication', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Academic results & publication' })).toBeVisible();
+  });
+}
