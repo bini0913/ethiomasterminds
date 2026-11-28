@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { BookOpen, CheckCircle2, ClipboardCheck, RefreshCw, Search, Users } from "lucide-react";
-import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import {
   SchoolEmptyState,
@@ -107,9 +106,6 @@ export default function AcademicDirectorTeacherPerformance({ schoolId }: { schoo
   const sum = (key: keyof TeacherPerformanceRow) =>
     rows.reduce((total, row) => total + Number(row[key] || 0), 0);
   const resultCount = sum("published_result_count");
-  const average = resultCount
-    ? rows.reduce((total, row) => total + Number(row.published_average_score || 0) * Number(row.published_result_count || 0), 0) / resultCount
-    : null;
   const lastActivity = (teacher: TeacherPerformanceRow) => {
     const values = [teacher.last_assessment_at, teacher.last_mark_at].filter(Boolean) as string[];
     return values.length ? new Date(values.sort()[values.length - 1]).toLocaleDateString() : "No recorded activity";
@@ -152,7 +148,7 @@ export default function AcademicDirectorTeacherPerformance({ schoolId }: { schoo
         <SchoolMetric label="Active teachers" value={rows.length} detail="Includes teachers with no recorded activity" icon={Users} />
         <SchoolMetric label="Assessments created" value={sum("assessments_created").toLocaleString()} detail={`${sum("assessments_approved")} approved · ${sum("assessments_pending")} awaiting review`} icon={ClipboardCheck} />
         <SchoolMetric label="Marks recorded" value={sum("marks_entered").toLocaleString()} detail={`${sum("marks_approved")} approved · ${sum("marks_pending")} pending`} icon={CheckCircle2} />
-        <SchoolMetric label="Published result average" value={average === null ? "—" : `${average.toFixed(2)}%`} detail={`${resultCount.toLocaleString()} published subject results`} icon={BookOpen} />
+        <SchoolMetric label="Teacher-linked results" value={resultCount.toLocaleString()} detail="Published subject results matched to teacher assignments" icon={BookOpen} />
       </div>
       <SchoolPanel title={`Teacher oversight (${filtered.length})`} description="Metrics are attributed to the teacher membership that created an assessment or entered a mark. Published result averages are attributed through matching subject and section assignments.">
         {loading && <p className="py-3 text-sm text-slate-500">Loading teacher academic records…</p>}
@@ -160,7 +156,7 @@ export default function AcademicDirectorTeacherPerformance({ schoolId }: { schoo
           <div className="overflow-x-auto">
             <table className="w-full min-w-[1180px] text-left text-sm">
               <thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
-                <th className="pb-2">Teacher</th><th className="pb-2">Assignments</th><th className="pb-2">Subjects</th>
+                <th className="pb-2">Teacher</th><th className="pb-2">Assignments</th><th className="pb-2">Assigned sections</th><th className="pb-2">Subjects</th>
                 <th className="pb-2">Assessments</th><th className="pb-2">Marks entered</th><th className="pb-2">Published results</th>
                 <th className="pb-2">Average</th><th className="pb-2">Rejected</th><th className="pb-2">Last activity</th>
               </tr></thead>
@@ -169,6 +165,7 @@ export default function AcademicDirectorTeacherPerformance({ schoolId }: { schoo
                   <tr key={teacher.teacher_membership_id}>
                     <td className="py-3 font-medium text-slate-900">{teacher.teacher_name || "Teacher"}<span className="block text-xs font-normal text-slate-500">{teacher.school_username || "—"}</span></td>
                     <td className="py-3 tabular-nums">{teacher.assignment_count}<span className="block text-xs text-slate-500">{teacher.assigned_section_count} sections</span></td>
+                    <td className="py-3">{teacher.assigned_sections?.join(", ") || "—"}</td>
                     <td className="py-3"><span>{teacher.subjects?.join(", ") || "—"}</span><span className="block text-xs text-slate-500">{teacher.assigned_subject_count} subjects</span></td>
                     <td className="py-3 tabular-nums">{teacher.assessments_created}<span className="block text-xs text-slate-500">{teacher.assessments_approved} approved · {teacher.assessments_pending} pending</span></td>
                     <td className="py-3 tabular-nums">{teacher.marks_entered}<span className="block text-xs text-slate-500">{teacher.marks_approved} approved · {teacher.marks_pending} pending</span></td>
