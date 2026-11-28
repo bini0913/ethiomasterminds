@@ -34,6 +34,7 @@ BEGIN
         AND director.status = 'active'
         AND appointment.position IN ('kg_director','elementary_director','middle_school_director','high_school_director')
         AND appointment.status = 'active'
+        AND appointment.permissions @> ARRAY['view_students']::text[]
         AND appointment.start_date <= CURRENT_DATE
         AND (appointment.end_date IS NULL OR appointment.end_date >= CURRENT_DATE)
     )
@@ -153,6 +154,7 @@ BEGIN
     AND director.status = 'active'
     AND appointment.position IN ('kg_director','elementary_director','middle_school_director','high_school_director')
     AND appointment.status = 'active'
+        AND appointment.permissions @> ARRAY['view_students']::text[]
     AND appointment.start_date <= CURRENT_DATE
     AND (appointment.end_date IS NULL OR appointment.end_date >= CURRENT_DATE)
   ORDER BY appointment.created_at DESC
@@ -162,8 +164,8 @@ BEGIN
     RAISE EXCEPTION 'Only the School Manager or an active Division Director can provision these accounts';
   END IF;
   IF v_actor_role IS NULL AND v_division_scope IS NOT NULL
-     AND p_school_role NOT IN ('student', 'parent') THEN
-    RAISE EXCEPTION 'Division Directors can provision student and parent accounts only';
+     AND p_school_role <> 'student' THEN
+    RAISE EXCEPTION 'Division Directors can provision student accounts only';
   END IF;
   IF NOT v_is_super_admin AND v_actor_role = 'admin'
      AND p_school_role NOT IN ('student', 'parent', 'teacher') THEN
@@ -195,7 +197,13 @@ BEGIN
 
     SELECT grade_label INTO v_section_grade
     FROM public.school_sections
-    WHERE id = p_section_id AND school_id = p_school_id;
+    WHERE id = p_section_id AND school_id = p_school_id
+      AND (v_division_scope IS NULL OR EXISTS (
+        SELECT 1 FROM public.school_academic_years academic_year
+        WHERE academic_year.id = school_sections.academic_year_id
+          AND academic_year.school_id = p_school_id
+          AND academic_year.is_current = true
+      ));
     IF v_section_grade IS NULL OR v_section_grade <> trim(p_grade_label) THEN
       RAISE EXCEPTION 'Student section must belong to the selected grade and school';
     END IF;
@@ -427,6 +435,7 @@ BEGIN
     AND director.status = 'active'
     AND appointment.position IN ('kg_director','elementary_director','middle_school_director','high_school_director')
     AND appointment.status = 'active'
+        AND appointment.permissions @> ARRAY['view_students']::text[]
     AND appointment.start_date <= CURRENT_DATE
     AND (appointment.end_date IS NULL OR appointment.end_date >= CURRENT_DATE)
   ORDER BY appointment.created_at DESC
