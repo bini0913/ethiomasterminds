@@ -606,3 +606,24 @@ test('School Manager accountability and improvement workspace is usable across d
   }
   expect(pageErrors, 'Unexpected browser errors in School Manager accountability and improvement').toEqual([]);
 });
+
+
+test('Division Director can access scoped student enrollment and results publication workspaces', async ({ page }) => {
+  test.setTimeout(45_000);
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await authenticateAs(page, 'ci-high-school-director@masterminds.test');
+  await page.goto('/school/admin', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('heading', { name: /High School Director/i })).toBeVisible({ timeout: 25_000 });
+
+  await page.getByRole('button', { name: 'Students', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Students & accounts' })).toBeVisible();
+  await expect(page.getByLabel('Student full name')).toBeVisible();
+  await expect(page.getByLabel('Grade')).toContainText('Grade 9');
+  await expect(page.getByLabel('Class / section')).toContainText('Grade 9');
+
+  await page.getByRole('button', { name: 'Results & Publication', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Academic results & publication' })).toBeVisible();
+  await expect(page.getByLabel('Academic term')).toContainText('CI Term 1');
+  expect(pageErrors, 'Unexpected browser errors in Division Director workflows').toEqual([]);
+});
