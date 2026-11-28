@@ -1,5 +1,7 @@
 -- Provide an appointment-guarded read path for Division Directors' mapped grade options.
--- Appointment authority, not the underlying staff membership role, determines access.
+-- Reuse the canonical leadership permission evaluator so this read path has the
+-- same appointment, date, membership, permission, and grade-scope semantics as
+-- the rest of the school leadership RLS policies.
 BEGIN;
 
 CREATE OR REPLACE FUNCTION public.school_list_division_grade_mappings(p_school_id uuid)
@@ -22,15 +24,19 @@ AS $$
       WHERE appointment.school_id = mapping.school_id
         AND director.user_id = auth.uid()
         AND director.status = 'active'
+        AND appointment.status = 'active'
         AND appointment.position IN (
           'kg_director', 'elementary_director',
           'middle_school_director', 'high_school_director'
         )
         AND appointment.division_scope = mapping.division_scope
-        AND appointment.status = 'active'
-        AND appointment.permissions @> ARRAY['view_students']::text[]
-        AND appointment.start_date <= CURRENT_DATE
-        AND (appointment.end_date IS NULL OR appointment.end_date >= CURRENT_DATE)
+        AND public.school_leadership_has_permission(
+          p_school_id,
+          'view_students',
+          mapping.grade_label,
+          NULL,
+          NULL
+        )
     )
   ORDER BY mapping.grade_label;
 $$;
