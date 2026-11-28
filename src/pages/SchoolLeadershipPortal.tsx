@@ -1228,7 +1228,7 @@ function ScopedLeadershipWorkspace() {
     case "leadership": content = isDivisionDirector && can("view_staff") ? renderDivisionLeadership() : renderOverview(); break;
     case "people": content = isDivisionDirector && can("view_staff") ? renderDivisionPeople() : renderOverview(); break;
     case "sections": content = isDivisionDirector ? renderClassSections() : renderOverview(); break;
-    case "notifications": content = isDivisionDirector && (can("view_students") || can("view_staff")) ? <DivisionDirectorNotifications schoolId={schoolId || ""} divisionScope={appointment.division_scope || ""} members={members} sections={sections} gradeMappings={divisionGradeMappings} profiles={profiles} /> : renderOverview(); break;
+    case "notifications": content = isDivisionDirector && (can("view_students") || can("view_staff")) ? <DivisionDirectorNotifications schoolId={schoolId || ""} divisionScope={appointment.division_scope || ""} members={members} sections={sections} gradeMappings={divisionGradeMappings} profiles={profiles} canViewStudents={can("view_students")} canViewStaff={can("view_staff")} /> : renderOverview(); break;
     default: content = renderOverview();
   }
 
