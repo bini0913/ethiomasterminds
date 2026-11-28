@@ -616,12 +616,18 @@ test('Division Director can access scoped student enrollment and results publica
   await page.goto('/school/admin', { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { name: /High School Director/i }).first()).toBeVisible({ timeout: 25_000 });
 
+  if ((page.viewportSize()?.width ?? 1440) < 1024) {
+    await page.getByRole('button', { name: 'Open navigation' }).click();
+  }
   await page.getByRole('button', { name: 'Students', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Students & accounts' })).toBeVisible();
   await expect(page.getByLabel('Student full name')).toBeVisible();
   await expect(page.getByLabel('Grade')).toContainText('Grade 9');
   await expect(page.getByLabel('Class / section')).toContainText('Grade 9');
 
+  if ((page.viewportSize()?.width ?? 1440) < 1024) {
+    await page.getByRole('button', { name: 'Open navigation' }).click();
+  }
   await page.getByRole('button', { name: 'Results & Publication', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Academic results & publication' })).toBeVisible();
   await expect(page.getByLabel('Academic term')).toContainText('CI Term 1');
