@@ -267,12 +267,12 @@ function ScopedLeadershipWorkspace() {
 
     const entries = await Promise.all(Object.entries(requests).map(async ([key, request]) => [key, await request] as const));
     const results = Object.fromEntries(entries) as Record<string, any>;
-    const failed = Object.values(results).find((result) => result.error);
-    if (failed?.error) {
-      setLoadError(failed.error.message || "Some school records could not be loaded.");
-      setLoading(false);
-      return;
-    }
+    const failedResults = Object.entries(results).filter(([, result]) => result?.error);
+    setLoadError(
+      failedResults.length
+        ? `Some workspace data could not be loaded: ${failedResults.map(([key, result]) => `${key}: ${result.error.message || "request failed"}`).join("; ")}`
+        : null,
+    );
     if (results.members) setMembers(results.members.data ?? []);
     if (results.sections) setSections(results.sections.data ?? []);
     if (results.subjects) setSubjects(results.subjects.data ?? []);
