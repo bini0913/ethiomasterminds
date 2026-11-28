@@ -219,7 +219,7 @@ AS $
         ELSE false
       END
   );
-$;
+$$;
 
 REVOKE ALL ON FUNCTION public.school_leadership_has_permission(uuid, text, text, uuid, uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.school_leadership_has_permission(uuid, text, text, uuid, uuid) TO authenticated;
