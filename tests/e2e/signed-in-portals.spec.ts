@@ -592,7 +592,7 @@ test('School Manager accountability and improvement workspace is usable across d
   ]) {
     await page.setViewportSize(viewport);
     await page.goto('/school/manager', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: /Good day\\. Here's what needs your attention/ })).toBeVisible({ timeout: 25_000 });
+    await expect(page.getByRole('heading', { name: /Good day\. Here's what needs your attention/ })).toBeVisible({ timeout: 25_000 });
     if (viewport.width < 1024) await page.getByRole('button', { name: 'Open navigation' }).click();
     await page.getByRole('button', { name: 'Accountability & Improvement', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'School accountability & improvement', exact: true })).toBeVisible();
