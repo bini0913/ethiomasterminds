@@ -606,7 +606,6 @@ function ScopedLeadershipWorkspace() {
     return [...grouped.values()].sort((a, b) =>
       a.grade_label.localeCompare(b.grade_label)
       || Number(a.overall_rank ?? 999999) - Number(b.overall_rank ?? 999999)
-      || memberName(a.student_membership_id).localeCompare(memberName(b.student_membership_id))
     );
   })();
 
