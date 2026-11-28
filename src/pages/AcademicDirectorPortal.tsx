@@ -31,7 +31,7 @@ export default function AcademicDirectorPortal() {
   const db = supabase as any;
   const schoolId = activeSchool?.id;
   const academicDirectorPermissions = [
-    "view_students", "view_staff", "view_attendance", "review_attendance",
+    "view_students", "view_staff", "view_attendance",
     "view_academics", "review_assessments", "review_results", "view_curriculum",
     "view_reports", "publish_announcements", "manage_meetings", "view_discipline",
   ];
