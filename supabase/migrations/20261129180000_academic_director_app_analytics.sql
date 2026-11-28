@@ -4,6 +4,21 @@
 
 BEGIN;
 
+-- Extend the existing appointment permission allow-list before backfilling the
+-- new permission onto Academic Director appointments.
+ALTER TABLE public.school_leadership_appointments
+  DROP CONSTRAINT IF EXISTS school_leadership_appointments_permissions_check;
+
+ALTER TABLE public.school_leadership_appointments
+  ADD CONSTRAINT school_leadership_appointments_permissions_check
+  CHECK (permissions <@ ARRAY[
+    'view_students', 'view_staff', 'view_attendance', 'review_attendance',
+    'view_academics', 'review_assessments', 'review_results', 'view_curriculum',
+    'manage_team_tasks', 'assign_team_tasks', 'view_reports', 'view_app_analytics',
+    'publish_announcements', 'view_discipline', 'review_discipline',
+    'view_finance_summary', 'manage_meetings'
+  ]::text[]);
+
 CREATE OR REPLACE FUNCTION public.school_force_academic_director_permissions()
 RETURNS trigger
 LANGUAGE plpgsql
