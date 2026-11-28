@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(8);
+SELECT plan(9);
 
 SELECT ok(
   to_regprocedure('public.school_academic_director_app_analytics(uuid)') IS NOT NULL,
@@ -27,6 +27,14 @@ SELECT ok(
 SELECT ok(
   position('view_app_analytics' IN pg_get_functiondef('public.school_force_academic_director_permissions()'::regprocedure)) > 0,
   'Academic Director appointments receive the dedicated app analytics permission'
+);
+SELECT ok(
+  position('view_app_analytics' IN pg_get_constraintdef((
+    SELECT oid FROM pg_constraint
+    WHERE conrelid = 'public.school_leadership_appointments'::regclass
+      AND conname = 'school_leadership_appointments_permissions_check'
+  ))) > 0,
+  'appointment permission allow-list accepts the dedicated app analytics permission'
 );
 SELECT ok(
   position('question_attempts' IN pg_get_functiondef('public.school_academic_director_app_analytics(uuid)'::regprocedure)) > 0
