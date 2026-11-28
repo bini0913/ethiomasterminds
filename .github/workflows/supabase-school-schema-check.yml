@@ -63,7 +63,7 @@ jobs:
           run_id = int(os.environ["GITHUB_RUN_ID"])
           db_port = 40000 + (run_id % 10000)
           shadow_port = 50000 + (run_id % 10000)
-          config.write_text(contents + f"\\n[db]\\nport = {db_port}\\nshadow_port = {shadow_port}\\n")
+          config.write_text(contents + f"\n[db]\nport = {db_port}\nshadow_port = {shadow_port}\n")
           PY
       - name: Start local Supabase services
         # Inbucket is only a local email-capture service. Database migration
