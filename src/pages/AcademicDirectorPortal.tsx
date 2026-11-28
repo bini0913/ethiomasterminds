@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   LayoutDashboard, BookOpen, ClipboardCheck, Layers, Users, CalendarDays,
-  RefreshCw, GraduationCap, Network, CheckCircle2, Search, Trophy, UserRound,
+  RefreshCw, GraduationCap, Network, CheckCircle2, Search, Trophy, UserRound, Activity,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -13,7 +13,7 @@ import {
   SchoolPrimaryButton, SchoolSecondaryButton,
 } from "@/components/school/SchoolPortalPrimitives";
 
-type Page = "overview" | "students" | "teachers" | "performance" | "divisions" | "assessments" | "curriculum" | "leadership";
+type Page = "overview" | "students" | "teachers" | "performance" | "app_performance" | "divisions" | "assessments" | "curriculum" | "leadership";
 
 const divisions = [
   { id: "kg", label: "KG", coverage: "Nursery through KG 2" },
@@ -31,7 +31,7 @@ export default function AcademicDirectorPortal() {
   const db = supabase as any;
   const schoolId = activeSchool?.id;
   const academicDirectorPermissions = [
-    "view_students", "view_staff", "view_attendance",
+    "view_students", "view_staff", "view_attendance", "view_app_analytics",
     "view_academics", "review_assessments", "review_results", "view_curriculum",
     "view_reports", "publish_announcements", "manage_meetings", "view_discipline",
   ];
@@ -54,6 +54,7 @@ export default function AcademicDirectorPortal() {
   const [contentReviews, setContentReviews] = useState<any[]>([]);
   const [marks, setMarks] = useState<any[]>([]);
   const [termResults, setTermResults] = useState<any[]>([]);
+  const [appAnalytics, setAppAnalytics] = useState<any[]>([]);
   const [terms, setTerms] = useState<any[]>([]);
   const [directorySearch, setDirectorySearch] = useState("");
   const [attendanceSessions, setAttendanceSessions] = useState<any[]>([]);
@@ -72,6 +73,9 @@ export default function AcademicDirectorPortal() {
         .eq("school_id", schoolId)
         .order("grade_label"),
     };
+    if (can("view_app_analytics")) {
+      requests.appAnalytics = db.rpc("school_academic_director_app_analytics", { p_school_id: schoolId });
+    }
     if (can("view_staff")) {
       requests.teacherAssignments = db.from("school_teacher_assignments")
         .select("teacher_membership_id,section_id,subject_name,assignment_kind")
@@ -157,6 +161,7 @@ export default function AcademicDirectorPortal() {
     if (results.contentReviews) setContentReviews(results.contentReviews.data ?? []);
     if (results.marks) setMarks(results.marks.data ?? []);
     if (results.termResults) setTermResults(results.termResults.data ?? []);
+    if (results.appAnalytics) setAppAnalytics(results.appAnalytics.data ?? []);
     if (results.terms) setTerms(results.terms.data ?? []);
     if (results.attendanceSessions) setAttendanceSessions(results.attendanceSessions.data ?? []);
     if (results.attendanceRecords) setAttendanceRecords(results.attendanceRecords.data ?? []);
@@ -173,7 +178,7 @@ export default function AcademicDirectorPortal() {
     } finally {
       setLoading(false);
     }
-  }, [schoolId, appointment.id, appointment.permissions]);
+  }, [schoolId, appointment.id, appointment.position, appointment.permissions]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -230,6 +235,7 @@ export default function AcademicDirectorPortal() {
     ...(can("view_students") ? [{ id: "students", label: "All Students", icon: Users }] : []),
     ...(can("view_staff") ? [{ id: "teachers", label: "Teachers", icon: GraduationCap }] : []),
     ...(can("review_results") ? [{ id: "performance", label: "Student Performance", icon: Trophy }] : []),
+    ...(can("view_app_analytics") ? [{ id: "app_performance", label: "App Performance", icon: Activity }] : []),
     ...(can("view_academics") || can("review_assessments") || can("review_results") ? [{ id: "assessments", label: "Academic Oversight", icon: ClipboardCheck }] : []),
     ...(can("view_curriculum") ? [{ id: "curriculum", label: "Curriculum & Coverage", icon: BookOpen }] : []),
     ...(can("view_students") || can("view_staff") ? [{ id: "divisions", label: "Division Performance", icon: Layers }] : []),
@@ -422,6 +428,49 @@ export default function AcademicDirectorPortal() {
     </div>;
   };
 
+  const renderAppPerformance = () => {
+    const sum = (key: string) => appAnalytics.reduce((total, student) => total + Number(student[key] || 0), 0);
+    const activeStudents = appAnalytics.filter((student) => [
+      "quiz_attempts", "study_sessions", "books_opened", "flashcards_reviewed",
+      "multiplayer_matches", "tournament_entries", "early_activities", "videos_watched",
+    ].some((key) => Number(student[key] || 0) > 0));
+    const quizAttempts = sum("quiz_attempts");
+    const quizCorrect = sum("quiz_correct");
+    const quizAccuracy = quizAttempts ? `${(quizCorrect / quizAttempts * 100).toFixed(1)}%` : "—";
+    const sortedStudents = [...appAnalytics].sort((a, b) =>
+      Number(b.xp || 0) - Number(a.xp || 0) || Number(b.level || 1) - Number(a.level || 1),
+    );
+    const lastActivity = (value: string | null) => value ? new Date(value).toLocaleDateString() : "No activity recorded";
+    return <div className="space-y-5">
+      <SchoolPageHeading title="Master Minds app performance" description="School-wide, read-only activity records across learning, study tools, reading, flashcards and competitions." action={<SchoolSecondaryButton onClick={() => void load()} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" />Refresh</SchoolSecondaryButton>} />
+      {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <SchoolMetric label="Active students with app records" value={`${activeStudents.length} / ${appAnalytics.length}`} icon={Users} />
+        <SchoolMetric label="Verified quiz questions" value={quizAttempts.toLocaleString()} detail={`Overall recorded accuracy ${quizAccuracy}`} icon={ClipboardCheck} />
+        <SchoolMetric label="Study time recorded" value={`${(sum("study_minutes") / 60).toFixed(1)} hrs`} detail={`${sum("completed_study_sessions").toLocaleString()} completed sessions`} icon={CalendarDays} />
+        <SchoolMetric label="Books completed" value={sum("books_completed").toLocaleString()} detail={`${sum("books_opened").toLocaleString()} reading records`} icon={BookOpen} />
+        <SchoolMetric label="Flashcard reviews" value={sum("flashcards_reviewed").toLocaleString()} detail={`${sum("flashcard_repetitions").toLocaleString()} recorded repetitions`} icon={Layers} />
+        <SchoolMetric label="Multiplayer matches" value={sum("multiplayer_matches").toLocaleString()} detail={`${sum("multiplayer_wins").toLocaleString()} first-place finishes`} icon={Trophy} />
+      </div>
+      <SchoolPanel title="Student app activity and progression" description="Every active school student remains listed, including students with no recorded events. XP, level and rank are app progression; activity counts are usage signals, not proof of attention or academic comprehension.">
+        {sortedStudents.length ? <div className="overflow-x-auto"><table className="w-full min-w-[1320px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Student</th><th className="pb-2">Grade</th><th className="pb-2">Division</th><th className="pb-2">XP</th><th className="pb-2">Level</th><th className="pb-2">Rank</th><th className="pb-2">Quiz attempts</th><th className="pb-2">Accuracy</th><th className="pb-2">Study hours</th><th className="pb-2">Books done</th><th className="pb-2">Cards reviewed</th><th className="pb-2">Matches / wins</th><th className="pb-2">Tournaments</th><th className="pb-2">Last activity</th></tr></thead><tbody className="divide-y divide-slate-100">{sortedStudents.map((student) => <tr key={student.membership_id}><td className="py-2 font-medium text-slate-900">{student.student_name || "Student"}<span className="block text-xs font-normal text-slate-500">{student.school_username || ""}</span></td><td className="py-2">{student.grade_label || "—"}</td><td className="py-2">{divisionLabel(gradeDivision.get(student.grade_label) || null)}</td><td className="py-2 tabular-nums">{Number(student.xp || 0).toLocaleString()}</td><td className="py-2 tabular-nums">{student.level || 1}</td><td className="py-2">{student.rank || "—"}</td><td className="py-2 tabular-nums">{Number(student.quiz_attempts || 0).toLocaleString()}</td><td className="py-2 tabular-nums">{student.quiz_accuracy == null ? "—" : `${Number(student.quiz_accuracy).toFixed(1)}%`}</td><td className="py-2 tabular-nums">{(Number(student.study_minutes || 0) / 60).toFixed(1)}</td><td className="py-2 tabular-nums">{Number(student.books_completed || 0)}</td><td className="py-2 tabular-nums">{Number(student.flashcards_reviewed || 0)}</td><td className="py-2 tabular-nums">{Number(student.multiplayer_matches || 0)} / {Number(student.multiplayer_wins || 0)}</td><td className="py-2 tabular-nums">{Number(student.tournament_entries || 0)}</td><td className="py-2 text-xs text-slate-500">{lastActivity(student.last_app_activity)}</td></tr>)}</tbody></table></div> : <SchoolEmptyState title="No active students found" description="Active student memberships in this school will appear here." />}
+      </SchoolPanel>
+      <SchoolPanel title="Additional learning-system activity" description="These counts are included to give the Academic Director a wider view of how school members use Master Minds.">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <SchoolMetric label="Early-learning activities" value={sum("early_activities").toLocaleString()} icon={BookOpen} />
+          <SchoolMetric label="Learning videos watched" value={sum("videos_watched").toLocaleString()} detail={`${sum("videos_completed").toLocaleString()} marked complete`} icon={Activity} />
+          <SchoolMetric label="Revision items" value={sum("revision_items").toLocaleString()} detail={`${sum("revision_reviews").toLocaleString()} reviews recorded`} icon={RefreshCw} />
+          <SchoolMetric label="Study plans completed" value={`${sum("completed_study_plans").toLocaleString()} / ${sum("study_plans").toLocaleString()}`} icon={CheckCircle2} />
+          <SchoolMetric label="Study tasks completed" value={`${sum("completed_study_tasks").toLocaleString()} / ${sum("study_tasks").toLocaleString()}`} icon={ClipboardCheck} />
+          <SchoolMetric label="Study Mode calls joined" value={sum("study_mode_calls").toLocaleString()} icon={Users} />
+          <SchoolMetric label="Study competitions joined" value={sum("study_competitions").toLocaleString()} icon={Trophy} />
+          <SchoolMetric label="Tournament registrations" value={sum("tournament_entries").toLocaleString()} icon={Trophy} />
+        </div>
+      </SchoolPanel>
+      <p className="text-xs text-slate-500">All figures come from existing app records. A zero means no record was found in that source table. Reading, study time, participation and app progression are engagement indicators; they are not a substitute for published school results.</p>
+    </div>;
+  };
+
   const renderCurriculum = () => (
     <div className="space-y-5">
       <SchoolPageHeading title="Curriculum and grade coverage" description="Use the school's own grade-to-division mapping and section records. Unmapped grades are not assigned to a division automatically." />
@@ -459,7 +508,8 @@ export default function AcademicDirectorPortal() {
     : page === "students" ? renderStudents()
       : page === "teachers" ? renderTeachers()
         : page === "performance" ? renderPerformance()
-          : page === "divisions" ? renderDivisions()
+          : page === "app_performance" ? renderAppPerformance()
+            : page === "divisions" ? renderDivisions()
             : page === "assessments" ? renderAssessments()
               : page === "curriculum" ? renderCurriculum()
                 : renderLeadership();
