@@ -1198,6 +1198,17 @@ function ScopedLeadershipWorkspace() {
         {can("view_attendance") && <SchoolMetric label="Attendance records" value={attendanceRecords.length} detail="Visible records" icon={CalendarCheck} />}
         {(can("view_academics") || can("review_assessments")) && <SchoolMetric label="Assessments" value={assessments.length} detail="Visible submissions" icon={ClipboardCheck} />}
       </div>
+      <SchoolPanel title="Academic results report" description="A division-only snapshot for the currently selected academic term.">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-slate-500">{resultTerms.find((term) => term.id === selectedResultTermId)?.name || "No term selected"}</p>
+          <button type="button" onClick={exportDivisionResultsCsv} disabled={!termResults.length} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50">Export results CSV</button>
+        </div>
+        {termResults.length ? <div className="grid gap-3 sm:grid-cols-3">
+          <SchoolMetric label="Published subject results" value={termResults.filter((item) => item.status === "published").length} detail="Officially released" icon={FileBarChart} />
+          <SchoolMetric label="Incomplete subject results" value={termResults.filter((item) => item.status === "incomplete").length} detail="Need mark or grading follow-up" icon={RefreshCw} />
+          <SchoolMetric label="Average subject score" value={(() => { const scores = termResults.filter((item) => item.average_score !== null); return scores.length ? (scores.reduce((sum, item) => sum + Number(item.average_score), 0) / scores.length).toFixed(2) + "%" : "—"; })()} detail="Across calculated rows in this division" icon={ClipboardCheck} />
+        </div> : <SchoolEmptyState title="No term results to report" description="Select a term and calculate results to populate the division report." />}
+      </SchoolPanel>
       <SchoolPanel title="Reporting boundary"><p className="text-sm leading-6 text-slate-600">These figures are scoped to the records your appointment can read. They are not school-wide totals unless your appointment covers the whole school.</p></SchoolPanel>
     </div>
   );
