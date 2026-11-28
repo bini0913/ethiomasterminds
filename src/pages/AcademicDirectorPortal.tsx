@@ -73,7 +73,7 @@ export default function AcademicDirectorPortal() {
     };
     if (can("view_staff")) {
       requests.teacherAssignments = db.from("school_teacher_assignments")
-        .select("teacher_membership_id,section_id")
+        .select("teacher_membership_id,section_id,subject_name,assignment_kind")
         .eq("school_id", schoolId)
         .limit(2000);
     }
@@ -450,10 +450,13 @@ export default function AcademicDirectorPortal() {
   );
 
   const content = page === "overview" ? renderOverview()
-    : page === "divisions" ? renderDivisions()
-      : page === "assessments" ? renderAssessments()
-        : page === "curriculum" ? renderCurriculum()
-          : renderLeadership();
+    : page === "students" ? renderStudents()
+      : page === "teachers" ? renderTeachers()
+        : page === "performance" ? renderPerformance()
+          : page === "divisions" ? renderDivisions()
+            : page === "assessments" ? renderAssessments()
+              : page === "curriculum" ? renderCurriculum()
+                : renderLeadership();
 
   return <SchoolPortalShell role={membership.school_role} roleLabelOverride="Academic Director" title="Academic Director Portal" navItems={navItems} activeItem={page} onNavigate={(id) => setPage(id as Page)}>
     {content}
