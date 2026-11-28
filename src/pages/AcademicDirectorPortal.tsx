@@ -8,12 +8,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { useSchoolPortal } from "@/context/SchoolPortalContext";
 import { useSchoolLeadership } from "@/components/school/SchoolLeadershipGate";
 import SchoolPortalShell, { SchoolNavItem } from "@/components/school/SchoolPortalShell";
+import AcademicDirectorTeacherPerformance from "@/components/school/AcademicDirectorTeacherPerformance";
 import {
   SchoolPageHeading, SchoolMetric, SchoolPanel, SchoolStatus, SchoolEmptyState,
   SchoolPrimaryButton, SchoolSecondaryButton,
 } from "@/components/school/SchoolPortalPrimitives";
 
-type Page = "overview" | "students" | "teachers" | "performance" | "app_performance" | "divisions" | "assessments" | "curriculum" | "leadership";
+type Page = "overview" | "students" | "teachers" | "teacher_performance" | "performance" | "app_performance" | "divisions" | "assessments" | "curriculum" | "leadership";
 
 const divisions = [
   { id: "kg", label: "KG", coverage: "Nursery through KG 2" },
@@ -234,6 +235,7 @@ export default function AcademicDirectorPortal() {
     { id: "overview", label: "Overview", icon: LayoutDashboard },
     ...(can("view_students") ? [{ id: "students", label: "All Students", icon: Users }] : []),
     ...(can("view_staff") ? [{ id: "teachers", label: "Teachers", icon: GraduationCap }] : []),
+    ...(can("view_staff") && can("review_results") ? [{ id: "teacher_performance", label: "Teacher Performance", icon: Activity }] : []),
     ...(can("review_results") ? [{ id: "performance", label: "Student Performance", icon: Trophy }] : []),
     ...(can("view_app_analytics") ? [{ id: "app_performance", label: "App Performance", icon: Activity }] : []),
     ...(can("view_academics") || can("review_assessments") || can("review_results") ? [{ id: "assessments", label: "Academic Oversight", icon: ClipboardCheck }] : []),
@@ -507,7 +509,8 @@ export default function AcademicDirectorPortal() {
   const content = page === "overview" ? renderOverview()
     : page === "students" ? renderStudents()
       : page === "teachers" ? renderTeachers()
-        : page === "performance" ? renderPerformance()
+        : page === "teacher_performance" ? <AcademicDirectorTeacherPerformance schoolId={schoolId} />
+          : page === "performance" ? renderPerformance()
           : page === "app_performance" ? renderAppPerformance()
             : page === "divisions" ? renderDivisions()
             : page === "assessments" ? renderAssessments()

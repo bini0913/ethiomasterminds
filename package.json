@@ -24,7 +24,8 @@
     "check:school-manager-experience": "node scripts/check-school-manager-experience.mjs",
     "check:division-director": "node scripts/check-division-director-workflows.mjs",
     "check:academic-director-part1": "node scripts/check-academic-director-part1.mjs",
-    "check:academic-director-part2": "node scripts/check-academic-director-part2.mjs"
+    "check:academic-director-part2": "node scripts/check-academic-director-part2.mjs",
+    "check:academic-director-part3": "node scripts/check-academic-director-part3.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.5.2",
