@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(18);
+SELECT plan(20);
 
 SELECT ok(has_function_privilege('authenticated','public.school_next_student_number(uuid,text)','EXECUTE'),
   'authenticated callers can use the guarded student-number allocator');
