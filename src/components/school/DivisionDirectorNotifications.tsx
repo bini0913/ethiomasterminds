@@ -120,18 +120,23 @@ export default function DivisionDirectorNotifications({
       const { data, error } = await supabase.functions.invoke("send-push-notification", {
         body: { event_id: sourceId, kind: "division_director_announcement" },
       });
-      if (error && !data?.inbox_recorded && data?.event_recorded !== true) {
+      let delivery = (data ?? {}) as Record<string, any>;
+      if (error) {
         const response = (error as any).context;
-        let details = data?.error;
-        if (!details && response?.clone) {
-          try { details = (await response.clone().json())?.error; } catch { /* no structured error body */ }
+        if (response?.clone) {
+          try { delivery = { ...delivery, ...(await response.clone().json()) }; } catch { /* no structured error body */ }
         }
-        throw new Error(details || error.message || "Notification delivery failed.");
+      }
+      const inboxRecorded = delivery.inbox_recorded === true || delivery.event_recorded === true;
+      if (error && !inboxRecorded) {
+        throw new Error(delivery.error || error.message || "Notification delivery failed.");
       }
 
-      const sent = Number(data?.sent ?? 0);
-      const attempted = Number(data?.attempted ?? 0);
-      if (data?.inbox_recorded || data?.event_recorded) {
+      const sent = Number(delivery.sent ?? 0);
+      const attempted = Number(delivery.attempted ?? 0);
+      if (inboxRecorded && delivery.error) {
+        toast.success(`Saved to ${previewCount} recipients' inboxes. Push delivery is unavailable: ${delivery.error}`);
+      } else if (inboxRecorded) {
         toast.success(`Notification recorded for ${previewCount} recipients. Push sent to ${sent} of ${attempted} devices.`);
       } else {
         toast.success(`Notification sent to ${previewCount} recipients.`);
