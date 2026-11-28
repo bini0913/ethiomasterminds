@@ -5,6 +5,7 @@ const read = (path) => fs.readFileSync(path, "utf8");
 const portal = read("src/pages/AcademicDirectorPortal.tsx");
 const leadership = read("src/pages/SchoolLeadershipPortal.tsx");
 const shell = read("src/components/school/SchoolPortalShell.tsx");
+const rankings = read("src/components/school/AcademicDirectorSchoolRankings.tsx");
 const pkg = JSON.parse(read("package.json"));
 const workflow = read(".github/workflows/portal-reliability-tests.yml");
 
@@ -43,7 +44,7 @@ const checks = [
   [portal.includes("overflow-x-auto") && portal.includes("grid gap-3 sm:grid-cols-2"), "Wide data tables and dashboard grids include responsive layout patterns"],
   [portal.includes("No grade-to-division mappings are configured yet") && portal.includes("Unmapped"), "Unmapped grades are not silently assigned to a division"],
   [portal.includes("not proof of attention") && portal.includes("not a substitute for published school results"), "App engagement metrics are distinguished from academic achievement"],
-  [portal.includes("official rank") && portal.includes("cross-grade rank"), "Official ranking scope is preserved and unlike grades are not combined into a leaderboard"],
+  [rankings.includes("official ranking context") && rankings.includes("cross-grade leaderboard") && rankings.includes("grade and section"), "Official ranking scope is preserved and unlike grades are not combined into a leaderboard"],
   [portal.includes("reviewAssessment") && portal.includes("school_review_assessment") && portal.includes("school_review_homework"), "Existing guarded assessment and homework review workflows remain wired"],
   [pkg.scripts["check:academic-director-part10"] && pkg.scripts["check:academic-director-part11"], "Part 10 and final audit contracts are registered as package scripts"],
   [workflow.includes("npm run check:academic-director-part10") && workflow.includes("npm run check:academic-director-part11"), "Part 10 and final audit contracts run in signed-in portal CI"],
