@@ -622,8 +622,9 @@ test('Division Director can access scoped student enrollment and results publica
   await page.getByRole('button', { name: 'Students', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Students & accounts' })).toBeVisible();
   await expect(page.getByLabel('Student full name')).toBeVisible();
-  await expect(page.getByLabel('Grade')).toContainText('Grade 9');
-  await expect(page.getByLabel('Class / section')).toContainText('Grade 9');
+  await page.getByLabel('Grade').selectOption({ label: 'Grade 9' });
+  await expect(page.getByLabel('Grade')).toHaveValue('Grade 9');
+  await expect(page.getByLabel('Class / section').locator('option').filter({ hasText: 'Grade 9' })).toHaveCount(1);
 
   if ((page.viewportSize()?.width ?? 1440) < 1024) {
     await page.getByRole('button', { name: 'Open navigation' }).click();
@@ -651,7 +652,8 @@ for (const director of [
     }
     await page.getByRole('button', { name: 'Students', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Students & accounts' })).toBeVisible();
-    await expect(page.getByLabel('Grade')).toContainText(director.grade);
+    await page.getByLabel('Grade').selectOption({ label: director.grade });
+    await expect(page.getByLabel('Grade')).toHaveValue(director.grade);
 
     if ((page.viewportSize()?.width ?? 1440) < 1024) {
       await page.getByRole('button', { name: 'Open navigation' }).click();
