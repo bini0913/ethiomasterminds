@@ -73,6 +73,11 @@ export default function SchoolManagerAccountabilityWorkspace({
     return profiles[member.user_id]?.name || profiles[member.user_id]?.username || "School member";
   }, [members, profiles]);
 
+  const actorName = useCallback((actorId?: string | null) => {
+    if (!actorId) return "Not recorded";
+    return profiles[actorId]?.name || profiles[actorId]?.username || memberName(actorId);
+  }, [profiles, memberName]);
+
   const load = useCallback(async () => {
     if (!schoolId) {
       setEvents([]);
@@ -209,14 +214,14 @@ export default function SchoolManagerAccountabilityWorkspace({
   useEffect(() => { void load(); }, [load]);
 
   const today = new Date().toISOString().slice(0, 10);
-  const actionTasks = tasks.filter((task) => ["follow_up", "academic", "oversight"].includes(task.task_type));
+  const actionTasks = tasks.filter((task) => ["follow_up", "academic", "oversight", "finance"].includes(task.task_type));
   const openTasks = actionTasks.filter((task) => ["open", "in_progress", "submitted", "returned"].includes(task.status));
   const overdueTasks = openTasks.filter((task) => task.due_date && task.due_date < today);
   const filteredEvents = useMemo(() => events.filter((event) => {
     const matchesSource = sourceFilter === "all" || event.source === sourceFilter;
     const term = search.trim().toLowerCase();
-    return matchesSource && (!term || [event.source, event.eventType, event.summary, event.searchable, memberName(event.actorId)].join(" ").toLowerCase().includes(term));
-  }), [events, search, sourceFilter, memberName]);
+    return matchesSource && (!term || [event.source, event.eventType, event.summary, event.searchable, actorName(event.actorId)].join(" ").toLowerCase().includes(term));
+  }), [events, search, sourceFilter, actorName]);
 
   const interventionOpen = interventions.filter((item) => ["open", "in_progress"].includes(item.status));
   const interventionOverdue = interventionOpen.filter((item) => item.target_date && item.target_date < today);
@@ -294,7 +299,7 @@ export default function SchoolManagerAccountabilityWorkspace({
           {filteredEvents.slice(0, 100).map((event) => <div key={event.source + "-" + event.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2"><p className="text-sm font-semibold capitalize text-slate-800">{event.eventType.replace(/_/g, " ")}</p><SchoolStatus value={event.source} /></div>
-              <p className="mt-1 text-xs text-slate-500">{event.source} · By {memberName(event.actorId)}</p>
+              <p className="mt-1 text-xs text-slate-500">{event.source} · By {actorName(event.actorId)}</p>
               {event.summary && <p className="mt-1 break-words text-xs text-slate-600">{event.summary}</p>}
             </div>
             <time className="shrink-0 text-xs tabular-nums text-slate-500">{new Date(event.createdAt).toLocaleString()}</time>
