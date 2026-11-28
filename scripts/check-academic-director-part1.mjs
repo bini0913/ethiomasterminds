@@ -17,6 +17,7 @@ const checks = [
   [migration.includes("school_force_academic_director_permissions") && migration.includes("BEFORE INSERT OR UPDATE"), "Database forces the Academic Director's school-wide academic permissions on new and updated appointments"],
   [migration.includes("UPDATE public.school_leadership_appointments") && migration.includes("position = 'academic_director'"), "Existing Academic Director appointments are upgraded consistently"],
   [migration.includes("appointment.position = 'academic_director'") && migration.includes("school_can_view_term_result"), "Academic Director can read term results through the existing guarded result gate"],
+  [migration.includes("WHEN appointment.position = 'academic_director' THEN true"), "Academic Director visibility includes unassigned teachers and students in unmapped grades across the same school"],
   [migration.includes("school_term_result_events_leadership_read") && migration.includes("school_leadership_has_permission"), "Academic Director can read school-wide result audit events"],
 ];
 
