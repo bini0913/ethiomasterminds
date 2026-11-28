@@ -79,3 +79,13 @@ assert.match(e2e, /Manager escalations/);
 assert.match(e2e, /Search student records/);
 
 console.log("School Manager experience and student profile contract checks passed.");
+
+const reports = fs.readFileSync("src/components/school/SchoolManagerReportsWorkspace.tsx", "utf8");
+assert.match(portal, /SchoolManagerReportsWorkspace/);
+assert.match(reports, /school_term_results/);
+assert.match(reports, /school_attendance_sessions/);
+assert.match(reports, /school_attendance_records/);
+assert.match(reports, /\.eq\("school_id", schoolId\)/);
+assert.match(reports, /published_at/);
+assert.match(reports, /loadAllRows/);
+assert.match(reports, /No attendance records in this scope/);
