@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  LayoutDashboard, BookOpen, BookOpenCheck, ClipboardCheck, Layers, Users, CalendarDays,
+  LayoutDashboard, BookOpen, BookOpenCheck, ClipboardCheck, Layers, Users, CalendarDays, CalendarCheck,
   RefreshCw, GraduationCap, Network, CheckCircle2, Search, Trophy, UserRound, Activity,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -10,12 +10,13 @@ import { useSchoolLeadership } from "@/components/school/SchoolLeadershipGate";
 import SchoolPortalShell, { SchoolNavItem } from "@/components/school/SchoolPortalShell";
 import AcademicDirectorTeacherPerformance from "@/components/school/AcademicDirectorTeacherPerformance";
 import AcademicDirectorCurriculumCoverage from "@/components/school/AcademicDirectorCurriculumCoverage";
+import AcademicDirectorEvents from "@/components/school/AcademicDirectorEvents";
 import {
   SchoolPageHeading, SchoolMetric, SchoolPanel, SchoolStatus, SchoolEmptyState,
   SchoolPrimaryButton, SchoolSecondaryButton,
 } from "@/components/school/SchoolPortalPrimitives";
 
-type Page = "overview" | "students" | "teachers" | "teacher_performance" | "performance" | "app_performance" | "divisions" | "assessments" | "curriculum" | "curriculum_coverage" | "leadership";
+type Page = "overview" | "students" | "teachers" | "teacher_performance" | "performance" | "app_performance" | "divisions" | "assessments" | "curriculum" | "curriculum_coverage" | "events" | "leadership";
 
 const divisions = [
   { id: "kg", label: "KG", coverage: "Nursery through KG 2" },
@@ -42,6 +43,7 @@ export default function AcademicDirectorPortal() {
     [appointment.position, appointment.permissions],
   );
   const can = (permission: string) => permissions.has(permission);
+  const canManageAcademicEvents = Array.isArray(appointment.permissions) && appointment.permissions.includes("manage_meetings");
 
   const [page, setPage] = useState<Page>("overview");
   const [loading, setLoading] = useState(false);
@@ -242,6 +244,7 @@ export default function AcademicDirectorPortal() {
     ...(can("view_academics") || can("review_assessments") || can("review_results") ? [{ id: "assessments", label: "Academic Oversight", icon: ClipboardCheck }] : []),
     ...(can("view_curriculum") ? [{ id: "curriculum", label: "Curriculum Setup", icon: BookOpen }] : []),
     ...(can("view_curriculum") ? [{ id: "curriculum_coverage", label: "Curriculum Delivery", icon: BookOpenCheck }] : []),
+    ...(canManageAcademicEvents ? [{ id: "events", label: "Competitions & Events", icon: CalendarCheck }] : []),
     ...(can("view_students") || can("view_staff") ? [{ id: "divisions", label: "Division Performance", icon: Layers }] : []),
     ...(can("view_staff") ? [{ id: "leadership", label: "Division Directors", icon: Network }] : []),
   ];
@@ -518,7 +521,8 @@ export default function AcademicDirectorPortal() {
             : page === "assessments" ? renderAssessments()
               : page === "curriculum" ? renderCurriculum()
                 : page === "curriculum_coverage" ? <AcademicDirectorCurriculumCoverage schoolId={schoolId} />
-                  : renderLeadership();
+                  : page === "events" ? <AcademicDirectorEvents schoolId={schoolId} />
+                    : renderLeadership();
 
   return <SchoolPortalShell role={membership.school_role} roleLabelOverride="Academic Director" title="Academic Director Portal" navItems={navItems} activeItem={page} onNavigate={(id) => setPage(id as Page)}>
     {content}
