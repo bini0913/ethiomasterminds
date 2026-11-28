@@ -22,6 +22,7 @@ type AcademicEvent = {
   registration_closes_at: string | null;
   status: "draft" | "scheduled" | "registration_open" | "active" | "completed" | "cancelled";
 };
+type EventAudit = { event_type: string; actor_name: string; created_at: string; previous_status: string | null; new_status: string | null };
 type EventForm = {
   academic_year_id: string; event_type: AcademicEvent["event_type"]; title: string;
   description: string; grade_labels: string[]; subject_name: string; rules: string;
@@ -62,6 +63,8 @@ export default function AcademicDirectorEvents({ schoolId }: { schoolId?: string
   const [years, setYears] = useState<AcademicYear[]>([]);
   const [form, setForm] = useState<EventForm>(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [auditByEvent, setAuditByEvent] = useState<Record<string, EventAudit[]>>({});
+  const [openAuditId, setOpenAuditId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -100,6 +103,15 @@ export default function AcademicDirectorEvents({ schoolId }: { schoolId?: string
     open: events.filter((event) => event.status === "registration_open").length,
     active: events.filter((event) => event.status === "active").length,
     completed: events.filter((event) => event.status === "completed").length,
+  };
+
+  const toggleAudit = async (eventId: string) => {
+    if (openAuditId === eventId) { setOpenAuditId(null); return; }
+    setOpenAuditId(eventId);
+    if (auditByEvent[eventId]) return;
+    const { data, error: auditError } = await db.rpc("school_academic_director_event_audit", { p_school_id: schoolId, p_event_id: eventId });
+    if (auditError) { toast.error(auditError.message || "Event history could not be loaded."); return; }
+    setAuditByEvent((current) => ({ ...current, [eventId]: (data ?? []) as EventAudit[] }));
   };
 
   const startEdit = (event: AcademicEvent) => {
@@ -205,7 +217,8 @@ export default function AcademicDirectorEvents({ schoolId }: { schoolId?: string
           <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-semibold text-slate-900">{event.title}</p><p className="mt-1 text-xs text-slate-500">{event.event_type} · {event.academic_year_name} · {event.subject_name || "Multiple subjects"}</p></div><span className="rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700">{statusLabels[event.status]}</span></div>
           <p className="mt-2 text-sm text-slate-600">{event.description || "No description added."}</p>
           <p className="mt-2 text-xs text-slate-500">Grades: {event.grade_labels.join(", ")} · {new Date(event.starts_at).toLocaleString()} – {new Date(event.ends_at).toLocaleString()}</p>
-          <div className="mt-3"><SchoolSecondaryButton onClick={() => startEdit(event)}>Edit event</SchoolSecondaryButton></div>
+          <div className="mt-3 flex flex-wrap gap-2"><SchoolSecondaryButton onClick={() => startEdit(event)}>Edit event</SchoolSecondaryButton><SchoolSecondaryButton onClick={() => void toggleAudit(event.id)}>{openAuditId === event.id ? "Hide history" : "View history"}</SchoolSecondaryButton></div>
+          {openAuditId === event.id && <div className="mt-3 rounded-lg bg-slate-50 p-3"><p className="text-xs font-semibold uppercase text-slate-500">Change history</p>{!auditByEvent[event.id] ? <p className="mt-2 text-xs text-slate-500">Loading history…</p> : auditByEvent[event.id].length ? <div className="mt-2 space-y-2">{auditByEvent[event.id].map((entry, index) => <div key={`${entry.created_at}-${index}`} className="border-l-2 border-slate-300 pl-3"><p className="text-xs font-medium text-slate-800">{entry.event_type.replace("_", " ")} · {entry.actor_name}</p><p className="text-xs text-slate-500">{new Date(entry.created_at).toLocaleString()}{entry.previous_status || entry.new_status ? ` · ${entry.previous_status || "new"} → ${entry.new_status || "—"}` : ""}</p></div>)}</div> : <p className="mt-2 text-xs text-slate-500">No audit entries recorded.</p>}</div>}
         </div>)}</div>}
       </SchoolPanel>
       <p className="text-xs text-slate-500">This is an academic planning and coordination workflow. Student registration, question-bank assembly, live brackets, scoring and prizes are not activated by creating an event.</p>
