@@ -130,7 +130,7 @@ export default function SchoolManagerReportsWorkspace({ schoolId, years, terms, 
   const sessionIds = useMemo(() => new Set(scopedSessions.map((session) => session.id)), [scopedSessions]);
   const scopedAttendance = useMemo(() => attendance.filter((row) => sessionIds.has(row.session_id)), [attendance, sessionIds]);
   const activeStudents = members.filter((member) => member.school_role === "student" && member.status === "active");
-  const activeStaff = members.filter((member) => member.school_role !== "student" && member.status === "active");
+  const activeStaff = members.filter((member) => !["student", "parent"].includes(member.school_role) && member.status === "active");
 
   const enrollmentData = useMemo(() => {
     const counts = new Map<string, number>();
@@ -170,7 +170,7 @@ export default function SchoolManagerReportsWorkspace({ schoolId, years, terms, 
     { name: "Other staff", value: activeStaff.filter((member) => !["teacher", "finance", "admin"].includes(member.school_role)).length },
   ].filter((item) => item.value > 0), [activeStaff]);
 
-  const selectedStudents = gradeFilter === "all" ? [] : activeStudents.filter((student) => student.grade_label === gradeFilter);
+  const selectedStudents = gradeFilter === "all" ? [] : activeStudents.filter((student) => (student.grade_label || "Unassigned") === gradeFilter);
   const balancesByCurrency = invoices.filter((invoice) => Number(invoice.balance || 0) > 0).reduce((totals: Record<string, number>, invoice) => {
     const currency = invoice.currency || "ETB";
     totals[currency] = (totals[currency] || 0) + Number(invoice.balance || 0);
@@ -198,7 +198,7 @@ export default function SchoolManagerReportsWorkspace({ schoolId, years, terms, 
       </SchoolPanel>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <SchoolMetric label="Active enrollment" value={activeStudents.length} detail="Current active student memberships" icon={GraduationCap} />
-        <SchoolMetric label="Active staff" value={activeStaff.length} detail="Current active non-student memberships" icon={Users} />
+        <SchoolMetric label="Active staff" value={activeStaff.length} detail="Current active staff memberships" icon={Users} />
         <SchoolMetric label="Published result rows" value={scopedResults.length} detail="Published subject-result records in scope" icon={BarChart3} />
         <SchoolMetric label="Attendance records" value={attendanceSummary.recorded} detail="Recorded statuses in selected year and grade" icon={CalendarDays} />
       </div>
