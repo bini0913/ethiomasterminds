@@ -708,10 +708,10 @@ for (const email of divisionDirectorNotificationRoles) {
     await page.getByRole('button', { name: 'Notifications', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Send division notification' })).toBeVisible();
     await expect(page.getByText('Choose recipients')).toBeVisible();
-    await expect(page.getByText('Students', { exact: true })).toBeVisible();
-    await expect(page.getByText('Parents', { exact: true })).toBeVisible();
-    await expect(page.getByText('Team members', { exact: true })).toBeVisible();
-    await expect(page.getByText('Selected students', { exact: true })).toBeVisible();
+    await expect(page.getByRole('radio', { name: 'Students', exact: true })).toBeVisible();
+    await expect(page.getByRole('radio', { name: 'Parents', exact: true })).toBeVisible();
+    await expect(page.getByRole('radio', { name: 'Team members', exact: true })).toBeVisible();
+    await expect(page.getByRole('radio', { name: 'Selected students', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Preview recipients' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Send notification' })).toBeDisabled();
     expect(pageErrors, `Unexpected browser errors in Division Director notification workspace for ${email}`).toEqual([]);
