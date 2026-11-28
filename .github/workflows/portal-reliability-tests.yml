@@ -104,6 +104,9 @@ jobs:
       - name: Verify Academic Director Part 8 school rankings contracts
         run: npm run check:academic-director-part8
 
+      - name: Verify Academic Director Part 9 reporting contracts
+        run: npm run check:academic-director-part9
+
       - name: Verify Academic Director Part 10 student support planning contracts
         run: npm run check:academic-director-part10
 
