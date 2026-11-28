@@ -629,6 +629,11 @@ test('Division Director can access scoped student enrollment and results publica
   await gradeSelect.selectOption({ value: 'Grade 9' });
   await expect(gradeSelect).toHaveValue('Grade 9');
   await expect(enrollmentForm.locator('select').nth(1).locator('option').filter({ hasText: 'Grade 9' })).toHaveCount(1);
+  await expect(page.getByRole('heading', { name: 'Division student directory' })).toBeVisible();
+  const studentRow = page.getByRole('row').filter({ hasText: 'CI Student' });
+  await expect(studentRow).toBeVisible({ timeout: 15_000 });
+  await expect(studentRow.getByRole('button', { name: 'Change class' })).toBeVisible();
+  await expect(studentRow.getByRole('button', { name: 'Record exit' })).toBeVisible();
 
   if ((page.viewportSize()?.width ?? 1440) < 1024) {
     await page.getByRole('button', { name: 'Open navigation' }).click();
