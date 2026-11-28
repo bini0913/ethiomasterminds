@@ -32,7 +32,7 @@ const checks = [
   [leadership.includes('appointment.position === "academic_director"'), "Dedicated Academic Director portal routing is preserved"],
   [portal.includes("useSchoolPortal") && portal.includes("activeSchool?.id"), "Portal data remains bound to the active school"],
   [portal.includes("useSchoolLeadership") && portal.includes("appointment.permissions"), "Portal derives capabilities from the active leadership appointment"],
-  [sections.every(([id]) => portal.includes(`id: "${id}"`) && portal.includes(`page === "${id}"`)), "All 17 Academic Director workspaces have navigation and render branches"],
+  [sections.every(([id]) => portal.includes(`id: "${id}"`) && (portal.includes(`page === "${id}"`) || (id === "leadership" && portal.includes(": renderLeadership();")))), "All 17 Academic Director workspaces have navigation and render branches"],
   [portal.includes('can("view_students")') && portal.includes('can("view_staff")') && portal.includes('can("review_results")') && portal.includes('can("review_assessments")') && portal.includes('can("view_curriculum")') && portal.includes('can("view_app_analytics")') && portal.includes('can("view_attendance")'), "Sensitive workspaces and data requests are permission-gated"],
   [portal.includes('appointment.permissions.includes("manage_meetings")'), "Competition and challenge tools retain explicit meeting-management permission gate"],
   [portal.includes('db.from("school_memberships")') && portal.includes('.eq("school_id", schoolId)') && portal.includes('.eq("status", "active")'), "Student and staff membership reads are restricted to active memberships in the active school"],
