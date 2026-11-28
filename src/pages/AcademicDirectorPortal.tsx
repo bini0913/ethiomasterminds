@@ -15,12 +15,13 @@ import AcademicDirectorQuestionBank from "@/components/school/AcademicDirectorQu
 import AcademicDirectorChallengeReadiness from "@/components/school/AcademicDirectorChallengeReadiness";
 import AcademicDirectorSchoolRankings from "@/components/school/AcademicDirectorSchoolRankings";
 import AcademicDirectorReports from "@/components/school/AcademicDirectorReports";
+import AcademicDirectorInterventions from "@/components/school/AcademicDirectorInterventions";
 import {
   SchoolPageHeading, SchoolMetric, SchoolPanel, SchoolStatus, SchoolEmptyState,
   SchoolPrimaryButton, SchoolSecondaryButton,
 } from "@/components/school/SchoolPortalPrimitives";
 
-type Page = "overview" | "students" | "teachers" | "teacher_performance" | "performance" | "app_performance" | "divisions" | "assessments" | "curriculum" | "curriculum_coverage" | "events" | "question_bank" | "challenge_readiness" | "rankings" | "reports" | "leadership";
+type Page = "overview" | "students" | "teachers" | "teacher_performance" | "performance" | "app_performance" | "divisions" | "assessments" | "curriculum" | "curriculum_coverage" | "events" | "question_bank" | "challenge_readiness" | "rankings" | "reports" | "interventions" | "leadership";
 
 const divisions = [
   { id: "kg", label: "KG", coverage: "Nursery through KG 2" },
@@ -37,15 +38,8 @@ export default function AcademicDirectorPortal() {
   const { appointment, membership } = useSchoolLeadership();
   const db = supabase as any;
   const schoolId = activeSchool?.id;
-  const academicDirectorPermissions = [
-    "view_students", "view_staff", "view_attendance", "view_app_analytics",
-    "view_academics", "review_assessments", "review_results", "view_curriculum",
-    "view_reports", "publish_announcements", "manage_meetings", "view_discipline",
-  ];
-  const permissions = useMemo(
-    () => new Set(appointment.position === "academic_director" ? academicDirectorPermissions : appointment.permissions || []),
-    [appointment.position, appointment.permissions],
-  );
+  // Respect the exact permission set granted to this appointment; never widen it in the client.
+  const permissions = useMemo(() => new Set(appointment.permissions || []), [appointment.permissions]);
   const can = (permission: string) => permissions.has(permission);
   const canManageAcademicEvents = Array.isArray(appointment.permissions) && appointment.permissions.includes("manage_meetings");
 
@@ -98,7 +92,7 @@ export default function AcademicDirectorPortal() {
     }
     if (can("view_students") || can("view_curriculum") || can("view_academics") || can("review_assessments") || can("review_results") || can("view_attendance")) {
       requests.sections = db.from("school_sections")
-        .select("id,grade_label,section_name")
+        .select("id,grade_label,section_name,academic_year_id")
         .eq("school_id", schoolId)
         .order("grade_label");
     }
@@ -244,6 +238,7 @@ export default function AcademicDirectorPortal() {
     ...(can("view_staff") ? [{ id: "teachers", label: "Teachers", icon: GraduationCap }] : []),
     ...(can("view_staff") && can("review_results") ? [{ id: "teacher_performance", label: "Teacher Performance", icon: Activity }] : []),
     ...(can("review_results") ? [{ id: "performance", label: "Student Performance", icon: Trophy }, { id: "rankings", label: "School Rankings", icon: Trophy }, { id: "reports", label: "Academic Reports", icon: FileText }] : []),
+    ...(can("review_results") && can("view_students") ? [{ id: "interventions", label: "Student Support Plans", icon: ClipboardCheck }] : []),
     ...(can("view_app_analytics") ? [{ id: "app_performance", label: "App Performance", icon: Activity }] : []),
     ...(can("view_academics") || can("review_assessments") || can("review_results") ? [{ id: "assessments", label: "Academic Oversight", icon: ClipboardCheck }] : []),
     ...(can("view_curriculum") ? [{ id: "curriculum", label: "Curriculum Setup", icon: BookOpen }] : []),
@@ -523,6 +518,7 @@ export default function AcademicDirectorPortal() {
           : page === "performance" ? renderPerformance()
           : page === "rankings" ? <AcademicDirectorSchoolRankings results={termResults} students={students} profiles={profiles} terms={terms} mappings={mappings} />
           : page === "reports" ? <AcademicDirectorReports results={termResults} students={students} profiles={profiles} terms={terms} mappings={mappings} sections={sections} assessments={assessments} marks={marks} homework={homework} attendanceSessions={attendanceSessions} attendanceRecords={attendanceRecords} />
+          : page === "interventions" ? <AcademicDirectorInterventions schoolId={schoolId} students={students} sections={sections} profiles={profiles} />
             : page === "app_performance" ? renderAppPerformance()
             : page === "divisions" ? renderDivisions()
             : page === "assessments" ? renderAssessments()
