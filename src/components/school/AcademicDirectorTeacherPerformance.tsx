@@ -112,7 +112,7 @@ export default function AcademicDirectorTeacherPerformance({ schoolId }: { schoo
     : null;
   const lastActivity = (teacher: TeacherPerformanceRow) => {
     const values = [teacher.last_assessment_at, teacher.last_mark_at].filter(Boolean) as string[];
-    return values.length ? new Date(values.sort().at(-1)!).toLocaleDateString() : "No recorded activity";
+    return values.length ? new Date(values.sort()[values.length - 1]).toLocaleDateString() : "No recorded activity";
   };
 
   return (
