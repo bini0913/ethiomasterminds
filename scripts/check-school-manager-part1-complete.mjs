@@ -8,7 +8,7 @@ const checks = [
   ["year edit and save handler", /const saveAcademicYear = async/],
   ["staff directory renderer", /const renderStaffDirectory =/],
   ["manager settings renderer", /const renderManagerSettings =/],
-  ["audit renderer", /const renderSchoolAudit =/],
+  ["accountability workspace", /SchoolManagerAccountabilityWorkspace/],
   ["teacher assignments renderer is reachable", /case "assignments": content = renderAssignments\(\); break/],
   ["staff directory route is reachable", /case "staff": content = renderStaffDirectory\(\); break/],
   ["audit route is reachable", /case "audit": content = renderSchoolAudit\(\); break/],
