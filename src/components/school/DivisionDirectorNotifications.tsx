@@ -11,6 +11,8 @@ type Props = {
   sections: any[];
   gradeMappings: any[];
   profiles: Record<string, any>;
+  canViewStudents: boolean;
+  canViewStaff: boolean;
 };
 
 type Audience = "students" | "parents" | "team_members" | "selected_students";
@@ -23,9 +25,9 @@ const audienceLabels: Record<Audience, string> = {
 };
 
 export default function DivisionDirectorNotifications({
-  schoolId, divisionScope, members, sections, gradeMappings, profiles,
+  schoolId, divisionScope, members, sections, gradeMappings, profiles, canViewStudents, canViewStaff,
 }: Props) {
-  const [audience, setAudience] = useState<Audience>("students");
+  const [audience, setAudience] = useState<Audience>(canViewStudents ? "students" : "team_members");
   const [gradeLabel, setGradeLabel] = useState("");
   const [sectionId, setSectionId] = useState("");
   const [search, setSearch] = useState("");
@@ -59,6 +61,9 @@ export default function DivisionDirectorNotifications({
     ...(sectionId ? { section_id: sectionId } : {}),
   };
   const selectedForRequest = audience === "selected_students" ? selectedIds : [];
+  const availableAudiences = (Object.keys(audienceLabels) as Audience[]).filter((option) =>
+    option === "team_members" ? canViewStaff : canViewStudents
+  );
 
   const toggleStudent = (id: string) => {
     setSelectedIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
@@ -147,7 +152,7 @@ export default function DivisionDirectorNotifications({
           <fieldset>
             <legend className="mb-2 text-xs font-semibold text-slate-600">Choose recipients</legend>
             <div className="grid gap-2 sm:grid-cols-2">
-              {(Object.keys(audienceLabels) as Audience[]).map((option) => (
+              {availableAudiences.map((option) => (
                 <label key={option} className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm ${audience === option ? "border-blue-600 bg-blue-50/60 text-blue-900" : "border-slate-200 text-slate-700"}`}>
                   <input type="radio" name="division-notification-audience" value={option} checked={audience === option} onChange={() => { setAudience(option); setPreviewCount(null); }} className="accent-blue-700" />
                   <span className="font-medium">{audienceLabels[option]}</span>
