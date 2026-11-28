@@ -8,6 +8,7 @@ on:
       - "supabase/migrations/**"
       - "supabase/ci/**"
       - "tests/e2e/**"
+      - "scripts/**"
       - "playwright.config.ts"
       - "package.json"
       - "package-lock.json"
@@ -75,6 +76,9 @@ jobs:
 
       - name: Verify School Manager experience and student profile contracts
         run: npm run check:school-manager-experience
+
+      - name: Verify complete Division Director student and results workflows
+        run: npm run check:division-director
 
       - name: Install Supabase CLI
         uses: supabase/setup-cli@v1
