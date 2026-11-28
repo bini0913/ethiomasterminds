@@ -79,6 +79,6 @@ The Reports & Analytics workspace now provides a consolidated, read-only school 
 - Attendance distribution from school-scoped attendance sessions and records. Unmarked students are not silently counted as absences.
 - Active staff composition by school role.
 - Outstanding invoice balances grouped by original currency; unlike currencies are never summed.
-- Academic year, term, and grade filters for academic and attendance reporting. Enrollment and staff remain explicitly labeled current active-membership snapshots.
+- Academic year and grade filters for academic and attendance reporting; term filtering applies to published academic results. Enrollment and staff remain explicitly labeled current active-membership snapshots.
 - Result and attendance sources load in bounded 500-row pages. Source errors are surfaced rather than presenting incomplete results as complete.
 - All report views are read-only and retain school-scoped RLS. Existing Finance, academic approval, attendance correction, and network-level permissions are unchanged.
