@@ -101,7 +101,7 @@ assert.match(accountability, /School improvement follow-ups/);
 assert.match(accountability, /Academic improvement plans/);
 assert.match(accountability, /School-wide audit trail/);
 assert.match(accountability, /\.eq\("school_id", schoolId\)/);
-assert.doesNotMatch(accountability, /\\.insert\\(|\\.update\\(|\\.delete\\(|\\.rpc\\(/);
+assert.doesNotMatch(accountability, /\.insert\(|\.update\(|\.delete\(|\.rpc\(/);
 assert.match(accountability, /not a complete audit export/);
 assert.match(accountability, /Individual student concerns and plan text are not exposed/);
 
