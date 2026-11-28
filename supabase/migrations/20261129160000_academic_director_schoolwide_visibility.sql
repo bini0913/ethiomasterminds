@@ -100,6 +100,7 @@ AS $$
       AND (appointment.end_date IS NULL OR appointment.end_date >= CURRENT_DATE)
       AND p_permission = ANY(appointment.permissions)
       AND CASE
+        WHEN appointment.position = 'hr_director' THEN leader.school_role = 'finance'
         WHEN appointment.position = 'main_director'
           OR (appointment.position = 'vice_director' AND appointment.division_scope IS NULL) THEN true
         WHEN appointment.position = 'academic_director' THEN true
