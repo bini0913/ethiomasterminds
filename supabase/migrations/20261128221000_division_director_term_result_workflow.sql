@@ -73,6 +73,7 @@ DECLARE
   v_rows integer := 0;
   v_bad_weights integer;
   v_missing_config integer;
+  v_pending_assessments integer;
   v_division_scope text;
 BEGIN
   SELECT school_id INTO v_school_id FROM public.school_terms WHERE id = p_term_id;
@@ -97,6 +98,24 @@ BEGIN
 
   IF v_school_id IS NULL OR (NOT public.school_is_admin(v_school_id) AND v_division_scope IS NULL) THEN
     RAISE EXCEPTION 'An active Division Director for this grade scope is required to calculate official term results';
+  END IF;
+
+  SELECT count(*) INTO v_pending_assessments
+  FROM public.school_assessments assessment
+  JOIN public.school_sections section
+    ON section.id = assessment.section_id
+   AND section.school_id = assessment.school_id
+  WHERE assessment.school_id = v_school_id
+    AND assessment.term_id = p_term_id
+    AND assessment.status <> 'approved'
+    AND (v_division_scope IS NULL OR EXISTS (
+      SELECT 1 FROM public.school_division_grade_mappings mapping
+      WHERE mapping.school_id = section.school_id
+        AND mapping.division_scope = v_division_scope
+        AND mapping.grade_label = section.grade_label
+    ));
+  IF v_pending_assessments > 0 THEN
+    RAISE EXCEPTION 'Review or complete all % pending teacher assessment(s) in this division before calculating term results', v_pending_assessments;
   END IF;
 
   SELECT count(*) INTO v_bad_weights
@@ -179,39 +198,32 @@ BEGIN
   ),
   category_scores AS (
     SELECT
-      mark.student_membership_id,
-      assessment.section_id,
-      section.grade_label,
-      assessment.subject_name,
-      assessment.term_id,
-      assessment.school_id,
+      subjects.student_membership_id,
+      subjects.section_id,
+      subjects.grade_label,
+      subjects.subject_name,
+      subjects.term_id,
+      subjects.school_id,
       category.id AS category_id,
       category.weight_percent,
-      sum(mark.score) / nullif(sum(assessment.max_score), 0) * 100 AS category_average
-    FROM public.school_student_marks mark
-    JOIN public.school_assessments assessment ON assessment.id = mark.assessment_id
-    JOIN public.school_assessment_categories category ON category.id = assessment.category_id
-    JOIN public.school_sections section ON section.id = assessment.section_id
-    WHERE assessment.term_id = p_term_id
-      AND EXISTS (
-        SELECT 1 FROM public.school_student_section_history history
-        WHERE history.student_membership_id = mark.student_membership_id
-          AND history.school_id = assessment.school_id
-          AND history.section_id = assessment.section_id
-          AND history.effective_from <= (SELECT ends_on FROM public.school_terms WHERE id = p_term_id)
-          AND (history.effective_to IS NULL OR history.effective_to >= (SELECT starts_on FROM public.school_terms WHERE id = p_term_id))
-      )
-      AND assessment.school_id = v_school_id
-      AND assessment.status = 'approved'
-      AND mark.status = 'approved'
-      AND (v_division_scope IS NULL OR EXISTS (
-        SELECT 1 FROM public.school_division_grade_mappings mapping
-        WHERE mapping.school_id = section.school_id
-          AND mapping.division_scope = v_division_scope
-          AND mapping.grade_label = section.grade_label
-      ))
-    GROUP BY mark.student_membership_id, assessment.section_id, section.grade_label,
-             assessment.subject_name, assessment.term_id, assessment.school_id,
+      sum(CASE WHEN mark.status = 'approved' THEN mark.score ELSE 0 END)
+        / nullif(sum(assessment.max_score), 0) * 100 AS category_average,
+      count(DISTINCT assessment.id) AS expected_assessments,
+      count(DISTINCT mark.id) FILTER (WHERE mark.status = 'approved') AS approved_marks
+    FROM student_subjects subjects
+    JOIN public.school_assessments assessment
+      ON assessment.school_id = subjects.school_id
+     AND assessment.term_id = subjects.term_id
+     AND assessment.section_id = subjects.section_id
+     AND assessment.subject_name = subjects.subject_name
+     AND assessment.status = 'approved'
+    JOIN public.school_assessment_categories category
+      ON category.id = assessment.category_id
+    LEFT JOIN public.school_student_marks mark
+      ON mark.assessment_id = assessment.id
+     AND mark.student_membership_id = subjects.student_membership_id
+    GROUP BY subjects.student_membership_id, subjects.section_id, subjects.grade_label,
+             subjects.subject_name, subjects.term_id, subjects.school_id,
              category.id, category.weight_percent
   ),
   completed AS (
@@ -223,7 +235,11 @@ BEGIN
       subjects.term_id,
       subjects.school_id,
       coalesce(sum(scores.category_average * scores.weight_percent / 100), 0) AS weighted_average,
-      count(DISTINCT scores.category_id) FILTER (WHERE category.required) AS completed_required_categories
+      count(DISTINCT scores.category_id) FILTER (
+        WHERE category.required
+          AND scores.expected_assessments > 0
+          AND scores.approved_marks = scores.expected_assessments
+      ) AS completed_required_categories
     FROM student_subjects subjects
     LEFT JOIN category_scores scores
       ON scores.student_membership_id = subjects.student_membership_id
