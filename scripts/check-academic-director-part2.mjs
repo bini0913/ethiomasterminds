@@ -15,7 +15,7 @@ const checks = [
   [portal.includes("Every active school student remains listed") && portal.includes("not proof of attention"), "Dashboard explains zero-activity records and avoids treating app usage as proof of learning"],
   [migration.includes("school_academic_director_app_analytics") && migration.includes("school_leadership_has_permission") && migration.includes("appointment.position = 'academic_director'"), "Server RPC enforces school and active Academic Director authorization"],
   [migration.includes("view_app_analytics") && migration.includes("REVOKE ALL ON FUNCTION") && migration.includes("GRANT EXECUTE ON FUNCTION"), "Dedicated permission and authenticated-only RPC grants are applied"],
-  [test.includes("plan(8)") && test.includes("answer keys") && test.includes("anonymous users"), "pgTAP tests cover authorization and private data boundaries"],
+  [test.includes("plan(9)") && test.includes("answer keys") && test.includes("anonymous users"), "pgTAP tests cover authorization and private data boundaries"],
 ];
 
 for (const [condition, message] of checks) {
