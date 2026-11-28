@@ -139,6 +139,7 @@ function ScopedLeadershipWorkspace() {
   const [termResults, setTermResults] = useState<any[]>([]);
   const [termResultsLoading, setTermResultsLoading] = useState(false);
   const [termResultsError, setTermResultsError] = useState<string | null>(null);
+  const [termResultEvents, setTermResultEvents] = useState<any[]>([]);
   const [termResultActionLoading, setTermResultActionLoading] = useState(false);
 
   useEffect(() => {
@@ -599,8 +600,22 @@ function ScopedLeadershipWorkspace() {
       if (resultsResponse.error) {
         setTermResultsError(resultsResponse.error.message || "Term results could not be loaded.");
         setTermResults([]);
+        setTermResultEvents([]);
       } else {
         setTermResults(resultsResponse.data ?? []);
+        const eventsResponse = await db.from("school_term_result_events")
+          .select("id,event_type,grade_label,subject_name,reason,created_at")
+          .eq("school_id", schoolId)
+          .eq("term_id", selectedResultTermId)
+          .order("created_at", { ascending: false })
+          .limit(100);
+        if (cancelled) return;
+        if (eventsResponse.error) {
+          setTermResultsError(eventsResponse.error.message || "Result history could not be loaded.");
+          setTermResultEvents([]);
+        } else {
+          setTermResultEvents(eventsResponse.data ?? []);
+        }
       }
       setTermResultsLoading(false);
     };
