@@ -127,6 +127,13 @@ function ScopedLeadershipWorkspace() {
   const [newStudentCreating, setNewStudentCreating] = useState(false);
   const [newStudentError, setNewStudentError] = useState<string | null>(null);
   const [newStudentCredentials, setNewStudentCredentials] = useState<any>(null);
+  const [studentLifecycleId, setStudentLifecycleId] = useState<string | null>(null);
+  const [studentLifecycleStatus, setStudentLifecycleStatus] = useState<"transferred" | "graduated" | "deactivated">("transferred");
+  const [studentLifecycleReason, setStudentLifecycleReason] = useState("");
+  const [studentLifecycleSaving, setStudentLifecycleSaving] = useState(false);
+  const [studentPlacementId, setStudentPlacementId] = useState<string | null>(null);
+  const [studentPlacementSectionId, setStudentPlacementSectionId] = useState("");
+  const [studentPlacementSaving, setStudentPlacementSaving] = useState(false);
   const [resultTerms, setResultTerms] = useState<any[]>([]);
   const [selectedResultTermId, setSelectedResultTermId] = useState("");
   const [termResults, setTermResults] = useState<any[]>([]);
@@ -173,11 +180,11 @@ function ScopedLeadershipWorkspace() {
     try {
     const requests: Record<string, Promise<any>> = {};
     if (can("view_students") || can("view_staff") || can("view_academics") || can("review_results") || can("manage_team_tasks") || can("assign_team_tasks")) {
-      requests.members = db.from("school_memberships")
-        .select("id,user_id,school_role,status,grade_label,section_id,school_username")
+      const membershipRequest = db.from("school_memberships")
+        .select("id,user_id,school_role,status,grade_label,section_id,school_username,ended_at,end_reason")
         .eq("school_id", schoolId)
-        .eq("status", "active")
         .order("created_at", { ascending: false });
+      requests.members = isDivisionDirector ? membershipRequest : membershipRequest.eq("status", "active");
     }
     if (isDivisionDirector || can("view_students") || can("view_curriculum") || can("view_academics") || can("review_assessments") || can("review_results") || can("view_attendance") || can("review_attendance") || can("view_discipline") || can("review_discipline")) {
       requests.sections = db.from("school_sections")
@@ -423,6 +430,49 @@ function ScopedLeadershipWorkspace() {
     }
   };
 
+  const updateDivisionStudentStatus = async () => {
+    if (!studentLifecycleId || !studentLifecycleReason.trim()) return;
+    setStudentLifecycleSaving(true);
+    try {
+      const { data, error } = await db.rpc("school_division_director_update_student_status", {
+        p_membership_id: studentLifecycleId,
+        p_status: studentLifecycleStatus,
+        p_reason: studentLifecycleReason.trim(),
+      });
+      if (error) throw error;
+      if (data !== true) throw new Error("The student record was not updated.");
+      toast.success(studentLifecycleStatus === "transferred" ? "Student marked as transferred." : studentLifecycleStatus === "graduated" ? "Student marked as graduated." : "Student enrollment deactivated.");
+      setStudentLifecycleId(null);
+      setStudentLifecycleReason("");
+      await load();
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "Student status could not be updated.");
+    } finally {
+      setStudentLifecycleSaving(false);
+    }
+  };
+
+  const updateDivisionStudentPlacement = async () => {
+    if (!studentPlacementId || !studentPlacementSectionId) return;
+    setStudentPlacementSaving(true);
+    try {
+      const { data, error } = await db.rpc("school_division_director_update_student_placement", {
+        p_membership_id: studentPlacementId,
+        p_section_id: studentPlacementSectionId,
+      });
+      if (error) throw error;
+      if (data !== true) throw new Error("The student placement was not updated.");
+      toast.success("Student grade and section updated. Previous placement remains in the record history.");
+      setStudentPlacementId(null);
+      setStudentPlacementSectionId("");
+      await load();
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "Student placement could not be updated.");
+    } finally {
+      setStudentPlacementSaving(false);
+    }
+  };
+
   const reviewAttendance = async (recordId: string, currentStatus: string, currentNote: string | null) => {
     const draft = attendanceDrafts[recordId] || { status: currentStatus, note: currentNote || "", reason: "" };
     if (!draft.reason.trim()) return toast.error("Enter a reason for this attendance correction.");
@@ -614,8 +664,9 @@ function ScopedLeadershipWorkspace() {
     const section = sections.find((item) => item.id === sectionId);
     return section ? `${section.grade_label} · ${section.section_name}` : "—";
   };
-  const activeStudents = members.filter((member) => member.school_role === "student");
-  const activeStaff = members.filter((member) => ["teacher", "finance"].includes(member.school_role));
+  const divisionStudents = members.filter((member) => member.school_role === "student");
+  const activeStudents = divisionStudents.filter((member) => member.status === "active");
+  const activeStaff = members.filter((member) => ["teacher", "finance"].includes(member.school_role) && member.status === "active");
   const pendingAssessments = assessments.filter((item) => item.status === "submitted");
   const today = new Date().toLocaleDateString("en-CA");
   const todaySessions = attendanceSessions.filter((session) => session.attendance_date === today);
@@ -849,8 +900,49 @@ function ScopedLeadershipWorkspace() {
             <p className="mt-2 text-xs text-emerald-800">Credentials are shown once. Share them securely with the student and parent.</p>
           </div>}
         </SchoolPanel>}
-        <SchoolPanel title="Division student directory" description="Active student accounts enrolled in your mapped grades and class sections.">
-          {activeStudents.length ? <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Student</th><th className="pb-2">School code</th><th className="pb-2">Grade</th><th className="pb-2">Section</th><th className="pb-2">Status</th></tr></thead><tbody className="divide-y divide-slate-100">{activeStudents.map((student) => <tr key={student.id}><td className="py-3 font-medium text-slate-800">{memberName(student.id)}</td><td className="py-3 font-mono text-xs text-slate-600">{student.school_username || "—"}</td><td className="py-3 text-slate-600">{student.grade_label || "—"}</td><td className="py-3 text-slate-600">{sectionName(student.section_id)}</td><td className="py-3"><SchoolStatus value={student.status} /></td></tr>)}</tbody></table></div> : <SchoolEmptyState title="No students in this division yet" description={isDivisionDirector ? "Create the first student portal account above." : "Student records will appear when assigned to your authorized scope."} />}
+        <SchoolPanel title="Division student directory" description="Current and former student enrollments in your mapped grades. Transfers and withdrawals remain available for historical reference.">
+          {divisionStudents.length ? <div className="overflow-x-auto"><table className="w-full min-w-[980px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Student</th><th className="pb-2">School code</th><th className="pb-2">Grade</th><th className="pb-2">Section</th><th className="pb-2">Status</th><th className="pb-2">Actions</th></tr></thead><tbody className="divide-y divide-slate-100">{divisionStudents.map((student) => {
+            const canManageEnrollment = isDivisionDirector && ["active", "suspended"].includes(student.status);
+            const placementOpen = studentPlacementId === student.id;
+            const lifecycleOpen = studentLifecycleId === student.id;
+            const currentYearId = academicYears.find((year) => year.is_current)?.id || academicYears[0]?.id;
+            const destinationSections = sections.filter((section) =>
+              divisionGradeMappings.some((mapping) => mapping.grade_label === section.grade_label)
+              && (!currentYearId || section.academic_year_id === currentYearId)
+            );
+            return <React.Fragment key={student.id}>
+              <tr>
+                <td className="py-3 font-medium text-slate-800">{memberName(student.id)}{student.end_reason && <p className="mt-1 max-w-[220px] text-xs font-normal text-slate-500">{student.end_reason}</p>}</td>
+                <td className="py-3 font-mono text-xs text-slate-600">{student.school_username || "—"}</td>
+                <td className="py-3 text-slate-600">{student.grade_label || "—"}</td>
+                <td className="py-3 text-slate-600">{sectionName(student.section_id)}</td>
+                <td className="py-3"><SchoolStatus value={student.status} /></td>
+                <td className="py-3"><div className="flex flex-wrap gap-2">
+                  {canManageEnrollment && <button type="button" onClick={() => { setStudentPlacementId(placementOpen ? null : student.id); setStudentPlacementSectionId(student.section_id || ""); setStudentLifecycleId(null); }} className="rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700">Change class</button>}
+                  {canManageEnrollment && <button type="button" onClick={() => { setStudentLifecycleId(lifecycleOpen ? null : student.id); setStudentLifecycleReason(""); setStudentPlacementId(null); }} className="rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700">Record exit</button>}
+                  {!canManageEnrollment && <span className="text-xs text-slate-500">Historical record</span>}
+                </div></td>
+              </tr>
+              {placementOpen && <tr><td colSpan={6} className="bg-slate-50 p-3"><div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+                <label className="text-xs font-medium text-slate-600">New class section
+                  <select value={studentPlacementSectionId} onChange={(event) => setStudentPlacementSectionId(event.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800">
+                    <option value="">Choose section</option>
+                    {destinationSections.map((section) => <option key={section.id} value={section.id}>{section.grade_label} · {section.section_name}</option>)}
+                  </select>
+                </label>
+                <div className="flex gap-2"><button type="button" onClick={() => setStudentPlacementId(null)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700">Cancel</button><button type="button" onClick={() => void updateDivisionStudentPlacement()} disabled={studentPlacementSaving || !studentPlacementSectionId} className="rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{studentPlacementSaving ? "Saving…" : "Save placement"}</button></div>
+              </div><p className="mt-2 text-xs text-slate-500">Only current-year sections mapped to your division are available. Earlier assessment and report records are retained.</p></td></tr>}
+              {lifecycleOpen && <tr><td colSpan={6} className="bg-slate-50 p-3"><div className="grid gap-3 sm:grid-cols-2">
+                <label className="text-xs font-medium text-slate-600">Enrollment outcome
+                  <select value={studentLifecycleStatus} onChange={(event) => setStudentLifecycleStatus(event.target.value as typeof studentLifecycleStatus)} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800"><option value="transferred">Transferred to another school</option><option value="graduated">Graduated</option><option value="deactivated">Withdrawn / deactivated</option></select>
+                </label>
+                <label className="text-xs font-medium text-slate-600">Reason (required)
+                  <input value={studentLifecycleReason} onChange={(event) => setStudentLifecycleReason(event.target.value)} minLength={5} maxLength={500} placeholder="Record the reason for this enrollment change" className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm text-slate-800" />
+                </label>
+                <div className="sm:col-span-2 flex justify-end gap-2"><button type="button" onClick={() => setStudentLifecycleId(null)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700">Cancel</button><button type="button" onClick={() => void updateDivisionStudentStatus()} disabled={studentLifecycleSaving || studentLifecycleReason.trim().length < 5} className="rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{studentLifecycleSaving ? "Saving…" : "Confirm enrollment change"}</button></div>
+              </div><p className="mt-2 text-xs text-amber-700">This ends the active enrollment and parent access to this student’s school records. Historical student and academic records are retained.</p></td></tr>}
+            </React.Fragment>;
+          })}</tbody></table></div> : <SchoolEmptyState title="No students in this division yet" description={isDivisionDirector ? "Create the first student portal account above." : "Student records will appear here when assigned to your authorized scope."} />}
         </SchoolPanel>
       </div>
     );
