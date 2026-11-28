@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Bell, Check, Filter, Send, Users } from "lucide-react";
+import { Check, Filter, Send, Users } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { SchoolPageHeading, SchoolPanel, SchoolEmptyState } from "@/components/school/SchoolPortalPrimitives";
