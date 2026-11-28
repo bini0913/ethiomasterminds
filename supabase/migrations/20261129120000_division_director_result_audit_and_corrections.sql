@@ -1,11 +1,46 @@
 -- Part 3: auditable result publication, controlled corrections, and section-safe result identity.
 BEGIN;
 
--- The calculation RPC already targets this four-column identity. Align the
--- database constraint with that contract so calculation works for students
--- who have more than one section history during a term.
-ALTER TABLE public.school_term_results
-  DROP CONSTRAINT IF EXISTS school_term_results_term_id_student_membership_id_subject_name_;
+-- The calculation RPC already targets this four-column identity. Remove
+-- any legacy three-column UNIQUE constraint by its actual column set rather
+-- than relying on PostgreSQL's generated (and possibly truncated) name.
+DO $
+DECLARE
+  v_constraint record;
+  v_term_attnum smallint;
+  v_student_attnum smallint;
+  v_subject_attnum smallint;
+BEGIN
+  SELECT attnum INTO v_term_attnum
+  FROM pg_attribute
+  WHERE attrelid = 'public.school_term_results'::regclass
+    AND attname = 'term_id' AND NOT attisdropped;
+
+  SELECT attnum INTO v_student_attnum
+  FROM pg_attribute
+  WHERE attrelid = 'public.school_term_results'::regclass
+    AND attname = 'student_membership_id' AND NOT attisdropped;
+
+  SELECT attnum INTO v_subject_attnum
+  FROM pg_attribute
+  WHERE attrelid = 'public.school_term_results'::regclass
+    AND attname = 'subject_name' AND NOT attisdropped;
+
+  FOR v_constraint IN
+    SELECT conname
+    FROM pg_constraint
+    WHERE conrelid = 'public.school_term_results'::regclass
+      AND contype = 'u'
+      AND cardinality(conkey) = 3
+      AND conkey @> ARRAY[v_term_attnum, v_student_attnum, v_subject_attnum]::smallint[]
+  LOOP
+    EXECUTE format(
+      'ALTER TABLE public.school_term_results DROP CONSTRAINT %I',
+      v_constraint.conname
+    );
+  END LOOP;
+END;
+$;
 
 CREATE UNIQUE INDEX IF NOT EXISTS school_term_results_term_student_subject_section_uidx
   ON public.school_term_results(term_id, student_membership_id, subject_name, section_id);
