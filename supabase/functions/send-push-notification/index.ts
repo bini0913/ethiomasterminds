@@ -108,7 +108,10 @@ Deno.serve(async (req) => {
 
     if (!socialKinds.has(payload.kind)) {
       if (!payload.event_id) return json({ error: "A database-owned notification source is required" }, 400);
-      const { data, error } = await userClient.rpc("authorize_staff_push_notification", {
+      const authorizationRpc = payload.kind === "division_director_announcement"
+        ? "authorize_division_director_notification"
+        : "authorize_staff_push_notification";
+      const { data, error } = await userClient.rpc(authorizationRpc, {
         p_source_id: payload.event_id,
         p_kind: payload.kind,
       });
