@@ -1,5 +1,6 @@
 -- Academic Director Part 1: guaranteed school-wide academic visibility.
 -- This is read/oversight access only; result publication remains owned by Division Directors.
+-- Keep app-level directory visibility and database RLS aligned for active appointments.
 BEGIN;
 
 CREATE OR REPLACE FUNCTION public.school_force_academic_director_permissions()
