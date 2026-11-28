@@ -258,7 +258,7 @@ LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
 SET search_path = pg_catalog, public
-AS $
+AS $$
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Authentication required'; END IF;
   IF NOT EXISTS (
@@ -292,7 +292,7 @@ BEGIN
   ORDER BY audit.created_at DESC
   LIMIT 50;
 END;
-$;
+$$;
 
 REVOKE ALL ON FUNCTION public.school_academic_director_event_audit(uuid,uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.school_academic_director_event_audit(uuid,uuid) TO authenticated;
