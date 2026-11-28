@@ -614,7 +614,7 @@ test('Division Director can access scoped student enrollment and results publica
   page.on('pageerror', (error) => pageErrors.push(error.message));
   await authenticateAs(page, 'ci-high-school-director@masterminds.test');
   await page.goto('/school/admin', { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('heading', { name: /High School Director/i })).toBeVisible({ timeout: 25_000 });
+  await expect(page.getByRole('heading', { name: /High School Director/i }).first()).toBeVisible({ timeout: 25_000 });
 
   await page.getByRole('button', { name: 'Students', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Students & accounts' })).toBeVisible();
