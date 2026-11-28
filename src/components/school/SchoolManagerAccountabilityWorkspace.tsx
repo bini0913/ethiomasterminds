@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertCircle, CalendarClock, CheckCircle2, ClipboardCheck, FileClock, RefreshCw, ShieldCheck, TrendingUp } from "lucide-react";
+import { AlertCircle, CalendarClock, ClipboardCheck, RefreshCw, ShieldCheck, TrendingUp } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
   SchoolEmptyState, SchoolMetric, SchoolPageHeading, SchoolPanel, SchoolSecondaryButton, SchoolStatus,
@@ -213,7 +213,8 @@ export default function SchoolManagerAccountabilityWorkspace({
 
   useEffect(() => { void load(); }, [load]);
 
-  const today = new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
   const actionTasks = tasks.filter((task) => ["follow_up", "academic", "oversight", "finance"].includes(task.task_type));
   const openTasks = actionTasks.filter((task) => ["open", "in_progress", "submitted", "returned"].includes(task.status));
   const overdueTasks = openTasks.filter((task) => task.due_date && task.due_date < today);
