@@ -62,21 +62,21 @@ BEGIN
   LEFT JOIN public.profiles profile ON profile.id = teacher.user_id
   LEFT JOIN LATERAL (
     SELECT
-      count(*) AS question_count,
-      coalesce(jsonb_object_agg(types.question_type, types.type_count), '{}'::jsonb) AS question_type_counts,
-      coalesce(jsonb_object_agg(difficulties.difficulty, difficulties.difficulty_count), '{}'::jsonb) AS difficulty_counts
-    FROM (
-      SELECT coalesce(nullif(question.question_type, ''), 'unspecified') AS question_type, count(*) AS type_count
-      FROM public.questions question
-      WHERE question.quiz_id = quiz.id
-      GROUP BY coalesce(nullif(question.question_type, ''), 'unspecified')
-    ) types
-    FULL JOIN (
-      SELECT coalesce(nullif(question.difficulty, ''), 'unspecified') AS difficulty, count(*) AS difficulty_count
-      FROM public.questions question
-      WHERE question.quiz_id = quiz.id
-      GROUP BY coalesce(nullif(question.difficulty, ''), 'unspecified')
-    ) difficulties ON false
+      (SELECT count(*) FROM public.questions question WHERE question.quiz_id = quiz.id) AS question_count,
+      (SELECT coalesce(jsonb_object_agg(types.question_type, types.type_count), '{}'::jsonb)
+       FROM (
+         SELECT coalesce(nullif(question.question_type, ''), 'unspecified') AS question_type, count(*) AS type_count
+         FROM public.questions question
+         WHERE question.quiz_id = quiz.id
+         GROUP BY coalesce(nullif(question.question_type, ''), 'unspecified')
+       ) types) AS question_type_counts,
+      (SELECT coalesce(jsonb_object_agg(difficulties.difficulty, difficulties.difficulty_count), '{}'::jsonb)
+       FROM (
+         SELECT coalesce(nullif(question.difficulty, ''), 'unspecified') AS difficulty, count(*) AS difficulty_count
+         FROM public.questions question
+         WHERE question.quiz_id = quiz.id
+         GROUP BY coalesce(nullif(question.difficulty, ''), 'unspecified')
+       ) difficulties) AS difficulty_counts
   ) question_stats ON true
   WHERE quiz.school_id = p_school_id
     AND quiz.school_id IS NOT NULL
