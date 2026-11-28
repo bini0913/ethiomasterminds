@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(15);
+SELECT plan(16);
 
 SELECT ok(
   EXISTS (
@@ -9,6 +9,15 @@ SELECT ok(
       AND indexname='school_term_results_term_student_subject_section_uidx'
   ),
   'term results have the four-column identity used by the calculation upsert'
+);
+SELECT ok(
+  NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid='public.school_term_results'::regclass
+      AND contype='u'
+      AND pg_get_constraintdef(oid)='UNIQUE (term_id, student_membership_id, subject_name)'
+  ),
+  'legacy three-column uniqueness no longer blocks separate section results'
 );
 SELECT ok(
   to_regclass('public.school_term_result_events') IS NOT NULL,
