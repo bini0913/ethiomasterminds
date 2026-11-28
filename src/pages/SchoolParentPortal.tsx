@@ -80,7 +80,7 @@ export default function SchoolParentPortal() {
       submissionsRes, invoicesRes, notificationsRes, announcementsRes, conversationsRes,
     ] = await Promise.all([
       db.from("school_memberships").select("id,user_id,school_role,status,grade_label,section_id,student_number,school_username").eq("school_id", schoolId).in("id", studentIds),
-      db.from("school_term_results").select("id,term_id,student_membership_id,section_id,grade_label,subject_name,average_score,letter_grade,rank_position,status,published_at").eq("school_id", schoolId).in("student_membership_id", studentIds).eq("status", "published").order("published_at", { ascending: false }),
+      db.from("school_term_results").select("id,term_id,student_membership_id,section_id,grade_label,subject_name,average_score,letter_grade,rank_position,overall_average_score,overall_rank_position,status,published_at").eq("school_id", schoolId).in("student_membership_id", studentIds).eq("status", "published").order("published_at", { ascending: false }),
       db.from("school_attendance_records").select("id,session_id,student_membership_id,attendance_status,note,created_at").eq("school_id", schoolId).in("student_membership_id", studentIds).order("created_at", { ascending: false }).limit(300),
       db.from("school_behavior_reports").select("id,student_membership_id,report_type,severity,description,review_note,reviewed_at,created_at,status").eq("school_id", schoolId).in("student_membership_id", studentIds).eq("status", "approved").order("reviewed_at", { ascending: false }).limit(100),
       db.from("school_homework_assignments").select("id,title,section_id,subject_name,instructions,due_at,status,created_at").eq("school_id", schoolId).eq("status", "approved").order("due_at", { ascending: true }),
@@ -247,7 +247,7 @@ export default function SchoolParentPortal() {
     <div className="space-y-6">
       <SchoolPageHeading title="Parent overview" description="Follow your children's school progress, attendance, behavior, homework, and fees." />
       {renderChildSelector()}
-      {!selectedChild ? <SchoolEmptyState title="No linked children" description="Contact the School Admin to link your parent account to your children." /> : <>
+      {!selectedChild ? <SchoolEmptyState title="No linked children" description="Contact your child's Division Director or School Manager to link your parent account to your children." /> : <>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <SchoolMetric label="Published subject results" value={selectedResults.length} detail="Official results only" icon={GraduationCap} />
           <SchoolMetric label="Attendance records" value={selectedAttendance.length} detail="Daily homeroom attendance" icon={CalendarCheck} />
@@ -275,19 +275,40 @@ export default function SchoolParentPortal() {
   const renderChildren = () => (
     <div className="space-y-5">
       <SchoolPageHeading title="My children" description="One parent account can be linked to multiple students in this school." />
-      {children.length ? <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{children.map((child) => <button key={child.id} onClick={() => { setSelectedChildId(child.id); setPage("overview"); }} className={["rounded-lg border p-4 text-left transition", selectedChildId === child.id ? "border-blue-300 bg-blue-50" : "border-slate-200 bg-white hover:border-slate-300"].join(" ")}><p className="text-sm font-semibold text-slate-900">{childName(child)}</p><p className="mt-1 text-xs text-slate-500">{child.grade_label || "Grade not assigned"} · {child.school_username}</p><div className="mt-3"><SchoolStatus value={child.status} /></div></button>)}</div> : <SchoolEmptyState title="No linked children" description="Ask the School Admin to link your parent account to your children." />}
+      {children.length ? <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{children.map((child) => <button key={child.id} onClick={() => { setSelectedChildId(child.id); setPage("overview"); }} className={["rounded-lg border p-4 text-left transition", selectedChildId === child.id ? "border-blue-300 bg-blue-50" : "border-slate-200 bg-white hover:border-slate-300"].join(" ")}><p className="text-sm font-semibold text-slate-900">{childName(child)}</p><p className="mt-1 text-xs text-slate-500">{child.grade_label || "Grade not assigned"} · {child.school_username}</p><div className="mt-3"><SchoolStatus value={child.status} /></div></button>)}</div> : <SchoolEmptyState title="No linked children" description="Ask your child's Division Director or School Manager to link your parent account to your children." />}
     </div>
   );
 
-  const renderResults = () => (
-    <div className="space-y-5">
-      <SchoolPageHeading title="Academic results" description="Only official results published by the School Admin are shown here." />
-      {renderChildSelector()}
-      {selectedResults.length ? <SchoolPanel title="Published report card">
-        <div className="overflow-x-auto"><table className="w-full min-w-[600px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Term</th><th className="pb-2">Subject</th><th className="pb-2">Average</th><th className="pb-2">Grade</th><th className="pb-2">Rank</th></tr></thead><tbody className="divide-y divide-slate-100">{selectedResults.map((result) => <tr key={result.id}><td className="py-3 text-slate-600">{terms.find((term) => term.id === result.term_id)?.name || "Term"}</td><td className="py-3 font-medium text-slate-800">{result.subject_name}</td><td className="py-3 tabular-nums text-slate-700">{result.average_score ?? "—"}</td><td className="py-3 text-slate-600">{result.letter_grade || "—"}</td><td className="py-3 tabular-nums text-slate-600">{result.rank_position ?? "—"}</td></tr>)}</tbody></table></div>
-      </SchoolPanel> : <SchoolEmptyState title="No published results yet" description="Official averages and ranks will appear after the School Admin publishes the term results." />}
-    </div>
-  );
+  const renderResults = () => {
+    const summaries = [...new Map(selectedResults.map((result) => [
+      `${result.term_id}:${result.section_id}`,
+      {
+        term_id: result.term_id,
+        grade_label: result.grade_label,
+        overall_average_score: result.overall_average_score,
+        overall_rank_position: result.overall_rank_position,
+      },
+    ])).values()];
+    return (
+      <div className="space-y-5">
+        <SchoolPageHeading title="Academic results" description="Only official results published by the child's Division Director are shown here." />
+        {renderChildSelector()}
+        {selectedResults.length ? <>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {summaries.map((summary) => <SchoolPanel key={`${summary.term_id}:${summary.grade_label}`} title={`${terms.find((term) => term.id === summary.term_id)?.name || "Term"} · ${summary.grade_label}`}>
+              <div className="grid grid-cols-2 gap-3">
+                <div><p className="text-xs text-slate-500">Overall average</p><p className="mt-1 text-xl font-semibold tabular-nums text-slate-900">{summary.overall_average_score === null ? "Incomplete" : `${Number(summary.overall_average_score).toFixed(2)}%`}</p></div>
+                <div><p className="text-xs text-slate-500">Overall rank</p><p className="mt-1 text-xl font-semibold tabular-nums text-slate-900">{summary.overall_rank_position ? `#${summary.overall_rank_position}` : "—"}</p></div>
+              </div>
+            </SchoolPanel>)}
+          </div>
+          <SchoolPanel title="Published subject report card">
+            <div className="overflow-x-auto"><table className="w-full min-w-[600px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Term</th><th className="pb-2">Subject</th><th className="pb-2">Subject average</th><th className="pb-2">Grade</th><th className="pb-2">Subject rank</th></tr></thead><tbody className="divide-y divide-slate-100">{selectedResults.map((result) => <tr key={result.id}><td className="py-3 text-slate-600">{terms.find((term) => term.id === result.term_id)?.name || "Term"}</td><td className="py-3 font-medium text-slate-800">{result.subject_name}</td><td className="py-3 tabular-nums text-slate-700">{result.average_score === null ? "—" : Number(result.average_score).toFixed(2) + "%"}</td><td className="py-3 text-slate-600">{result.letter_grade || "—"}</td><td className="py-3 tabular-nums text-slate-600">{result.rank_position ? `#${result.rank_position}` : "—"}</td></tr>)}</tbody></table></div>
+          </SchoolPanel>
+        </> : <SchoolEmptyState title="No published results yet" description="Official averages and ranks will appear after the Division Director publishes the term results." />}
+      </div>
+    );
+  };
 
   const renderAttendance = () => (
     <div className="space-y-5">
