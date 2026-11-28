@@ -653,6 +653,61 @@ function ScopedLeadershipWorkspace() {
     setTermResultActionLoading(false);
   };
 
+  const reopenTermResult = async (result: any) => {
+    const reason = window.prompt("Explain why this published result must be corrected (10–1000 characters):");
+    if (reason === null) return;
+    if (reason.trim().length < 10 || reason.trim().length > 1000) {
+      toast.error("Enter a correction reason between 10 and 1000 characters.");
+      return;
+    }
+    if (!window.confirm("Reopen this published subject result? Students and connected parents will no longer see it until it is recalculated and published again.")) return;
+    setTermResultActionLoading(true);
+    const { error } = await db.rpc("school_reopen_term_result", {
+      p_result_id: result.id,
+      p_reason: reason.trim(),
+    });
+    if (error) {
+      toast.error(error.message || "The result could not be reopened.");
+    } else {
+      toast.success("Result reopened. Recalculate and publish it again after correcting the source marks.");
+      const [resultsResponse, eventsResponse] = await Promise.all([
+        db.from("school_term_results")
+          .select("id,term_id,student_membership_id,section_id,grade_label,subject_name,average_score,letter_grade,rank_position,overall_average_score,overall_rank_position,status,calculated_at,published_at")
+          .eq("school_id", schoolId).eq("term_id", selectedResultTermId)
+          .order("grade_label").order("section_id").order("subject_name"),
+        db.from("school_term_result_events")
+          .select("id,event_type,grade_label,subject_name,reason,created_at")
+          .eq("school_id", schoolId).eq("term_id", selectedResultTermId)
+          .order("created_at", { ascending: false }).limit(100),
+      ]);
+      if (resultsResponse.error) setTermResultsError(resultsResponse.error.message);
+      else setTermResults(resultsResponse.data ?? []);
+      if (eventsResponse.error) setTermResultsError(eventsResponse.error.message);
+      else setTermResultEvents(eventsResponse.data ?? []);
+    }
+    setTermResultActionLoading(false);
+  };
+
+  const exportDivisionResultsCsv = () => {
+    if (!termResults.length) return toast.error("There are no division results to export.");
+    const columns = ["Student", "Grade", "Section", "Subject", "Average", "Letter grade", "Subject rank", "Overall average", "Overall rank", "Status"];
+    const quote = (value: unknown) => '"' + String(value ?? "").replace(/"/g, '""') + '"';
+    const rows = termResults.map((item) => {
+      const section = sections.find((entry) => entry.id === item.section_id);
+      return [memberName(item.student_membership_id), item.grade_label, section?.section_name ?? "", item.subject_name,
+        item.average_score, item.letter_grade, item.rank_position, item.overall_average_score, item.overall_rank_position, item.status];
+    });
+    const csv = [columns, ...rows].map((row) => row.map(quote).join(",")).join("\\r\\n");
+    const url = window.URL.createObjectURL(new Blob(["\\uFEFF" + csv], { type: "text/csv;charset=utf-8;" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "division-results-" + selectedResultTermId + ".csv";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.URL.revokeObjectURL(url);
+  };
+
   const studentTermSummaries = (() => {
     const grouped = new Map<string, any>();
     for (const result of termResults) {
