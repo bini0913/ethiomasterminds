@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   LayoutDashboard, Users, UserCog, CalendarCheck, ClipboardCheck,
-  ClipboardList, FileBarChart, RefreshCw, ShieldCheck, Network, PanelsTopLeft,
+  ClipboardList, FileBarChart, RefreshCw, ShieldCheck, Network, PanelsTopLeft, UserPlus, KeyRound,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -118,6 +118,14 @@ function ScopedLeadershipWorkspace() {
   const [sectionGradeLabel, setSectionGradeLabel] = useState("");
   const [sectionCount, setSectionCount] = useState(1);
   const [sectionNamesText, setSectionNamesText] = useState("A");
+  const [newStudentName, setNewStudentName] = useState("");
+  const [newStudentAge, setNewStudentAge] = useState("");
+  const [newStudentGrade, setNewStudentGrade] = useState("");
+  const [newStudentSectionId, setNewStudentSectionId] = useState("");
+  const [newStudentParentUsernames, setNewStudentParentUsernames] = useState("");
+  const [newStudentCreating, setNewStudentCreating] = useState(false);
+  const [newStudentError, setNewStudentError] = useState<string | null>(null);
+  const [newStudentCredentials, setNewStudentCredentials] = useState<any>(null);
 
   useEffect(() => {
     if (!sectionAcademicYearId || !sectionGradeLabel) return;
@@ -354,6 +362,51 @@ function ScopedLeadershipWorkspace() {
     if (error) return toast.error(error.message || "The class sections could not be created.");
     toast.success(`${Number(data ?? 0)} new class section(s) created. Existing sections were kept.`);
     await load();
+  };
+
+  const createDivisionStudent = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setNewStudentError(null);
+    setNewStudentCredentials(null);
+    const grade = newStudentGrade.trim();
+    const section = sections.find((item) => item.id === newStudentSectionId);
+    const age = Number(newStudentAge);
+    if (!newStudentName.trim() || newStudentName.trim().length < 2) return setNewStudentError("Enter the student's full name.");
+    if (!divisionGradeMappings.some((mapping) => mapping.grade_label === grade)) return setNewStudentError("Choose a grade mapped to your division.");
+    if (!section || section.grade_label !== grade) return setNewStudentError("Choose a class section in the selected grade.");
+    if (!Number.isInteger(age) || age < 3 || age > 120) return setNewStudentError("Enter a valid age at enrollment.");
+    const parentUsernames = newStudentParentUsernames.split(/[\s,;]+/).map((value) => value.trim().toLowerCase()).filter(Boolean);
+    setNewStudentCreating(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("school-provision-account", {
+        body: {
+          action: "create_accounts",
+          school_id: schoolId,
+          role: "student",
+          accounts: [{
+            name: newStudentName.trim(),
+            grade_label: grade,
+            age,
+            section_id: section.id,
+            parent_usernames: parentUsernames,
+          }],
+        },
+      });
+      if (error || data?.error) throw new Error(data?.error || error?.message || "Student account creation failed.");
+      const created = data?.created?.[0];
+      const failed = data?.failed?.[0];
+      if (!created?.membership_id) throw new Error(failed?.message || "The student account was not created.");
+      setNewStudentCredentials(created);
+      setNewStudentName("");
+      setNewStudentAge("");
+      setNewStudentParentUsernames("");
+      toast.success("Student account created and enrolled in your division.");
+      await load();
+    } catch (error: unknown) {
+      setNewStudentError(error instanceof Error ? error.message : "Student account creation failed.");
+    } finally {
+      setNewStudentCreating(false);
+    }
   };
 
   const reviewAttendance = async (recordId: string, currentStatus: string, currentNote: string | null) => {
@@ -651,14 +704,59 @@ function ScopedLeadershipWorkspace() {
     </div>
   );
 
-  const renderStudents = () => (
-    <div className="space-y-5">
-      <SchoolPageHeading title="Students" description={`Student records visible within your ${scopeLabel} appointment.`} />
-      <SchoolPanel title="Student directory">
-        {activeStudents.length ? <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Student</th><th className="pb-2">Grade</th><th className="pb-2">Section</th><th className="pb-2">Status</th></tr></thead><tbody className="divide-y divide-slate-100">{activeStudents.map((student) => <tr key={student.id}><td className="py-3 font-medium text-slate-800">{memberName(student.id)}</td><td className="py-3 text-slate-600">{student.grade_label || "—"}</td><td className="py-3 text-slate-600">{sectionName(student.section_id)}</td><td className="py-3"><SchoolStatus value={student.status} /></td></tr>)}</tbody></table></div> : <SchoolEmptyState title="No students in this scope" description="Student records will appear when they are assigned to grades or sections within your authorized scope." />}
-      </SchoolPanel>
-    </div>
-  );
+  const renderStudents = () => {
+    const currentYearId = academicYears[0]?.id;
+    const availableSections = sections.filter((section) =>
+      divisionGradeMappings.some((mapping) => mapping.grade_label === section.grade_label)
+      && (!currentYearId || section.academic_year_id === currentYearId)
+      && (!newStudentGrade || section.grade_label === newStudentGrade)
+    );
+    return (
+      <div className="space-y-5">
+        <SchoolPageHeading title="Students & accounts" description={`Create student portal accounts, enroll students in your ${divisionInfo?.coverage || scopeLabel} division, connect existing parent portals, and manage the division student directory.`} />
+        <SchoolPanel title="Create a student portal account" description="The system generates the student's school username/code and a one-time temporary password. The student must change the password after first sign-in.">
+          <form onSubmit={createDivisionStudent} className="grid gap-3 md:grid-cols-2">
+            <label className="text-xs font-medium text-slate-600">Student full name
+              <input required minLength={2} maxLength={160} value={newStudentName} onChange={(event) => setNewStudentName(event.target.value)} placeholder="Enter full name" className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm text-slate-800" />
+            </label>
+            <label className="text-xs font-medium text-slate-600">Age at enrollment
+              <input required type="number" min={3} max={120} step={1} value={newStudentAge} onChange={(event) => setNewStudentAge(event.target.value)} placeholder="Age" className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm text-slate-800" />
+            </label>
+            <label className="text-xs font-medium text-slate-600">Grade
+              <select required value={newStudentGrade} onChange={(event) => { setNewStudentGrade(event.target.value); setNewStudentSectionId(""); }} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800">
+                <option value="">Choose mapped grade</option>
+                {divisionGradeMappings.map((mapping) => <option key={mapping.id} value={mapping.grade_label}>{mapping.grade_label}</option>)}
+              </select>
+            </label>
+            <label className="text-xs font-medium text-slate-600">Class / section
+              <select required value={newStudentSectionId} onChange={(event) => setNewStudentSectionId(event.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800">
+                <option value="">Choose class section</option>
+                {availableSections.map((section) => <option key={section.id} value={section.id}>{section.grade_label} · {section.section_name}</option>)}
+              </select>
+            </label>
+            <label className="text-xs font-medium text-slate-600 md:col-span-2">Parent portal username(s), optional
+              <input value={newStudentParentUsernames} onChange={(event) => setNewStudentParentUsernames(event.target.value)} placeholder="Existing parent usernames, separated by commas" className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm text-slate-800" />
+              <span className="mt-1 block text-[11px] font-normal text-slate-500">Each username must belong to an active parent account in this school. Parent-child links are checked against your division.</span>
+            </label>
+            {newStudentError && <p role="alert" className="md:col-span-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{newStudentError}</p>}
+            <div className="md:col-span-2"><button type="submit" disabled={newStudentCreating || !divisionGradeMappings.length || !availableSections.length} className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"><UserPlus className="h-4 w-4" />{newStudentCreating ? "Creating student account…" : "Create student account"}</button></div>
+          </form>
+          {newStudentCredentials && <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-4">
+            <div className="flex items-center gap-2 text-sm font-semibold text-emerald-900"><KeyRound className="h-4 w-4" />Student login credentials — save now</div>
+            <div className="mt-3 grid gap-2 sm:grid-cols-3">
+              <div><p className="text-xs text-emerald-800">Student code / username</p><p className="mt-1 break-all font-mono text-sm font-bold text-emerald-950">{newStudentCredentials.username}</p></div>
+              <div><p className="text-xs text-emerald-800">Temporary password</p><p className="mt-1 break-all font-mono text-sm font-bold text-emerald-950">{newStudentCredentials.initial_password}</p></div>
+              <div><p className="text-xs text-emerald-800">Student number</p><p className="mt-1 font-mono text-sm font-bold text-emerald-950">{newStudentCredentials.student_id ?? "Created"}</p></div>
+            </div>
+            <p className="mt-2 text-xs text-emerald-800">Credentials are shown once and are not stored in this page after you leave. Share them securely with the student and parent.</p>
+          </div>}
+        </SchoolPanel>
+        <SchoolPanel title="Division student directory" description="Active student accounts enrolled in your mapped grades and class sections.">
+          {activeStudents.length ? <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Student</th><th className="pb-2">School code</th><th className="pb-2">Grade</th><th className="pb-2">Section</th><th className="pb-2">Status</th></tr></thead><tbody className="divide-y divide-slate-100">{activeStudents.map((student) => <tr key={student.id}><td className="py-3 font-medium text-slate-800">{memberName(student.id)}</td><td className="py-3 font-mono text-xs text-slate-600">{student.school_username || "—"}</td><td className="py-3 text-slate-600">{student.grade_label || "—"}</td><td className="py-3 text-slate-600">{sectionName(student.section_id)}</td><td className="py-3"><SchoolStatus value={student.status} /></td></tr>)}</tbody></table></div> : <SchoolEmptyState title="No students in this division yet" description="Create the first student portal account above. Students from other divisions are not included." />}
+        </SchoolPanel>
+      </div>
+    );
+  };
 
   const renderStaff = () => (
     <div className="space-y-5">
