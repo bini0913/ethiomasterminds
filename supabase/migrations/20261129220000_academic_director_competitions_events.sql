@@ -186,8 +186,8 @@ BEGIN
     )
   ) THEN RAISE EXCEPTION 'Every selected grade must be mapped to one of the selected divisions'; END IF;
   IF p_status = 'registration_open' AND (
-    p_registration_opens_at IS NULL OR now() < p_registration_opens_at
-    OR now() > p_registration_closes_at
+    p_registration_opens_at IS NULL OR p_registration_closes_at IS NULL
+    OR now() < p_registration_opens_at OR now() > p_registration_closes_at
   ) THEN RAISE EXCEPTION 'Registration can only be opened during its configured registration window'; END IF;
   IF p_status = 'active' AND (now() < p_starts_at OR now() >= p_ends_at) THEN RAISE EXCEPTION 'An event can only be active during its scheduled time'; END IF;
   IF p_status = 'completed' AND now() < p_ends_at THEN RAISE EXCEPTION 'An event cannot be completed before its scheduled end'; END IF;
@@ -244,6 +244,58 @@ BEGIN
   RETURN v_new_id;
 END;
 $$;
+
+
+CREATE OR REPLACE FUNCTION public.school_academic_director_event_audit(p_school_id uuid, p_event_id uuid)
+RETURNS TABLE (
+  event_type text,
+  actor_name text,
+  created_at timestamptz,
+  previous_status text,
+  new_status text
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $
+BEGIN
+  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Authentication required'; END IF;
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.school_leadership_appointments appointment
+    JOIN public.school_memberships leader
+      ON leader.id = appointment.membership_id AND leader.school_id = appointment.school_id
+    WHERE appointment.school_id = p_school_id
+      AND appointment.position = 'academic_director'
+      AND appointment.status = 'active'
+      AND appointment.start_date <= CURRENT_DATE
+      AND (appointment.end_date IS NULL OR appointment.end_date >= CURRENT_DATE)
+      AND leader.user_id = auth.uid()
+      AND leader.status = 'active'
+      AND 'manage_meetings' = ANY(appointment.permissions)
+  ) THEN RAISE EXCEPTION 'Academic Director event-management permission is required'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.school_academic_events WHERE id = p_event_id AND school_id = p_school_id) THEN
+    RAISE EXCEPTION 'Academic event not found in this school';
+  END IF;
+  RETURN QUERY
+  SELECT audit.event_type,
+    COALESCE(profile.name, actor.school_username, 'School staff')::text,
+    audit.created_at,
+    audit.previous_snapshot->>'status',
+    audit.new_snapshot->>'status'
+  FROM public.school_academic_event_events audit
+  JOIN public.school_memberships actor
+    ON actor.id = audit.actor_membership_id AND actor.school_id = audit.school_id
+  LEFT JOIN public.profiles profile ON profile.id = actor.user_id
+  WHERE audit.school_id = p_school_id AND audit.academic_event_id = p_event_id
+  ORDER BY audit.created_at DESC
+  LIMIT 50;
+END;
+$;
+
+REVOKE ALL ON FUNCTION public.school_academic_director_event_audit(uuid,uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.school_academic_director_event_audit(uuid,uuid) TO authenticated;
 
 REVOKE ALL ON FUNCTION public.school_academic_director_list_events(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.school_academic_director_save_event(uuid,uuid,uuid,text,text,text,text[],text[],text,text,integer,timestamptz,timestamptz,timestamptz,timestamptz,text) FROM PUBLIC, anon;
