@@ -558,7 +558,7 @@ Deno.serve(async (req) => {
           .maybeSingle();
         if (managerError) return json({ error: "Unable to verify this school's provisioning authority" }, 503);
         isSchoolManager = Boolean(managerMembership);
-        if (!isSchoolManager && (role === "student" || role === "parent")) {
+        if (!isSchoolManager && role === "student") {
           const today = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Addis_Ababa" });
           const { data: directorMembership, error: directorMembershipError } = await admin
             .from("school_memberships")
@@ -572,7 +572,7 @@ Deno.serve(async (req) => {
           if (directorMembership) {
             const { data: appointment, error: appointmentError } = await admin
               .from("school_leadership_appointments")
-              .select("division_scope")
+              .select("division_scope,permissions")
               .eq("school_id", schoolId)
               .eq("membership_id", directorMembership.id)
               .in("position", ["kg_director", "elementary_director", "middle_school_director", "high_school_director"])
@@ -582,11 +582,11 @@ Deno.serve(async (req) => {
               .limit(1)
               .maybeSingle();
             if (appointmentError) return json({ error: "Unable to verify the active Division Director appointment" }, 503);
-            divisionDirectorScope = appointment?.division_scope ?? null;
+            divisionDirectorScope = Array.isArray(appointment?.permissions) && appointment.permissions.includes("view_students") ? appointment.division_scope ?? null : null;
           }
         }
         if (!isSchoolManager && !divisionDirectorScope) {
-          return json({ error: "Only the School Manager or an active Division Director can create student or parent accounts" }, 403);
+          return json({ error: "Only the School Manager or an active Division Director with student-management permission can create student accounts" }, 403);
         }
         if (!isSchoolManager && role !== "student") {
           return json({ error: "Division Directors can create student accounts only" }, 403);
