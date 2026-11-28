@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  LayoutDashboard, Users, UserCog, CalendarCheck, ClipboardCheck,
+  LayoutDashboard, Users, UserCog, CalendarCheck, ClipboardCheck, Bell,
   ClipboardList, FileBarChart, RefreshCw, ShieldCheck, Network, PanelsTopLeft, UserPlus, KeyRound,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -10,6 +10,7 @@ import { useSchoolLeadership } from "@/components/school/SchoolLeadershipGate";
 import SchoolPortalShell, { SchoolNavItem } from "@/components/school/SchoolPortalShell";
 import AcademicDirectorPortal from "@/pages/AcademicDirectorPortal";
 import HRDirectorPortal from "@/pages/HRDirectorPortal";
+import DivisionDirectorNotifications from "@/components/school/DivisionDirectorNotifications";
 import {
   SchoolPageHeading, SchoolMetric, SchoolPanel, SchoolStatus, SchoolEmptyState,
 } from "@/components/school/SchoolPortalPrimitives";
@@ -25,7 +26,7 @@ const positionLabels: Record<string, string> = {
   team_leader: "Team Leader",
 };
 
-type LeadershipPage = "overview" | "students" | "staff" | "attendance" | "academics" | "results" | "discipline" | "tasks" | "reports" | "leadership" | "sections" | "people";
+type LeadershipPage = "overview" | "students" | "staff" | "attendance" | "academics" | "results" | "discipline" | "tasks" | "reports" | "leadership" | "sections" | "people" | "notifications";
 
 export default function SchoolLeadershipPortal() {
   const { appointment } = useSchoolLeadership();
@@ -94,6 +95,7 @@ function ScopedLeadershipWorkspace() {
     if (can("view_reports")) items.push({ id: "reports", label: "Reports", icon: FileBarChart });
     if (isDivisionDirector && can("view_staff")) items.push({ id: "leadership", label: "Division Leadership", icon: Network });
     if (isDivisionDirector && can("view_staff")) items.push({ id: "people", label: "Team & Teachers", icon: UserCog });
+    if (isDivisionDirector && (can("view_students") || can("view_staff"))) items.push({ id: "notifications", label: "Notifications", icon: Bell });
     if (isDivisionDirector) items.push({ id: "sections", label: "Class Sections", icon: PanelsTopLeft });
     return items;
   }, [appointment.permissions, isDivisionDirector]);
@@ -1226,6 +1228,7 @@ function ScopedLeadershipWorkspace() {
     case "leadership": content = isDivisionDirector && can("view_staff") ? renderDivisionLeadership() : renderOverview(); break;
     case "people": content = isDivisionDirector && can("view_staff") ? renderDivisionPeople() : renderOverview(); break;
     case "sections": content = isDivisionDirector ? renderClassSections() : renderOverview(); break;
+    case "notifications": content = isDivisionDirector && (can("view_students") || can("view_staff")) ? <DivisionDirectorNotifications schoolId={schoolId || ""} divisionScope={appointment.division_scope || ""} members={members} sections={sections} gradeMappings={divisionGradeMappings} profiles={profiles} canViewStudents={can("view_students")} canViewStaff={can("view_staff")} /> : renderOverview(); break;
     default: content = renderOverview();
   }
 
