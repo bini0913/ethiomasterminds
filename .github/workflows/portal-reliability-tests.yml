@@ -89,21 +89,19 @@ jobs:
         shell: bash
         run: |
           python3 - <<'PY'
+          import os
           from pathlib import Path
 
           config = Path("supabase/config.toml")
           contents = config.read_text()
           if "[db]" in contents:
               raise SystemExit("Unexpected existing [db] section; refusing to overwrite database configuration.")
-          marker = "[functions.ai-helper]"
-          if marker not in contents:
-              raise SystemExit("Could not find the expected Supabase config insertion point.")
-          contents = contents.replace(
-              marker,
-              "[db]\nport = 54332\nshadow_port = 54330\n\n" + marker,
-              1,
-          )
+          run_id = int(os.environ["GITHUB_RUN_ID"])
+          db_port = 40000 + (run_id % 10000)
+          shadow_port = 50000 + (run_id % 10000)
+          contents += f"\n[db]\nport = {db_port}\nshadow_port = {shadow_port}\n"
           config.write_text(contents)
+          print(f"Using isolated Supabase database ports {db_port} and {shadow_port}.")
           PY
 
       - name: Start isolated local Supabase
