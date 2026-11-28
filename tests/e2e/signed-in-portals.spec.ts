@@ -84,6 +84,9 @@ test('Academic Director school-wide student, teacher and performance views work 
     await expect(page.getByRole('textbox', { name: 'Search teachers' })).toBeVisible();
     await navigate('Student Performance', 'Student academic performance');
     await expect(page.getByText('Top published student results')).toBeVisible();
+    await navigate('App Performance', 'Master Minds app performance');
+    await expect(page.getByText('Student app activity and progression')).toBeVisible();
+    await expect(page.getByText('Study time recorded')).toBeVisible();
     await navigate('Division Performance', 'Division performance');
   }
 
