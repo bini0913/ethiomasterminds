@@ -8,12 +8,12 @@ const leadershipPortal = read("src/pages/SchoolLeadershipPortal.tsx");
 
 const checks = [
   [leadershipPortal.includes('appointment.position === "academic_director"'), "Academic Director keeps its existing dedicated portal entry"],
-  [portal.includes('"view_students", "view_staff", "view_attendance"') && portal.includes('"review_results"'), "Academic Director receives the complete school-wide academic permission set in the portal"],
+  [portal.includes('"view_students"') && portal.includes('"view_staff"') && portal.includes('"view_attendance"') && portal.includes('"review_results"'), "Academic Director receives the complete school-wide academic permission set in the portal"],
   [portal.includes('label: "All Students"') && portal.includes("renderStudents"), "School-wide active student directory is available"],
   [portal.includes('label: "Teachers"') && portal.includes("renderTeachers"), "School-wide teacher directory and assignment visibility are available"],
   [portal.includes('label: "Student Performance"') && portal.includes("renderPerformance"), "Published student performance and ranking view is available"],
   [portal.includes("school_term_results") && portal.includes("overall_average_score") && portal.includes("overall_rank_position"), "Performance view reads official published term averages and ranks"],
-  [portal.includes("teacherAssignments") && portal.includes("subject_name"), "Teacher directory uses existing subject and section assignments"],
+  [portal.includes("teacherAssignments") && portal.includes("subject_name") && portal.includes("xp,level,rank,badges") && portal.includes("App XP"), "Teacher directory uses existing subject and section assignments"],
   [migration.includes("school_force_academic_director_permissions") && migration.includes("BEFORE INSERT OR UPDATE"), "Database forces the Academic Director's school-wide academic permissions on new and updated appointments"],
   [migration.includes("UPDATE public.school_leadership_appointments") && migration.includes("position = 'academic_director'"), "Existing Academic Director appointments are upgraded consistently"],
   [migration.includes("appointment.position = 'academic_director'") && migration.includes("school_can_view_term_result"), "Academic Director can read term results through the existing guarded result gate"],
