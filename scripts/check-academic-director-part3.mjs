@@ -14,7 +14,7 @@ const checks = [
   [component.includes("Different subjects, grades, class sizes") && component.includes("not as an automatic teacher ranking"), "Dashboard explains fair interpretation and avoids automatic teacher ranking"],
   [migration.includes("appointment.position = 'academic_director'") && migration.includes("view_staff") && migration.includes("review_results"), "RPC enforces active Academic Director and academic permissions"],
   [migration.includes("created_by_membership_id") && migration.includes("entered_by_membership_id"), "Metrics use recorded teacher attribution from existing workflow records"],
-  [migration.includes("result.status = 'published'") && migration.includes("assignment.subject_name = result.subject_name"), "Teacher result averages are limited to published assigned-subject outcomes"],
+  [migration.includes("result.status = 'published'") && migration.includes("result.subject_name = assignment.subject_name"), "Teacher result averages are limited to published assigned-subject outcomes"],
   [test.includes("plan(10)") && test.includes("anonymous users") && test.includes("private assessment instructions"), "pgTAP covers authorization, attribution, term scope and privacy"],
 ];
 
