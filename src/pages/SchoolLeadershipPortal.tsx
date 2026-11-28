@@ -339,7 +339,7 @@ function ScopedLeadershipWorkspace() {
   };
 
   const renderDivisionPeople = () => {
-    const currentYearId = academicYears[0]?.id;
+    const currentYearId = academicYears.find((year) => year.is_current)?.id || academicYears[0]?.id;
     const divisionSections = sections.filter((section) => divisionGradeMappings.some((mapping) => mapping.grade_label === section.grade_label) && (!currentYearId || section.academic_year_id === currentYearId));
     const leaderMembershipIds = new Set(divisionTeamLeaders.map((leader) => leader.membership_id));
     const divisionTeachers = members.filter((member) => member.school_role === "teacher" && !leaderMembershipIds.has(member.id));
@@ -599,7 +599,7 @@ function ScopedLeadershipWorkspace() {
   const studentTermSummaries = (() => {
     const grouped = new Map<string, any>();
     for (const result of termResults) {
-      const key = result.student_membership_id;
+      const key = `${result.student_membership_id}:${result.section_id}`;
       const current = grouped.get(key) || {
         student_membership_id: key, grade_label: result.grade_label, section_id: result.section_id,
         scores: [], incomplete_count: 0, published_count: 0, result_count: 0,
@@ -612,7 +612,7 @@ function ScopedLeadershipWorkspace() {
     }
     const rows = [...grouped.values()].map((item) => ({
       ...item,
-      overall_average: item.scores.length
+      overall_average: item.incomplete_count === 0 && item.scores.length
         ? Math.round(item.scores.reduce((sum: number, score: number) => sum + score, 0) / item.scores.length * 100) / 100
         : null,
       rank_scope: gradingPolicies.find((policy) => policy.grade_label === item.grade_label)?.rank_scope || "section",
@@ -842,7 +842,7 @@ function ScopedLeadershipWorkspace() {
     return (
       <div className="space-y-5">
         <SchoolPageHeading title="Students & accounts" description={`Create student portal accounts, enroll students in your ${divisionInfo?.coverage || scopeLabel} division, connect existing parent portals, and manage the division student directory.`} />
-        <SchoolPanel title="Create a student portal account" description="The system generates the student's school username/code and a one-time temporary password. The student must change the password after first sign-in.">
+        {isDivisionDirector && <SchoolPanel title="Create a student portal account" description="The system generates the student's school username/code and a one-time temporary password. The student must change the password after first sign-in.">
           <form onSubmit={createDivisionStudent} className="grid gap-3 md:grid-cols-2">
             <label className="text-xs font-medium text-slate-600">Student full name
               <input required minLength={2} maxLength={160} value={newStudentName} onChange={(event) => setNewStudentName(event.target.value)} placeholder="Enter full name" className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm text-slate-800" />
@@ -878,7 +878,7 @@ function ScopedLeadershipWorkspace() {
             </div>
             <p className="mt-2 text-xs text-emerald-800">Credentials are shown once and are not stored in this page after you leave. Share them securely with the student and parent.</p>
           </div>}
-        </SchoolPanel>
+        </SchoolPanel>}
         <SchoolPanel title="Division student directory" description="Active student accounts enrolled in your mapped grades and class sections.">
           {activeStudents.length ? <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Student</th><th className="pb-2">School code</th><th className="pb-2">Grade</th><th className="pb-2">Section</th><th className="pb-2">Status</th></tr></thead><tbody className="divide-y divide-slate-100">{activeStudents.map((student) => <tr key={student.id}><td className="py-3 font-medium text-slate-800">{memberName(student.id)}</td><td className="py-3 font-mono text-xs text-slate-600">{student.school_username || "—"}</td><td className="py-3 text-slate-600">{student.grade_label || "—"}</td><td className="py-3 text-slate-600">{sectionName(student.section_id)}</td><td className="py-3"><SchoolStatus value={student.status} /></td></tr>)}</tbody></table></div> : <SchoolEmptyState title="No students in this division yet" description="Create the first student portal account above. Students from other divisions are not included." />}
         </SchoolPanel>
