@@ -15,6 +15,7 @@ import SchoolManagerParentCommunicationsWorkspace from "@/components/school/Scho
 import SchoolManagerStaffSupportWorkspace from "@/components/school/SchoolManagerStaffSupportWorkspace";
 import SchoolManagerContentGovernanceWorkspace from "@/components/school/SchoolManagerContentGovernanceWorkspace";
 import SchoolManagerReportsWorkspace from "@/components/school/SchoolManagerReportsWorkspace";
+import SchoolManagerAccountabilityWorkspace from "@/components/school/SchoolManagerAccountabilityWorkspace";
 import SchoolManagerStudentProfile from "@/components/school/SchoolManagerStudentProfile";
 import {
   SchoolPageHeading, SchoolMetric, SchoolPanel, SchoolStatus, SchoolEmptyState,
@@ -40,7 +41,7 @@ const navItems: SchoolNavItem[] = [
   { id: "content-governance", label: "Content Governance", icon: BookOpen, group: "Daily operations" },
   { id: "finance", label: "Fees & Finance", icon: Wallet, group: "Finance & insights" },
   { id: "reports", label: "Reports & Analytics", icon: FileBarChart, group: "Finance & insights" },
-  { id: "audit", label: "School Audit", icon: FileClock, group: "Administration" },
+  { id: "audit", label: "Accountability & Improvement", icon: FileClock, group: "Administration" },
   { id: "settings", label: "Manager Settings", icon: Settings, group: "Administration" },
 ];
 type AccountRole = "finance" | "parent" | "student";
@@ -191,7 +192,7 @@ export default function SchoolManagerPortal() {
       db.from("school_student_invoices").select("id,invoice_number,fee_structure_id,academic_year_id,student_membership_id,amount,paid_amount,balance,status,due_date,currency,created_at").eq("school_id", schoolId).order("created_at", { ascending: false }).range(0, 499),
       db.from("school_fee_payments").select("id,invoice_id,amount,payment_method,reference,receipt_number,status,reversal_reason,recorded_by,received_at,created_at").eq("school_id", schoolId).order("received_at", { ascending: false }).range(0, 499),
       db.from("school_finance_audit_events").select("id,actor_id,entity_type,entity_id,event_type,details,created_at").eq("school_id", schoolId).order("created_at", { ascending: false }).range(0, 499),
-      db.from("school_staff_tasks").select("id,title,assigned_to_membership_id,assigned_by_membership_id,status,due_date,priority,task_type,created_at").eq("school_id", schoolId).order("created_at", { ascending: false }).limit(100),
+      db.from("school_staff_tasks").select("id,title,assigned_to_membership_id,assigned_by_membership_id,status,due_date,priority,task_type,created_at").eq("school_id", schoolId).order("created_at", { ascending: false }).range(0, 499),
       db.from("school_staff_evaluations").select("id,target_membership_id,evaluation_type,rating,period_start,period_end,created_at").eq("school_id", schoolId).order("created_at", { ascending: false }).limit(50),
       db.from("school_staff_change_requests").select("id,target_membership_id,request_type,status,reason,created_at").eq("school_id", schoolId).order("created_at", { ascending: false }).limit(50),
       db.from("school_assessment_categories").select("id,academic_year_id,grade_label,category_key,category_name,weight_percent,required").eq("school_id", schoolId).order("grade_label"),
@@ -242,6 +243,16 @@ export default function SchoolManagerPortal() {
       allFinanceAuditEvents.push(...(auditPage ?? []));
       if ((auditPage ?? []).length < 500) break;
     }
+    // Load the complete school task register in bounded pages so accountability totals are not based on only the newest 100 tasks.
+    const allTasks = [...(tasksRes.data ?? [])];
+    for (let offset = 500; (tasksRes.data?.length ?? 0) === 500; offset += 500) {
+      const { data: taskPage, error: taskPageError } = await db.from("school_staff_tasks")
+        .select("id,title,assigned_to_membership_id,assigned_by_membership_id,status,due_date,priority,task_type,created_at")
+        .eq("school_id", schoolId).order("created_at", { ascending: false }).range(offset, offset + 499);
+      if (taskPageError) { toast.error(taskPageError.message || "The complete school follow-up register could not be loaded."); setLoading(false); return; }
+      allTasks.push(...(taskPage ?? []));
+      if ((taskPage ?? []).length < 500) break;
+    }
     const firstError = [membershipsRes, yearsRes, termsRes, sectionsRes, subjectsRes, assignmentsRes, feesRes, invoicesRes, financePaymentsRes, financeAuditEventsRes, tasksRes, evaluationsRes, requestsRes, categoriesRes, gradingPoliciesRes, gradeScalesRes, policySettingsRes, financeFollowupsRes, disciplinaryRes, assignmentRecommendationsRes].find((result) => result.error)?.error;
     if (firstError) {
       toast.error(firstError.message || "Could not load school records");
@@ -261,7 +272,7 @@ export default function SchoolManagerPortal() {
     setInvoices(allInvoices);
     setFinancePayments(allFinancePayments);
     setFinanceAuditEvents(allFinanceAuditEvents);
-    setTasks(tasksRes.data ?? []);
+    setTasks(allTasks);
     setEvaluations(evaluationsRes.data ?? []);
     setChangeRequests(requestsRes.data ?? []);
     setGradingCategories(categoriesRes.data ?? []);
@@ -1844,7 +1855,7 @@ export default function SchoolManagerPortal() {
     case "students": content = renderStudents(); break;
     case "staff": content = renderStaffDirectory(); break;
     case "assignments": content = renderAssignments(); break;
-    case "audit": content = renderSchoolAudit(); break;
+    case "audit": content = <SchoolManagerAccountabilityWorkspace schoolId={schoolId} tasks={tasks} members={members} profiles={profiles} onOpenStaffSupport={() => setPage("staff-support")} onOpenCurriculum={() => setPage("curriculum")} />; break;
     case "settings": content = renderManagerSettings(); break;
     case "structure": content = renderStructure(); break;
     case "academics": content = <SchoolManagerAcademicWorkspace schoolId={schoolId} years={years} terms={terms} sections={sections} subjects={subjects} assignments={assignments} categories={gradingCategories} gradingPolicies={gradingPolicies} members={members} profiles={profiles} />; break;

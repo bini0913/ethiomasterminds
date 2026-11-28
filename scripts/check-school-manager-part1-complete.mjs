@@ -8,10 +8,10 @@ const checks = [
   ["year edit and save handler", /const saveAcademicYear = async/],
   ["staff directory renderer", /const renderStaffDirectory =/],
   ["manager settings renderer", /const renderManagerSettings =/],
-  ["audit renderer", /const renderSchoolAudit =/],
+  ["accountability workspace", /SchoolManagerAccountabilityWorkspace/],
   ["teacher assignments renderer is reachable", /case "assignments": content = renderAssignments\(\); break/],
   ["staff directory route is reachable", /case "staff": content = renderStaffDirectory\(\); break/],
-  ["audit route is reachable", /case "audit": content = renderSchoolAudit\(\); break/],
+  ["accountability route is reachable", /case "audit": content = <SchoolManagerAccountabilityWorkspace/],
   ["settings route is reachable", /case "settings": content = renderManagerSettings\(\); break/],
 ];
 const failures = checks.filter(([, pattern]) => !pattern.test(portal)).map(([label]) => label);

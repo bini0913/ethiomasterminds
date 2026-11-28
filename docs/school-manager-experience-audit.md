@@ -25,7 +25,7 @@ The Manager sidebar is grouped into six areas. Each visible destination has one 
 | Daily operations | Content Governance | `content-governance` | School content review oversight and review history |
 | Finance & insights | Fees & Finance | `finance` | Fee structures, invoices, payments and follow-ups |
 | Finance & insights | Reports & Analytics | `reports` | Enrollment/staff charts, currency-separated balances and drill-down |
-| Administration | School Audit | `audit` | Enrollment, structure and leadership history |
+| Administration | Accountability & Improvement | `audit` | School-wide audit, operational follow-ups and academic improvement plan oversight |
 | Administration | Manager Settings | `settings` | School policy settings; network-managed identity stays read-only |
 
 The old standalone task, evaluation, request, and discipline renderer routes were removed from the Manager page. Their supported actions are consolidated in Staff & Student Support. Manager-submitted staff change requests and staff disciplinary recommendations are available under the dedicated Manager escalations tab; monitoring remains in Staff accountability. The Manager can submit requests for review but cannot approve network-level changes or directly apply staff discipline.
@@ -82,3 +82,22 @@ The Reports & Analytics workspace now provides a consolidated, read-only school 
 - Academic year and grade filters for academic and attendance reporting; term filtering applies to published academic results. Enrollment and staff remain explicitly labeled current active-membership snapshots.
 - Result and attendance sources load in bounded 500-row pages. Source errors are surfaced rather than presenting incomplete results as complete.
 - All report views are read-only and retain school-scoped RLS. Existing Finance, academic approval, attendance correction, and network-level permissions are unchanged.
+
+
+## Part 4.3 — Accountability, Audit & School Improvement
+
+The former School Audit destination is upgraded into a consolidated accountability workspace:
+
+- Existing school staff follow-up tasks are surfaced as a school improvement register, including assignee, priority, status and due date. Task assignment and status changes continue through the existing Staff & Student Support workflow.
+- Existing academic intervention plans are summarized by subject, student, grade, status and target date. Sensitive concern and action-plan text is not exposed in the school-wide overview; detailed plan management remains in Curriculum & Support.
+- A searchable, filterable audit timeline combines existing school record, structure, leadership appointment/action, finance, timetable/calendar, curriculum unit/delivery, and academic intervention event streams.
+- Each audit source remains school-scoped and read-only. The UI labels partial source failures and does not claim a complete export when any source is unavailable.
+- No new schema or write workflow is introduced. Existing RLS, immutable audit records, Finance role authority, leadership permissions, and guarded academic workflows remain authoritative.
+
+## Part 4.4 — Final Integration & QA
+
+- The accountability destination is included in the existing unique-navigation/route contract.
+- Desktop, tablet and mobile E2E coverage verifies the command center can navigate into the accountability workspace, read the action summaries and audit controls, and navigate to the existing task and curriculum workflows.
+- The experience contract verifies that every audit/intervention query is school-scoped, the workspace is read-only, sensitive academic plan details are not exposed in the overview, and partial audit-source failures are disclosed.
+- The complete signed-in portal CI job continues to run all School Manager Part 1–3 and experience contracts, clean local Supabase migration/reset and seeded-role E2E suites. Android APK and Windows EXE checks run through their existing PR workflows.
+- CI validates isolated fixtures, not production acceptance. Final production sign-off still requires real Manager, appointed-leader, teacher, Finance and student sessions, populated school records, denied unauthorized mutations, and manual responsive checks. No production migration, data write or deployment is included here.
