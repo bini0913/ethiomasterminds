@@ -520,7 +520,7 @@ export default function AcademicDirectorPortal() {
       : page === "teachers" ? renderTeachers()
         : page === "teacher_performance" ? <AcademicDirectorTeacherPerformance schoolId={schoolId} />
           : page === "performance" ? renderPerformance()
-          : page === "app_performance" ? renderAppPerformance()
+          : page === "rankings" ? <AcademicDirectorSchoolRankings results={termResults} students={students} profiles={profiles} terms={terms} mappings={mappings} />\n            : page === "app_performance" ? renderAppPerformance()
             : page === "divisions" ? renderDivisions()
             : page === "assessments" ? renderAssessments()
               : page === "curriculum" ? renderCurriculum()
