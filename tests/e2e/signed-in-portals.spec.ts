@@ -641,6 +641,17 @@ test('Division Director can access scoped student enrollment and results publica
   await page.getByRole('button', { name: 'Results & Publication', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Academic results & publication' })).toBeVisible();
   await expect(page.getByLabel('Academic term')).toContainText('CI Term 1');
+
+  if ((page.viewportSize()?.width ?? 1440) < 1024) {
+    await page.getByRole('button', { name: 'Open navigation' }).click();
+  }
+  await page.getByRole('button', { name: 'Staff & Teachers', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Staff and teachers' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Teacher assignment register' })).toBeVisible();
+  const teacherRow = page.getByRole('row').filter({ hasText: 'CI Teacher' });
+  await expect(teacherRow).toBeVisible({ timeout: 15_000 });
+  await expect(teacherRow).toContainText('Grade 9 · A');
+  await expect(teacherRow).toContainText('Mathematics');
   expect(pageErrors, 'Unexpected browser errors in Division Director workflows').toEqual([]);
 });
 
