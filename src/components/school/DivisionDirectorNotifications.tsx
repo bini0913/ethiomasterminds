@@ -66,7 +66,14 @@ export default function DivisionDirectorNotifications({
   );
 
   const toggleStudent = (id: string) => {
-    setSelectedIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
+    setSelectedIds((current) => {
+      if (current.includes(id)) return current.filter((item) => item !== id);
+      if (current.length >= 500) {
+        toast.error("Select no more than 500 students per announcement.");
+        return current;
+      }
+      return [...current, id];
+    });
     setPreviewCount(null);
   };
 
