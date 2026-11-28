@@ -28,6 +28,7 @@ RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
             AND director.status = 'active'
             AND appointment.position IN ('kg_director','elementary_director','middle_school_director','high_school_director')
             AND appointment.status = 'active'
+            AND appointment.permissions @> ARRAY['review_results']::text[]
             AND appointment.start_date <= CURRENT_DATE
             AND (appointment.end_date IS NULL OR appointment.end_date >= CURRENT_DATE)
         )
@@ -82,6 +83,7 @@ BEGIN
   WHERE term.id = p_term_id
     AND appointment.position IN ('kg_director','elementary_director','middle_school_director','high_school_director')
     AND appointment.status = 'active'
+            AND appointment.permissions @> ARRAY['review_results']::text[]
     AND appointment.start_date <= CURRENT_DATE
     AND (appointment.end_date IS NULL OR appointment.end_date >= CURRENT_DATE)
   ORDER BY appointment.created_at DESC
@@ -323,6 +325,7 @@ BEGIN
   WHERE term.id = p_term_id
     AND appointment.position IN ('kg_director','elementary_director','middle_school_director','high_school_director')
     AND appointment.status = 'active'
+            AND appointment.permissions @> ARRAY['review_results']::text[]
     AND appointment.start_date <= CURRENT_DATE
     AND (appointment.end_date IS NULL OR appointment.end_date >= CURRENT_DATE)
   ORDER BY appointment.created_at DESC
