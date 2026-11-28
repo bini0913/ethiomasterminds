@@ -19,6 +19,7 @@ const checks = [
   [resultsMigration.includes("school_calculate_term_results") && resultsMigration.includes("school_publish_term_results"), "Official result calculation and publication RPCs are extended"],
   [resultsMigration.includes("school_division_grade_mappings") && resultsMigration.includes("review_results"), "Result reads, calculation and publication are division- and permission-scoped"],
   [resultsMigration.includes("overall_average_score") && resultsMigration.includes("overall_rank_position"), "Official student overall averages and ranks are stored with published subject results"],
+  [resultsMigration.includes("v_pending_assessments") && resultsMigration.includes("expected_assessments"), "Results cannot be calculated before teacher assessments are reviewed and required student marks are complete"],
   [portal.includes("Results & Publication") && portal.includes("runTermResultAction"), "Division Director results workflow is accessible from the portal"],
   [portal.includes("overall_average_score") && portal.includes("overall_rank_position"), "Division Director workspace displays database-calculated student averages and ranks"],
   [read("src/pages/SchoolStudentPortal.tsx").includes("overall_average_score") && read("src/pages/SchoolParentPortal.tsx").includes("overall_rank_position"), "Student and parent portals display published overall averages and ranks"],
