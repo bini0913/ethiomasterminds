@@ -83,6 +83,9 @@ jobs:
       - name: Verify Academic Director Part 1 school-wide visibility contracts
         run: npm run check:academic-director-part1
 
+      - name: Verify Academic Director Part 2 app analytics contracts
+        run: npm run check:academic-director-part2
+
       - name: Install Supabase CLI
         uses: supabase/setup-cli@v1
         with:
