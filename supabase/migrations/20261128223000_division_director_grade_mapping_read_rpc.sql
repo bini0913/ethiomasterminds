@@ -1,5 +1,5 @@
 -- Provide an appointment-guarded read path for Division Directors' mapped grade options.
--- This avoids relying on broad school-membership visibility for enrollment controls.
+-- Appointment authority, not the underlying staff membership role, determines access.
 BEGIN;
 
 CREATE OR REPLACE FUNCTION public.school_list_division_grade_mappings(p_school_id uuid)
@@ -10,19 +10,22 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
   SELECT mapping.id, mapping.grade_label
-  FROM public.school_division_grade_mappings mapping
+  FROM public.school_division_grade_mappings AS mapping
   WHERE mapping.school_id = p_school_id
+    AND auth.uid() IS NOT NULL
     AND EXISTS (
       SELECT 1
-      FROM public.school_memberships director
-      JOIN public.school_leadership_appointments appointment
-        ON appointment.school_id = director.school_id
-       AND appointment.membership_id = director.id
-      WHERE director.school_id = p_school_id
+      FROM public.school_leadership_appointments AS appointment
+      JOIN public.school_memberships AS director
+        ON director.id = appointment.membership_id
+       AND director.school_id = appointment.school_id
+      WHERE appointment.school_id = mapping.school_id
         AND director.user_id = auth.uid()
-        AND director.school_role = 'teacher'
         AND director.status = 'active'
-        AND appointment.position IN ('kg_director','elementary_director','middle_school_director','high_school_director')
+        AND appointment.position IN (
+          'kg_director', 'elementary_director',
+          'middle_school_director', 'high_school_director'
+        )
         AND appointment.division_scope = mapping.division_scope
         AND appointment.status = 'active'
         AND appointment.permissions @> ARRAY['view_students']::text[]
