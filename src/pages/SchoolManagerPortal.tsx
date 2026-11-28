@@ -15,6 +15,7 @@ import SchoolManagerParentCommunicationsWorkspace from "@/components/school/Scho
 import SchoolManagerStaffSupportWorkspace from "@/components/school/SchoolManagerStaffSupportWorkspace";
 import SchoolManagerContentGovernanceWorkspace from "@/components/school/SchoolManagerContentGovernanceWorkspace";
 import SchoolManagerReportsWorkspace from "@/components/school/SchoolManagerReportsWorkspace";
+import SchoolManagerAccountabilityWorkspace from "@/components/school/SchoolManagerAccountabilityWorkspace";
 import SchoolManagerStudentProfile from "@/components/school/SchoolManagerStudentProfile";
 import {
   SchoolPageHeading, SchoolMetric, SchoolPanel, SchoolStatus, SchoolEmptyState,
@@ -40,7 +41,7 @@ const navItems: SchoolNavItem[] = [
   { id: "content-governance", label: "Content Governance", icon: BookOpen, group: "Daily operations" },
   { id: "finance", label: "Fees & Finance", icon: Wallet, group: "Finance & insights" },
   { id: "reports", label: "Reports & Analytics", icon: FileBarChart, group: "Finance & insights" },
-  { id: "audit", label: "School Audit", icon: FileClock, group: "Administration" },
+  { id: "audit", label: "Accountability & Improvement", icon: FileClock, group: "Administration" },
   { id: "settings", label: "Manager Settings", icon: Settings, group: "Administration" },
 ];
 type AccountRole = "finance" | "parent" | "student";
@@ -1844,7 +1845,7 @@ export default function SchoolManagerPortal() {
     case "students": content = renderStudents(); break;
     case "staff": content = renderStaffDirectory(); break;
     case "assignments": content = renderAssignments(); break;
-    case "audit": content = renderSchoolAudit(); break;
+    case "audit": content = <SchoolManagerAccountabilityWorkspace schoolId={schoolId} tasks={tasks} members={members} profiles={profiles} onOpenStaffSupport={() => setPage("staff-support")} onOpenCurriculum={() => setPage("curriculum")} />; break;
     case "settings": content = renderManagerSettings(); break;
     case "structure": content = renderStructure(); break;
     case "academics": content = <SchoolManagerAcademicWorkspace schoolId={schoolId} years={years} terms={terms} sections={sections} subjects={subjects} assignments={assignments} categories={gradingCategories} gradingPolicies={gradingPolicies} members={members} profiles={profiles} />; break;
