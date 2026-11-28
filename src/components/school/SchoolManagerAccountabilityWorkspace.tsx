@@ -239,7 +239,7 @@ export default function SchoolManagerAccountabilityWorkspace({
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <SchoolMetric label="Open follow-up actions" value={openTasks.length} detail="Existing staff task register" icon={ClipboardCheck} />
         <SchoolMetric label="Overdue follow-ups" value={overdueTasks.length} detail="Open actions past their due date" icon={CalendarClock} />
-        <SchoolMetric label="Active academic support plans" value={interventionOpen.length} detail="Open or in-progress plans" icon={TrendingUp} />
+        <SchoolMetric label="Active academic support plans" value={interventionOpen.length} detail="Within the latest 100 loaded plans" icon={TrendingUp} />
         <SchoolMetric label="Overdue academic plans" value={interventionOverdue.length} detail="Plans past target date" icon={AlertCircle} />
       </div>
 
@@ -267,7 +267,7 @@ export default function SchoolManagerAccountabilityWorkspace({
           </div>
         </SchoolPanel>
 
-        <SchoolPanel title="Academic improvement plans" description="Existing student support plans, shown as a school-level progress summary. Individual student concerns and plan text are not exposed in this overview.">
+        <SchoolPanel title="Academic improvement plans" description="Latest 100 existing student support plans, shown as a school-level progress summary. Individual student concerns and plan text are not exposed in this overview.">
           <div className="mb-3 grid grid-cols-2 gap-3">
             <div className="rounded-lg border border-slate-200 bg-slate-50 p-3"><p className="text-xs text-slate-500">Open / in progress</p><p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">{interventionOpen.length}</p></div>
             <div className="rounded-lg border border-slate-200 bg-slate-50 p-3"><p className="text-xs text-slate-500">Overdue</p><p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">{interventionOverdue.length}</p></div>
