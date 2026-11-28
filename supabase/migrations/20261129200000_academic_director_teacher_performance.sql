@@ -85,7 +85,7 @@ BEGIN
       assignment.teacher_membership_id,
       COUNT(*)::bigint AS assignment_count,
       COUNT(DISTINCT assignment.section_id)::bigint AS assigned_section_count,
-      COUNT(DISTINCT assignment.subject_name)::bigint AS assigned_subject_count,
+      COUNT(DISTINCT assignment.subject_name) FILTER (WHERE assignment.assignment_kind = 'subject')::bigint AS assigned_subject_count,
       COALESCE(
         array_agg(DISTINCT section.grade_label || ' · ' || section.section_name)
           FILTER (WHERE section.id IS NOT NULL),
