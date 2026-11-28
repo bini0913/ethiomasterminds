@@ -697,8 +697,8 @@ function ScopedLeadershipWorkspace() {
       return [memberName(item.student_membership_id), item.grade_label, section?.section_name ?? "", item.subject_name,
         item.average_score, item.letter_grade, item.rank_position, item.overall_average_score, item.overall_rank_position, item.status];
     });
-    const csv = [columns, ...rows].map((row) => row.map(quote).join(",")).join("\\r\\n");
-    const url = window.URL.createObjectURL(new Blob(["\\uFEFF" + csv], { type: "text/csv;charset=utf-8;" }));
+    const csv = [columns, ...rows].map((row) => row.map(quote).join(",")).join("\r\n");
+    const url = window.URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" }));
     const anchor = document.createElement("a");
     anchor.href = url;
     anchor.download = "division-results-" + selectedResultTermId + ".csv";
