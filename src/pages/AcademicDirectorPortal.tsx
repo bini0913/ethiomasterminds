@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  LayoutDashboard, BookOpen, ClipboardCheck, Layers, Users, CalendarDays,
+  LayoutDashboard, BookOpen, BookOpenCheck, ClipboardCheck, Layers, Users, CalendarDays,
   RefreshCw, GraduationCap, Network, CheckCircle2, Search, Trophy, UserRound, Activity,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -9,12 +9,13 @@ import { useSchoolPortal } from "@/context/SchoolPortalContext";
 import { useSchoolLeadership } from "@/components/school/SchoolLeadershipGate";
 import SchoolPortalShell, { SchoolNavItem } from "@/components/school/SchoolPortalShell";
 import AcademicDirectorTeacherPerformance from "@/components/school/AcademicDirectorTeacherPerformance";
+import AcademicDirectorCurriculumCoverage from "@/components/school/AcademicDirectorCurriculumCoverage";
 import {
   SchoolPageHeading, SchoolMetric, SchoolPanel, SchoolStatus, SchoolEmptyState,
   SchoolPrimaryButton, SchoolSecondaryButton,
 } from "@/components/school/SchoolPortalPrimitives";
 
-type Page = "overview" | "students" | "teachers" | "teacher_performance" | "performance" | "app_performance" | "divisions" | "assessments" | "curriculum" | "leadership";
+type Page = "overview" | "students" | "teachers" | "teacher_performance" | "performance" | "app_performance" | "divisions" | "assessments" | "curriculum" | "curriculum_coverage" | "leadership";
 
 const divisions = [
   { id: "kg", label: "KG", coverage: "Nursery through KG 2" },
@@ -239,7 +240,8 @@ export default function AcademicDirectorPortal() {
     ...(can("review_results") ? [{ id: "performance", label: "Student Performance", icon: Trophy }] : []),
     ...(can("view_app_analytics") ? [{ id: "app_performance", label: "App Performance", icon: Activity }] : []),
     ...(can("view_academics") || can("review_assessments") || can("review_results") ? [{ id: "assessments", label: "Academic Oversight", icon: ClipboardCheck }] : []),
-    ...(can("view_curriculum") ? [{ id: "curriculum", label: "Curriculum & Coverage", icon: BookOpen }] : []),
+    ...(can("view_curriculum") ? [{ id: "curriculum", label: "Curriculum Setup", icon: BookOpen }] : []),
+    ...(can("view_curriculum") ? [{ id: "curriculum_coverage", label: "Curriculum Delivery", icon: BookOpenCheck }] : []),
     ...(can("view_students") || can("view_staff") ? [{ id: "divisions", label: "Division Performance", icon: Layers }] : []),
     ...(can("view_staff") ? [{ id: "leadership", label: "Division Directors", icon: Network }] : []),
   ];
@@ -515,7 +517,8 @@ export default function AcademicDirectorPortal() {
             : page === "divisions" ? renderDivisions()
             : page === "assessments" ? renderAssessments()
               : page === "curriculum" ? renderCurriculum()
-                : renderLeadership();
+                : page === "curriculum_coverage" ? <AcademicDirectorCurriculumCoverage schoolId={schoolId} />
+                  : renderLeadership();
 
   return <SchoolPortalShell role={membership.school_role} roleLabelOverride="Academic Director" title="Academic Director Portal" navItems={navItems} activeItem={page} onNavigate={(id) => setPage(id as Page)}>
     {content}
