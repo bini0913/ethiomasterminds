@@ -92,6 +92,9 @@ jobs:
       - name: Verify Academic Director Part 4 curriculum coverage contracts
         run: npm run check:academic-director-part4
 
+      - name: Verify Academic Director Part 5 competition and event contracts
+        run: npm run check:academic-director-part5
+
       - name: Install Supabase CLI
         uses: supabase/setup-cli@v1
         with:
