@@ -267,7 +267,7 @@ test('School Manager Part 1 workflows are reachable across desktop, tablet and m
     { nav: 'Teacher Assignments', heading: 'Teacher assignments', content: 'Create assignment' },
     { nav: 'School Structure', heading: 'School structure', content: 'Academic terms' },
     { nav: 'Manager Settings', heading: 'Manager settings', content: 'Attendance and parent notification policies' },
-    { nav: 'School Audit', heading: 'School audit history', content: 'Audit events' },
+    { nav: 'Accountability & Improvement', heading: 'School accountability & improvement', content: 'School-wide audit trail' },
     { nav: 'Leadership Team', heading: 'School leadership team', content: 'Grade-to-division mapping' },
   ];
 
