@@ -8,6 +8,7 @@ const primitives = fs.readFileSync("src/components/school/SchoolPortalPrimitives
 const workflow = fs.readFileSync(".github/workflows/portal-reliability-tests.yml", "utf8");
 const packageJson = JSON.parse(fs.readFileSync("package.json", "utf8"));
 const e2e = fs.readFileSync("tests/e2e/signed-in-portals.spec.ts", "utf8");
+const reports = fs.readFileSync("src/components/school/SchoolManagerReportsWorkspace.tsx", "utf8");
 
 assert.match(portal, /School command center/);
 assert.match(portal, /complete school invoice ledger in bounded pages/);
@@ -35,12 +36,12 @@ assert.match(portal, /SchoolManagerStudentProfile/);
 assert.match(portal, /selectedStudentId/);
 assert.match(portal, /student\.id, student\.user_id/);
 assert.match(portal, /Open profile/);
-assert.match(portal, /Reports & analytics/);
+assert.match(portal, /SchoolManagerReportsWorkspace/);
 assert.match(portal, /Teacher assignment recommendations/);
 assert.match(portal, /school_review_teacher_assignment_recommendation/);
 assert.match(portal, /assignmentRecommendations\.map/);
-assert.match(portal, /ResponsiveContainer/);
-assert.match(portal, /onClick=\{\(event: any\) => \{ const grade = event\?\.activePayload/);
+assert.match(reports, /ResponsiveContainer/);
+assert.match(reports, /activePayload/);
 assert.match(shell, /group\?: string/);
 assert.match(shell, /startsGroup/);
 const navStart = portal.indexOf("const navItems: SchoolNavItem[] = [");
@@ -78,4 +79,14 @@ assert.match(e2e, /School Manager command center, grouped navigation, reports an
 assert.match(e2e, /Manager escalations/);
 assert.match(e2e, /Search student records/);
 
-console.log("School Manager experience and student profile contract checks passed.");
+assert.match(portal, /SchoolManagerReportsWorkspace/);
+assert.match(reports, /school_term_results/);
+assert.match(reports, /school_attendance_sessions/);
+assert.match(reports, /school_attendance_records/);
+assert.match(reports, /\.eq\("school_id", schoolId\)/);
+assert.match(reports, /published_at/);
+assert.match(reports, /loadAllRows/);
+assert.match(reports, /No attendance records in this scope/);
+assert.match(e2e, /School Manager decision reports expose enrollment, published academics, attendance and finance across devices/);
+
+console.log("School Manager experience, student profile, and decision report contract checks passed.");

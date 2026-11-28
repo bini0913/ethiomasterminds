@@ -228,6 +228,33 @@ test('Super Admin is denied access to the Extreme Admin owner route', async ({ p
   await expect(page.getByRole('heading', { name: 'Executive control center' })).toHaveCount(0);
 });
 
+test('School Manager decision reports expose enrollment, published academics, attendance and finance across devices', async ({ page }) => {
+  test.setTimeout(90_000);
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await authenticateAs(page, 'ci-manager@masterminds.test');
+
+  for (const viewport of [
+    { width: 1440, height: 1000 },
+    { width: 768, height: 1024 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/school/manager', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { name: /Good day\. Here's what needs your attention/ })).toBeVisible({ timeout: 25_000 });
+    if (viewport.width < 1024) await page.getByRole('button', { name: 'Open navigation' }).click();
+    await page.getByRole('button', { name: 'Reports & Analytics', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Reports & analytics', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Report scope', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Enrollment by grade', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Published academic performance', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Attendance distribution', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Staff composition', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Outstanding balances by currency', exact: true })).toBeVisible();
+  }
+  expect(pageErrors, 'Unexpected browser errors in School Manager decision reports').toEqual([]);
+});
+
 test('School Manager Part 1 workflows are reachable across desktop, tablet and mobile', async ({ page }) => {
   test.setTimeout(120_000);
   const pageErrors: string[] = [];
@@ -507,7 +534,7 @@ test('School Manager command center, grouped navigation, reports and student sea
     await expect(page.getByRole('button', { name: 'Student Directory', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Reports & Analytics', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Reports & analytics', exact: true })).toBeVisible();
-    await expect(page.getByText('Enrollment distribution', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Enrollment by grade', exact: true })).toBeVisible();
     if (viewport.width < 1024) await page.getByRole('button', { name: 'Open navigation' }).click();
     await page.getByRole('button', { name: 'Student Directory', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Student directory', exact: true })).toBeVisible();
