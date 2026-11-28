@@ -54,6 +54,7 @@ export default function AcademicDirectorPortal() {
   const [contentReviews, setContentReviews] = useState<any[]>([]);
   const [marks, setMarks] = useState<any[]>([]);
   const [termResults, setTermResults] = useState<any[]>([]);
+  const [terms, setTerms] = useState<any[]>([]);
   const [directorySearch, setDirectorySearch] = useState("");
   const [attendanceSessions, setAttendanceSessions] = useState<any[]>([]);
   const [attendanceRecords, setAttendanceRecords] = useState<any[]>([]);
@@ -105,10 +106,14 @@ export default function AcademicDirectorPortal() {
       }
     }
     if (can("review_results")) {
+      requests.terms = db.from("school_terms")
+        .select("id,name,term_number,starts_on,ends_on")
+        .eq("school_id", schoolId)
+        .order("starts_on", { ascending: false });
       requests.termResults = db.from("school_term_results")
         .select("id,term_id,student_membership_id,section_id,grade_label,subject_name,average_score,letter_grade,rank_position,overall_average_score,overall_rank_position,status,updated_at")
         .eq("school_id", schoolId)
-        .order("overall_average_score", { ascending: false, nullsFirst: false })
+        .order("updated_at", { ascending: false, nullsFirst: false })
         .limit(2000);
       requests.marks = db.from("school_student_marks")
         .select("id,assessment_id,student_membership_id,score,status")
@@ -152,6 +157,7 @@ export default function AcademicDirectorPortal() {
     if (results.contentReviews) setContentReviews(results.contentReviews.data ?? []);
     if (results.marks) setMarks(results.marks.data ?? []);
     if (results.termResults) setTermResults(results.termResults.data ?? []);
+    if (results.terms) setTerms(results.terms.data ?? []);
     if (results.attendanceSessions) setAttendanceSessions(results.attendanceSessions.data ?? []);
     if (results.attendanceRecords) setAttendanceRecords(results.attendanceRecords.data ?? []);
     if (results.leaders) setLeaders(results.leaders.data ?? []);
@@ -411,7 +417,7 @@ export default function AcademicDirectorPortal() {
         <SchoolMetric label="Top published average" value={rankedStudents[0] ? `${Number((rankedStudents[0] as any).result.overall_average_score).toFixed(2)}%` : "—"} icon={Trophy} />
       </div>
       <SchoolPanel title="Top published student results" description="Official rank positions retain the school's configured grade or section ranking scope; averages across different grades are shown for visibility, not as an official cross-grade rank.">
-        {rankedStudents.length ? <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Student</th><th className="pb-2">Grade</th><th className="pb-2">Division</th><th className="pb-2">Overall average</th><th className="pb-2">Official rank</th><th className="pb-2">App XP</th><th className="pb-2">App level</th><th className="pb-2">Term</th></tr></thead><tbody className="divide-y divide-slate-100">{rankedStudents.slice(0, 100).map((entry: any) => <tr key={entry.student.id}><td className="py-2 font-medium text-slate-900">{profiles[entry.student.user_id]?.name || entry.student.school_username || "Student"}</td><td className="py-2">{entry.result.grade_label}</td><td className="py-2">{divisionLabel(gradeDivision.get(entry.result.grade_label) || null)}</td><td className="py-2 tabular-nums">{Number(entry.result.overall_average_score).toFixed(2)}%</td><td className="py-2">#{entry.result.overall_rank_position ?? "—"}</td><td className="py-2 tabular-nums">{Number(profiles[entry.student.user_id]?.xp || 0).toLocaleString()}</td><td className="py-2 tabular-nums">{profiles[entry.student.user_id]?.level || 1}</td><td className="py-2">{entry.result.term_id.slice(0, 8)}</td></tr>)}</tbody></table></div> : <SchoolEmptyState title="No published results yet" description="Students appear here after Division Directors publish complete term results." />}
+        {rankedStudents.length ? <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Student</th><th className="pb-2">Grade</th><th className="pb-2">Division</th><th className="pb-2">Overall average</th><th className="pb-2">Official rank</th><th className="pb-2">App XP</th><th className="pb-2">App level</th><th className="pb-2">Term</th></tr></thead><tbody className="divide-y divide-slate-100">{rankedStudents.slice(0, 100).map((entry: any) => <tr key={entry.student.id}><td className="py-2 font-medium text-slate-900">{profiles[entry.student.user_id]?.name || entry.student.school_username || "Student"}</td><td className="py-2">{entry.result.grade_label}</td><td className="py-2">{divisionLabel(gradeDivision.get(entry.result.grade_label) || null)}</td><td className="py-2 tabular-nums">{Number(entry.result.overall_average_score).toFixed(2)}%</td><td className="py-2">#{entry.result.overall_rank_position ?? "—"}</td><td className="py-2 tabular-nums">{Number(profiles[entry.student.user_id]?.xp || 0).toLocaleString()}</td><td className="py-2 tabular-nums">{profiles[entry.student.user_id]?.level || 1}</td><td className="py-2">{terms.find((term) => term.id === entry.result.term_id)?.name || `Term ${terms.find((term) => term.id === entry.result.term_id)?.term_number || "—"}` }</td></tr>)}</tbody></table></div> : <SchoolEmptyState title="No published results yet" description="Students appear here after Division Directors publish complete term results." />}
       </SchoolPanel>
     </div>;
   };
