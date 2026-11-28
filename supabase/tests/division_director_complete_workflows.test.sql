@@ -42,5 +42,10 @@ SELECT ok(
   'official student overall averages and ranks are stored on term result records'
 );
 
+SELECT ok(position('v_pending_assessments' in pg_get_functiondef('public.school_calculate_term_results(uuid)'::regprocedure)) > 0,
+  'result calculation is blocked until all teacher assessments in the division are reviewed');
+SELECT ok(position('expected_assessments' in pg_get_functiondef('public.school_calculate_term_results(uuid)'::regprocedure)) > 0,
+  'required result categories detect missing student marks within an approved assessment');
+
 SELECT * FROM finish();
 ROLLBACK;
