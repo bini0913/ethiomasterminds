@@ -606,3 +606,67 @@ test('School Manager accountability and improvement workspace is usable across d
   }
   expect(pageErrors, 'Unexpected browser errors in School Manager accountability and improvement').toEqual([]);
 });
+
+
+test('Division Director can access scoped student enrollment and results publication workspaces', async ({ page }) => {
+  test.setTimeout(45_000);
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await authenticateAs(page, 'ci-high-school-director@masterminds.test');
+  await page.goto('/school/admin', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('heading', { name: /High School Director/i }).first()).toBeVisible({ timeout: 25_000 });
+
+  if ((page.viewportSize()?.width ?? 1440) < 1024) {
+    await page.getByRole('button', { name: 'Open navigation' }).click();
+  }
+  await page.getByRole('button', { name: 'Students', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Students & accounts' })).toBeVisible();
+  await expect(page.getByLabel('Student full name')).toBeVisible();
+  const enrollmentForm = page.locator('form').filter({ has: page.getByLabel('Student full name') });
+  const gradeSelect = enrollmentForm.locator('select').nth(0);
+  await expect(gradeSelect).toBeVisible();
+  await expect(gradeSelect.locator('option', { hasText: 'Grade 9' })).toHaveCount(1, { timeout: 15_000 });
+  await gradeSelect.selectOption({ value: 'Grade 9' });
+  await expect(gradeSelect).toHaveValue('Grade 9');
+  await expect(enrollmentForm.locator('select').nth(1).locator('option').filter({ hasText: 'Grade 9' })).toHaveCount(1);
+
+  if ((page.viewportSize()?.width ?? 1440) < 1024) {
+    await page.getByRole('button', { name: 'Open navigation' }).click();
+  }
+  await page.getByRole('button', { name: 'Results & Publication', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Academic results & publication' })).toBeVisible();
+  await expect(page.getByLabel('Academic term')).toContainText('CI Term 1');
+  expect(pageErrors, 'Unexpected browser errors in Division Director workflows').toEqual([]);
+});
+
+
+for (const director of [
+  { title: 'KG Director', email: 'ci-kg-director@masterminds.test', grade: 'KG 1' },
+  { title: 'Elementary Director', email: 'ci-elementary-director@masterminds.test', grade: 'Grade 1' },
+  { title: 'Middle School Director', email: 'ci-middle-director@masterminds.test', grade: 'Grade 5' },
+]) {
+  test(`${director.title} uses the shared division portal with its own grade scope`, async ({ page }) => {
+    test.setTimeout(45_000);
+    await authenticateAs(page, director.email);
+    await page.goto('/school/admin', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { name: new RegExp(director.title, 'i') }).first()).toBeVisible({ timeout: 25_000 });
+
+    if ((page.viewportSize()?.width ?? 1440) < 1024) {
+      await page.getByRole('button', { name: 'Open navigation' }).click();
+    }
+    await page.getByRole('button', { name: 'Students', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Students & accounts' })).toBeVisible();
+    const enrollmentForm = page.locator('form').filter({ has: page.getByLabel('Student full name') });
+    const gradeSelect = enrollmentForm.locator('select').nth(0);
+    await expect(gradeSelect).toBeVisible();
+    await expect(gradeSelect.locator('option', { hasText: director.grade })).toHaveCount(1, { timeout: 15_000 });
+    await gradeSelect.selectOption({ value: director.grade });
+    await expect(gradeSelect).toHaveValue(director.grade);
+
+    if ((page.viewportSize()?.width ?? 1440) < 1024) {
+      await page.getByRole('button', { name: 'Open navigation' }).click();
+    }
+    await page.getByRole('button', { name: 'Results & Publication', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Academic results & publication' })).toBeVisible();
+  });
+}

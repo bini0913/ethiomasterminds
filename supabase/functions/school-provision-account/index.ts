@@ -19,6 +19,7 @@ type AccountInput = {
   age?: number;
   section_id?: string;
   parent_membership_ids?: string[];
+  parent_usernames?: string[];
   student_membership_ids?: string[];
   student_usernames?: string[];
   assignments?: Array<{ section_id: string; subject_name: string; assignment_kind?: "subject" | "homeroom" }>;
@@ -164,6 +165,36 @@ Deno.serve(async (req) => {
       });
       if (error || !data) throw new Error(error?.message || "Could not attach the account to the school");
       return data as string;
+    };
+
+    const resolveParentMembershipIds = async (schoolId: string, rawUsernames: unknown): Promise<string[]> => {
+      const usernames = Array.isArray(rawUsernames)
+        ? [...new Set(rawUsernames.map((value: unknown) => normalize(value).toLowerCase()).filter(Boolean))]
+        : [];
+      if (usernames.length === 0) return [];
+      const { data: parentProfiles, error: profilesError } = await admin
+        .from("profiles")
+        .select("id,username,account_status")
+        .in("username", usernames);
+      if (profilesError) throw new Error("Could not verify the linked parent usernames");
+      if ((parentProfiles ?? []).length !== usernames.length) {
+        throw new Error("Every linked username must belong to an existing parent account");
+      }
+      if ((parentProfiles ?? []).some((profile: { account_status?: string }) => (profile.account_status ?? "active") !== "active")) {
+        throw new Error("Only active parent accounts can be linked");
+      }
+      const { data: parentMemberships, error: membershipsError } = await admin
+        .from("school_memberships")
+        .select("id,user_id")
+        .eq("school_id", schoolId)
+        .eq("school_role", "parent")
+        .eq("status", "active")
+        .in("user_id", (parentProfiles ?? []).map((profile: { id: string }) => profile.id));
+      if (membershipsError) throw new Error("Could not verify active parent accounts");
+      if ((parentMemberships ?? []).length !== usernames.length) {
+        throw new Error("Every linked parent must have an active parent portal account in this school");
+      }
+      return (parentMemberships ?? []).map((membership: { id: string }) => membership.id);
     };
 
     const resolveStudentMembershipIds = async (schoolId: string, rawUsernames: unknown): Promise<string[]> => {
@@ -514,16 +545,52 @@ Deno.serve(async (req) => {
       if (role === "manager" && !canProvisionNetwork) {
         return json({ error: "Only the Super Admin or Extreme Admin can create a school Manager" }, 403);
       }
+      let isSchoolManager = canProvisionNetwork;
+      let divisionDirectorScope: string | null = null;
       if (role !== "manager" && !canProvisionNetwork) {
-        const { data: memberships, error: membershipError } = await admin
+        const { data: managerMembership, error: managerError } = await admin
           .from("school_memberships")
           .select("id")
           .eq("school_id", schoolId)
           .eq("user_id", actorId)
           .eq("status", "active")
-          .eq("school_role", "manager");
-        if (membershipError) return json({ error: "Unable to verify this school's provisioning authority" }, 503);
-        if (!(memberships ?? []).length) return json({ error: "Only this school's Manager can create parent and student accounts or appoint school Directors" }, 403);
+          .eq("school_role", "manager")
+          .maybeSingle();
+        if (managerError) return json({ error: "Unable to verify this school's provisioning authority" }, 503);
+        isSchoolManager = Boolean(managerMembership);
+        if (!isSchoolManager && role === "student") {
+          const today = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Addis_Ababa" });
+          const { data: directorMembership, error: directorMembershipError } = await admin
+            .from("school_memberships")
+            .select("id")
+            .eq("school_id", schoolId)
+            .eq("user_id", actorId)
+            .eq("status", "active")
+            .eq("school_role", "teacher")
+            .maybeSingle();
+          if (directorMembershipError) return json({ error: "Unable to verify Division Director authority" }, 503);
+          if (directorMembership) {
+            const { data: appointment, error: appointmentError } = await admin
+              .from("school_leadership_appointments")
+              .select("division_scope,permissions")
+              .eq("school_id", schoolId)
+              .eq("membership_id", directorMembership.id)
+              .in("position", ["kg_director", "elementary_director", "middle_school_director", "high_school_director"])
+              .eq("status", "active")
+              .lte("start_date", today)
+              .or("end_date.is.null,end_date.gte." + today)
+              .limit(1)
+              .maybeSingle();
+            if (appointmentError) return json({ error: "Unable to verify the active Division Director appointment" }, 503);
+            divisionDirectorScope = Array.isArray(appointment?.permissions) && appointment.permissions.includes("view_students") ? appointment.division_scope ?? null : null;
+          }
+        }
+        if (!isSchoolManager && !divisionDirectorScope) {
+          return json({ error: "Only the School Manager or an active Division Director with student-management permission can create student accounts" }, 403);
+        }
+        if (!isSchoolManager && role !== "student") {
+          return json({ error: "Division Directors can create student accounts only" }, 403);
+        }
       }
 
       const { data: school, error: schoolError } = await admin
@@ -581,6 +648,8 @@ Deno.serve(async (req) => {
           const accountInput: AccountInput = { ...input };
           if (role === "parent") {
             accountInput.student_membership_ids = await resolveStudentMembershipIds(schoolId, input.student_usernames);
+          } else if (role === "student" && Array.isArray(input.parent_usernames) && input.parent_usernames.length) {
+            accountInput.parent_membership_ids = await resolveParentMembershipIds(schoolId, input.parent_usernames);
           }
           const membershipId = await attachAccount(schoolId, role, account.userId, username, accountInput, studentNumber);
           const { error: auditError } = await admin.from("admin_audit_logs").insert({

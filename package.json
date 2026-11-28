@@ -21,7 +21,8 @@
     "check:school-manager-part3-communications": "node scripts/check-school-manager-part3-communications.mjs",
     "check:school-manager-part3-staff-support": "node scripts/check-school-manager-part3-staff-support.mjs",
     "check:school-manager-part3-content-governance": "node scripts/check-school-manager-part3-content-governance.mjs",
-    "check:school-manager-experience": "node scripts/check-school-manager-experience.mjs"
+    "check:school-manager-experience": "node scripts/check-school-manager-experience.mjs",
+    "check:division-director": "node scripts/check-division-director-workflows.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.5.2",

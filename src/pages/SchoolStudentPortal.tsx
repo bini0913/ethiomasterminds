@@ -77,7 +77,7 @@ export default function SchoolStudentPortal() {
       homeworkRes, submissionsRes, booksRes, quizzesRes, announcementsRes, conversationsRes,
     ] = await Promise.all([
       db.from("profiles").select("id,name,username,grade,age").eq("id", activeMembership?.user_id).maybeSingle(),
-      db.from("school_term_results").select("id,term_id,subject_name,average_score,letter_grade,rank_position,status,published_at").eq("school_id", schoolId).eq("student_membership_id", studentId).eq("status", "published").order("published_at", { ascending: false }),
+      db.from("school_term_results").select("id,term_id,section_id,grade_label,subject_name,average_score,letter_grade,rank_position,overall_average_score,overall_rank_position,status,published_at").eq("school_id", schoolId).eq("student_membership_id", studentId).eq("status", "published").order("published_at", { ascending: false }),
       db.from("school_terms").select("id,name,term_number").eq("school_id", schoolId).order("term_number"),
       db.from("school_attendance_records").select("id,session_id,attendance_status,note,created_at").eq("school_id", schoolId).eq("student_membership_id", studentId).order("created_at", { ascending: false }).limit(300),
       db.from("school_behavior_reports").select("id,report_type,severity,description,review_note,reviewed_at,created_at,status").eq("school_id", schoolId).eq("student_membership_id", studentId).eq("status", "approved").order("reviewed_at", { ascending: false }),
@@ -213,12 +213,34 @@ export default function SchoolStudentPortal() {
     </div>
   );
 
-  const renderResults = () => (
-    <div className="space-y-5">
-      <SchoolPageHeading title="My academic results" description="Only official results published by an authorized academic leader appear here." />
-      {results.length ? <SchoolPanel title="Published report card"><div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Term</th><th className="pb-2">Subject</th><th className="pb-2">Average</th><th className="pb-2">Letter grade</th><th className="pb-2">Rank</th></tr></thead><tbody className="divide-y divide-slate-100">{results.map((result) => <tr key={result.id}><td className="py-3 text-slate-600">{termName(result.term_id)}</td><td className="py-3 font-medium text-slate-800">{result.subject_name}</td><td className="py-3 tabular-nums text-slate-700">{result.average_score ?? "—"}</td><td className="py-3 text-slate-600">{result.letter_grade || "—"}</td><td className="py-3 tabular-nums text-slate-600">{result.rank_position ?? "—"}</td></tr>)}</tbody></table></div></SchoolPanel> : <SchoolEmptyState title="No results published yet" description="Your official averages and ranks will appear after the School Manager publishes them." />}
-    </div>
-  );
+  const renderResults = () => {
+    const summaries = [...new Map(results.map((result) => [
+      `${result.term_id}:${result.section_id}`,
+      {
+        term_id: result.term_id,
+        section_id: result.section_id,
+        grade_label: result.grade_label,
+        overall_average_score: result.overall_average_score,
+        overall_rank_position: result.overall_rank_position,
+      },
+    ])).values()];
+    return (
+      <div className="space-y-5">
+        <SchoolPageHeading title="My academic results" description="Official results published by your Division Director appear here after teacher marks are reviewed and calculated." />
+        {results.length ? <>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {summaries.map((summary) => <SchoolPanel key={`${summary.term_id}:${summary.section_id}`} title={`${termName(summary.term_id)} · ${summary.grade_label}`}>
+              <div className="grid grid-cols-2 gap-3">
+                <div><p className="text-xs text-slate-500">Overall average</p><p className="mt-1 text-xl font-semibold tabular-nums text-slate-900">{summary.overall_average_score === null ? "Incomplete" : `${Number(summary.overall_average_score).toFixed(2)}%`}</p></div>
+                <div><p className="text-xs text-slate-500">Overall rank</p><p className="mt-1 text-xl font-semibold tabular-nums text-slate-900">{summary.overall_rank_position ? `#${summary.overall_rank_position}` : "—"}</p></div>
+              </div>
+            </SchoolPanel>)}
+          </div>
+          <SchoolPanel title="Published subject report card"><div className="overflow-x-auto"><table className="w-full min-w-[600px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Term</th><th className="pb-2">Subject</th><th className="pb-2">Subject average</th><th className="pb-2">Letter grade</th><th className="pb-2">Subject rank</th></tr></thead><tbody className="divide-y divide-slate-100">{results.map((result) => <tr key={result.id}><td className="py-3 text-slate-600">{termName(result.term_id)}</td><td className="py-3 font-medium text-slate-800">{result.subject_name}</td><td className="py-3 tabular-nums text-slate-700">{result.average_score === null ? "—" : Number(result.average_score).toFixed(2) + "%"}</td><td className="py-3 text-slate-600">{result.letter_grade || "—"}</td><td className="py-3 tabular-nums text-slate-600">{result.rank_position ? `#${result.rank_position}` : "—"}</td></tr>)}</tbody></table></div></SchoolPanel>
+        </> : <SchoolEmptyState title="No results published yet" description="Your official averages and ranks will appear after your Division Director publishes the term results." />}
+      </div>
+    );
+  };
 
   const renderHomework = () => (
     <div className="space-y-5">
