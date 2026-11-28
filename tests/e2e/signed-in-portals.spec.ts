@@ -534,7 +534,7 @@ test('School Manager command center, grouped navigation, reports and student sea
     await expect(page.getByRole('button', { name: 'Student Directory', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Reports & Analytics', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Reports & analytics', exact: true })).toBeVisible();
-    await expect(page.getByText('Enrollment distribution', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Enrollment by grade', exact: true })).toBeVisible();
     if (viewport.width < 1024) await page.getByRole('button', { name: 'Open navigation' }).click();
     await page.getByRole('button', { name: 'Student Directory', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Student directory', exact: true })).toBeVisible();
