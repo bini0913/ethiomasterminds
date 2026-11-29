@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, Users, ClipboardList, Award, Wallet, RefreshCw, Search,
-  TrendingUp, UserCheck, Clock3, FileText, Download, CalendarCheck, ClipboardCheck,
+  TrendingUp, UserCheck, Clock3, FileText, Download, CalendarCheck, ClipboardCheck, Bell, CheckCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -14,13 +14,14 @@ import {
   SchoolPrimaryButton, SchoolSecondaryButton, SchoolField, schoolInputClass,
 } from "@/components/school/SchoolPortalPrimitives";
 
-type Page = "overview" | "staff" | "performance" | "finance" | "invoices" | "attendance" | "leave";
+type Page = "overview" | "staff" | "performance" | "finance" | "invoices" | "attendance" | "leave" | "notifications";
 const db = supabase as any;
 const navItems: SchoolNavItem[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "staff", label: "Staff Directory", icon: Users },
   { id: "attendance", label: "Staff Attendance", icon: CalendarCheck },
   { id: "leave", label: "Leave Requests", icon: ClipboardCheck },
+  { id: "notifications", label: "HR Notifications", icon: Bell },
   { id: "performance", label: "Staff Performance", icon: Award },
   { id: "finance", label: "Finance Overview", icon: Wallet },
   { id: "invoices", label: "Invoice Publication", icon: FileText },
@@ -66,12 +67,19 @@ export default function HRDirectorPortal() {
   const [leaveRequests, setLeaveRequests] = useState<any[]>([]);
   const [leaveReviewNotes, setLeaveReviewNotes] = useState<Record<string, string>>({});
   const [reviewingLeaveId, setReviewingLeaveId] = useState<string | null>(null);
+  const [notificationEvents, setNotificationEvents] = useState<any[]>([]);
+  const [notificationUserId, setNotificationUserId] = useState<string | null>(null);
+  const [markingNotificationId, setMarkingNotificationId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!schoolId) return;
     setLoading(true);
     setLoadError(null);
     try {
+    const { data: authResult, error: authError } = await supabase.auth.getUser();
+    if (authError) throw authError;
+    const currentUserId = authResult.user?.id ?? null;
+    setNotificationUserId(currentUserId);
     const requests: Record<string, Promise<any>> = {
       staff: db.from("school_memberships")
         .select("id,user_id,school_role,status,school_username,grade_label,section_id,created_at")
@@ -101,12 +109,21 @@ export default function HRDirectorPortal() {
         .order("submitted_at", { ascending: false })
         .limit(300);
     }
-    if (can("view_staff")) {
+    if (can("view_staff_evaluations")) {
       requests.evaluations = db.from("school_staff_evaluations")
         .select("id,target_membership_id,evaluation_type,rating,period_start,period_end,notes,created_at")
         .eq("school_id", schoolId)
         .order("created_at", { ascending: false })
         .limit(200);
+    }
+    if (currentUserId && (can("review_staff_leave") || can("view_staff_evaluations"))) {
+      requests.notifications = db.from("notification_events")
+        .select("id,kind,title,body,data,created_at,read_at")
+        .eq("user_id", currentUserId)
+        .contains("data", { school_id: schoolId })
+        .is("archived_at", null)
+        .order("created_at", { ascending: false })
+        .limit(100);
     }
     if (can("view_finance_summary")) {
       requests.invoices = db.rpc("school_hr_get_invoice_publication_queue", { p_school_id: schoolId });
@@ -145,6 +162,7 @@ export default function HRDirectorPortal() {
     setStaffAttendance(attendanceRows);
     setAttendanceDrafts(Object.fromEntries(attendanceRows.map((row: any) => [row.staff_membership_id, { status: row.attendance_status, note: row.note || "" }])));
     setLeaveRequests(results.leaveRequests?.data ?? []);
+    setNotificationEvents(results.notifications?.data ?? []);
     const invoiceRows = results.invoices?.data ?? [];
     setInvoices(invoiceRows);
     setPayments(results.payments?.data ?? []);
@@ -320,6 +338,38 @@ export default function HRDirectorPortal() {
     </div>;
   };
 
+  const markNotificationRead = async (notificationId: string) => {
+    if (!notificationUserId) return;
+    setMarkingNotificationId(notificationId);
+    try {
+      const { error } = await db.from("notification_events")
+        .update({ read_at: new Date().toISOString() })
+        .eq("id", notificationId)
+        .eq("user_id", notificationUserId);
+      if (error) throw error;
+      setNotificationEvents((current) => current.map((event) => event.id === notificationId
+        ? { ...event, read_at: event.read_at || new Date().toISOString() } : event));
+    } catch (error: any) {
+      toast.error(error?.message || "Notification could not be marked as read.");
+    } finally {
+      setMarkingNotificationId(null);
+    }
+  };
+
+  const renderNotifications = () => {
+    const unread = notificationEvents.filter((event) => !event.read_at);
+    return <div className="space-y-5">
+      <SchoolPageHeading title="HR notifications" description="School-scoped updates for staff leave requests and performance records. Notifications use the existing Master Minds inbox." action={<SchoolSecondaryButton onClick={() => void load()}><RefreshCw className="mr-2 h-4 w-4" />Refresh</SchoolSecondaryButton>} />
+      <div className="grid gap-3 sm:grid-cols-2"><SchoolMetric label="Unread notifications" value={unread.length} detail="Awaiting review" icon={Bell} /><SchoolMetric label="Recent notifications" value={notificationEvents.length} detail="Latest 100 school-scoped events" icon={ClipboardList} /></div>
+      <SchoolPanel title="Recent HR activity" description="Leave submissions, leave decisions and staff evaluation updates. Sensitive review notes are not copied into notification messages.">
+        {notificationEvents.length ? <div className="divide-y divide-slate-100">{notificationEvents.map((event) => <div key={event.id} className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
+          <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><p className="text-sm font-semibold text-slate-900">{event.title}</p>{!event.read_at && <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">New</span>}</div><p className="mt-1 text-sm text-slate-600">{event.body}</p><p className="mt-1 text-xs text-slate-400">{new Date(event.created_at).toLocaleString()}</p></div>
+          {!event.read_at && <SchoolSecondaryButton disabled={markingNotificationId !== null} onClick={() => void markNotificationRead(event.id)}>{markingNotificationId === event.id ? "Saving…" : <><CheckCheck className="mr-2 h-4 w-4" />Mark read</>}</SchoolSecondaryButton>}
+        </div>)}</div> : <SchoolEmptyState title="No HR notifications yet" description="New staff leave requests and performance updates will appear here when they occur." />}
+      </SchoolPanel>
+    </div>;
+  };
+
   const publishInvoice = async (invoiceId: string) => {
     setPublishingInvoiceId(invoiceId);
     try {
@@ -389,8 +439,8 @@ export default function HRDirectorPortal() {
     <div className="space-y-5">
       <SchoolPageHeading title="Staff performance & tasks" description="Filter and export recorded evaluations, and monitor staff task status. This workspace does not change staff roles or appointments." action={<SchoolSecondaryButton onClick={() => void load()}><RefreshCw className="mr-2 h-4 w-4" />Refresh</SchoolSecondaryButton>} />
       <SchoolPanel title="Staff evaluations" description="Recorded ratings and reviewer notes. Evaluation records are read-only in this portal; entry remains in the authorized School Manager workflow.">
-        {can("view_staff") && <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><SchoolField label="Search evaluations"><input className={schoolInputClass} value={evaluationSearch} onChange={(event) => setEvaluationSearch(event.target.value)} placeholder="Staff name or notes" /></SchoolField><SchoolField label="Evaluation type"><select className={schoolInputClass} value={evaluationTypeFilter} onChange={(event) => setEvaluationTypeFilter(event.target.value)}><option value="all">All types</option><option value="staff_performance">Staff performance</option><option value="academic_work">Academic work</option></select></SchoolField><SchoolField label="Rating"><select className={schoolInputClass} value={evaluationRatingFilter} onChange={(event) => setEvaluationRatingFilter(event.target.value)}><option value="all">All ratings</option>{[1,2,3,4,5].map((rating) => <option key={rating} value={String(rating)}>{rating}/5</option>)}</select></SchoolField><div className="flex items-end"><SchoolSecondaryButton onClick={exportEvaluations}><Download className="mr-2 h-4 w-4" />Export filtered CSV</SchoolSecondaryButton></div></div>}
-        {can("view_staff") && filteredEvaluations.length ? <div className="divide-y divide-slate-100">{filteredEvaluations.map((item) => <div key={item.id} className="py-3 first:pt-0 last:pb-0"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-semibold text-slate-900">{staffName(item.target_membership_id)}</p><p className="mt-1 text-xs capitalize text-slate-500">{item.evaluation_type.replace(/_/g, " ")} · {item.period_start || "Period not specified"} to {item.period_end || "present"}</p></div><span className="rounded-md bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-800">{item.rating}/5</span></div><p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">{item.notes}</p></div>)}</div> : <SchoolEmptyState title="No staff evaluations" description="Evaluation records will appear here when they exist in the school's staff evaluation workflow." />}
+        {can("view_staff_evaluations") && <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><SchoolField label="Search evaluations"><input className={schoolInputClass} value={evaluationSearch} onChange={(event) => setEvaluationSearch(event.target.value)} placeholder="Staff name or notes" /></SchoolField><SchoolField label="Evaluation type"><select className={schoolInputClass} value={evaluationTypeFilter} onChange={(event) => setEvaluationTypeFilter(event.target.value)}><option value="all">All types</option><option value="staff_performance">Staff performance</option><option value="academic_work">Academic work</option></select></SchoolField><SchoolField label="Rating"><select className={schoolInputClass} value={evaluationRatingFilter} onChange={(event) => setEvaluationRatingFilter(event.target.value)}><option value="all">All ratings</option>{[1,2,3,4,5].map((rating) => <option key={rating} value={String(rating)}>{rating}/5</option>)}</select></SchoolField><div className="flex items-end"><SchoolSecondaryButton onClick={exportEvaluations}><Download className="mr-2 h-4 w-4" />Export filtered CSV</SchoolSecondaryButton></div></div>}
+        {can("view_staff_evaluations") && filteredEvaluations.length ? <div className="divide-y divide-slate-100">{filteredEvaluations.map((item) => <div key={item.id} className="py-3 first:pt-0 last:pb-0"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-semibold text-slate-900">{staffName(item.target_membership_id)}</p><p className="mt-1 text-xs capitalize text-slate-500">{item.evaluation_type.replace(/_/g, " ")} · {item.period_start || "Period not specified"} to {item.period_end || "present"}</p></div><span className="rounded-md bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-800">{item.rating}/5</span></div><p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">{item.notes}</p></div>)}</div> : <SchoolEmptyState title="No staff evaluations" description="Evaluation records will appear here when they exist in the school's staff evaluation workflow." />}
       </SchoolPanel>
       <SchoolPanel title="Staff task register" description="School-scoped task follow-through. HR Director can monitor tasks and export the filtered register; task creation and verification remain with the existing authorized assigner workflow.">
         {can("manage_team_tasks") ? <><div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5"><SchoolField label="Search tasks"><input className={schoolInputClass} value={taskSearch} onChange={(event) => setTaskSearch(event.target.value)} placeholder="Title or staff member" /></SchoolField><SchoolField label="Task status"><select className={schoolInputClass} value={taskStatusFilter} onChange={(event) => setTaskStatusFilter(event.target.value)}><option value="all">All statuses</option>{["open","in_progress","submitted","verified","returned","cancelled"].map((value) => <option key={value} value={value}>{value.replace(/_/g," ")}</option>)}</select></SchoolField><SchoolField label="Priority"><select className={schoolInputClass} value={taskPriorityFilter} onChange={(event) => setTaskPriorityFilter(event.target.value)}><option value="all">All priorities</option>{["low","normal","high"].map((value) => <option key={value} value={value}>{value}</option>)}</select></SchoolField><SchoolField label="Task type"><select className={schoolInputClass} value={taskTypeFilter} onChange={(event) => setTaskTypeFilter(event.target.value)}><option value="all">All types</option>{["oversight","academic","finance","follow_up"].map((value) => <option key={value} value={value}>{value.replace(/_/g," ")}</option>)}</select></SchoolField><div className="flex items-end"><SchoolSecondaryButton onClick={exportStaffTasks}><Download className="mr-2 h-4 w-4" />Export CSV</SchoolSecondaryButton></div></div><p className="mb-3 text-xs text-slate-500">{filteredTasks.length} of {tasks.length} task records</p>{filteredTasks.length ? <div className="divide-y divide-slate-100">{filteredTasks.map((task) => <div key={task.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"><div><p className="text-sm font-semibold text-slate-900">{task.title}</p><p className="mt-1 text-xs text-slate-500">{staffName(task.assigned_to_membership_id)} · {task.task_type.replace(/_/g," ")} · Due {task.due_date || "No due date"}</p></div><div className="flex items-center gap-2"><SchoolStatus value={task.priority} /><SchoolStatus value={task.status} /></div></div>)}</div> : <SchoolEmptyState title="No matching staff tasks" description="Adjust the filters or refresh to load the latest school task records." />}</> : <SchoolEmptyState title="Task oversight not granted" description="Ask the School Manager to grant team-task oversight to this HR Director appointment." />}
@@ -517,6 +567,7 @@ export default function HRDirectorPortal() {
   let content: React.ReactNode;
   if (page === "attendance") content = renderAttendance();
   else if (page === "leave") content = renderLeave();
+  else if (page === "notifications") content = renderNotifications();
   else if (page === "staff") content = renderStaff();
   else if (page === "performance") content = renderPerformance();
   else if (page === "finance") content = renderFinance();
@@ -527,7 +578,7 @@ export default function HRDirectorPortal() {
     <SchoolPortalShell
       role="finance"
       title="HR Director / Business Manager"
-      navItems={navItems.filter((item) => item.id !== "performance" || can("view_staff") || can("manage_team_tasks")).filter((item) => item.id !== "attendance" || can("manage_staff_attendance")).filter((item) => item.id !== "leave" || can("review_staff_leave")).filter((item) => !["finance", "invoices"].includes(item.id) || can("view_finance_summary"))}
+      navItems={navItems.filter((item) => item.id !== "performance" || can("view_staff_evaluations") || can("manage_team_tasks")).filter((item) => item.id !== "attendance" || can("manage_staff_attendance")).filter((item) => item.id !== "leave" || can("review_staff_leave")).filter((item) => item.id !== "notifications" || can("review_staff_leave") || can("view_staff_evaluations")).filter((item) => !["finance", "invoices"].includes(item.id) || can("view_finance_summary"))}
       activeItem={page}
       onNavigate={(next) => setPage(next as Page)}
       headerActions={<SchoolSecondaryButton onClick={() => navigate("/school/finance")}>Finance operations</SchoolSecondaryButton>}
