@@ -78,12 +78,23 @@ export default function HRDirectorPortal() {
     }
     if (can("view_finance_summary")) {
       requests.invoices = db.rpc("school_hr_get_invoice_publication_queue", { p_school_id: schoolId });
-      requests.payments = db.from("school_fee_payments")
-        .select("id,invoice_id,amount,status,received_at,receipt_number,payment_method")
-        .eq("school_id", schoolId)
-        .eq("status", "confirmed")
-        .order("received_at", { ascending: false })
-        .limit(1000);
+      requests.payments = (async () => {
+        const pageSize = 1000;
+        const allPayments: any[] = [];
+        for (let from = 0; ; from += pageSize) {
+          const { data, error } = await db.from("school_fee_payments")
+            .select("id,invoice_id,amount,status,received_at,receipt_number,payment_method")
+            .eq("school_id", schoolId)
+            .eq("status", "confirmed")
+            .order("received_at", { ascending: false })
+            .range(from, from + pageSize - 1);
+          if (error) return { data: null, error };
+          const page = data ?? [];
+          allPayments.push(...page);
+          if (page.length < pageSize) break;
+        }
+        return { data: allPayments, error: null };
+      })();
     }
     const entries = await Promise.all(Object.entries(requests).map(async ([key, request]) => [key, await request] as const));
     const results = Object.fromEntries(entries) as Record<string, any>;
