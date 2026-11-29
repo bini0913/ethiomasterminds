@@ -66,6 +66,8 @@ export default function NetworkSuperAdminPortal() {
   const [finance, setFinance] = useState<JsonRecord>({});
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [analytics, setAnalytics] = useState<JsonRecord>({});
+  const [readiness, setReadiness] = useState<JsonRecord>({});
+  const [readinessError, setReadinessError] = useState("");
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
   const [analyticsError, setAnalyticsError] = useState("");
   const analyticsRequest = useRef(0);
@@ -211,14 +213,21 @@ export default function NetworkSuperAdminPortal() {
     const requestId = ++analyticsRequest.current;
     setAnalyticsSchoolId(schoolId);
     setAnalytics({});
+    setReadiness({});
     setAnalyticsError("");
+    setReadinessError("");
     if (!schoolId) { setAnalyticsLoading(false); return; }
     setAnalyticsLoading(true);
     try {
-      const response = await rpc("super_admin_get_school_analytics", { p_school_id: schoolId });
+      const [response, readinessResponse] = await Promise.all([
+        rpc("super_admin_get_school_analytics", { p_school_id: schoolId }),
+        rpc("super_admin_get_school_onboarding_readiness", { p_school_id: schoolId }),
+      ]);
       if (requestId !== analyticsRequest.current) return;
       if (response.error) setAnalyticsError(response.error.message || "School analytics could not be loaded.");
       else setAnalytics((response.data || {}) as JsonRecord);
+      if (readinessResponse.error) setReadinessError(readinessResponse.error.message || "School onboarding readiness could not be loaded.");
+      else setReadiness((readinessResponse.data || {}) as JsonRecord);
     } catch (error: unknown) {
       if (requestId === analyticsRequest.current) setAnalyticsError(error instanceof Error ? error.message : "School analytics could not be loaded.");
     } finally {
@@ -575,6 +584,7 @@ export default function NetworkSuperAdminPortal() {
                 ["Pending behavior reports", analytics.pending_behavior_reports], ["Invoices", analytics.invoice_count],
                 ["Confirmed invoice payments", analytics.payment_count],
               ]} />
+              {readinessError ? <ErrorPanel message={readinessError} onRetry={() => void loadAnalytics(analyticsSchoolId)} /> : Object.keys(readiness).length > 0 ? <Card><CardHeader><div className="flex flex-wrap items-center justify-between gap-2"><div><CardTitle>School onboarding readiness</CardTitle><CardDescription>Aggregate setup checks for the School Manager. This is read-only network oversight; setup changes remain in the school portal.</CardDescription></div><Badge variant={readiness.readiness_status === "ready" ? "secondary" : "outline"}>{readiness.readiness_status === "ready" ? "Core setup ready" : "Setup needs attention"}</Badge></div></CardHeader><CardContent className="space-y-3"><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{(readiness.checks || []).map((check: JsonRecord) => <div key={check.key} className="flex gap-3 rounded-xl border border-slate-200 p-3"><div className={check.complete ? "mt-0.5 text-emerald-600" : "mt-0.5 text-amber-600"}>{check.complete ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}</div><div className="min-w-0"><p className="text-sm font-semibold text-slate-900">{check.label}</p><p className="mt-1 text-xs leading-relaxed text-slate-500">{check.detail}</p></div></div>)}</div><p className="text-xs text-slate-500">Counts: {readiness.current_section_count ?? 0} current-year sections · {readiness.active_subject_count ?? 0} active subjects · {readiness.active_teacher_count ?? 0} active teachers · {readiness.active_leadership_appointment_count ?? 0} active leadership appointments. Leadership coverage is shown for review and is not part of the core-ready calculation.</p></CardContent></Card> : null}
               <Card><CardHeader><CardTitle>Outstanding balances by currency</CardTitle><CardDescription>Only invoice balances are shown. Different currencies are never combined.</CardDescription></CardHeader><CardContent className="space-y-2">{(analytics.outstanding_by_currency || []).length ? analytics.outstanding_by_currency.map((item: JsonRecord) => <div key={item.currency} className="flex items-center justify-between rounded-lg border p-3"><span className="font-medium">{item.currency}</span><span className="tabular-nums font-semibold">{money(item.outstanding_balance, item.currency)}</span></div>) : <EmptyState title="No outstanding balances" detail="No positive invoice balances are recorded for this school." />}</CardContent></Card>
             </> : <EmptyState title="Select a school" detail="School-level metrics appear here after a school is selected. Empty source data is shown as empty, never replaced with sample values." />}
           </section>}
