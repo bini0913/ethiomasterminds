@@ -53,6 +53,10 @@ export default function HRDirectorPortal() {
   const [evaluationSearch, setEvaluationSearch] = useState("");
   const [evaluationTypeFilter, setEvaluationTypeFilter] = useState("all");
   const [evaluationRatingFilter, setEvaluationRatingFilter] = useState("all");
+  const [taskSearch, setTaskSearch] = useState("");
+  const [taskStatusFilter, setTaskStatusFilter] = useState("all");
+  const [taskPriorityFilter, setTaskPriorityFilter] = useState("all");
+  const [taskTypeFilter, setTaskTypeFilter] = useState("all");
 
   const load = useCallback(async () => {
     if (!schoolId) return;
@@ -171,6 +175,13 @@ export default function HRDirectorPortal() {
       && (evaluationTypeFilter === "all" || item.evaluation_type === evaluationTypeFilter)
       && (evaluationRatingFilter === "all" || String(item.rating) === evaluationRatingFilter);
   });
+  const filteredTasks = tasks.filter((task) => {
+    const q = taskSearch.trim().toLowerCase();
+    return (!q || [task.title, task.description, task.task_type, staffName(task.assigned_to_membership_id)].some((value) => String(value || "").toLowerCase().includes(q)))
+      && (taskStatusFilter === "all" || task.status === taskStatusFilter)
+      && (taskPriorityFilter === "all" || task.priority === taskPriorityFilter)
+      && (taskTypeFilter === "all" || task.task_type === taskTypeFilter);
+  });
   const pendingTasks = tasks.filter((task) => ["open", "in_progress", "submitted", "returned"].includes(task.status));
   const pendingInvoices = invoices.filter((invoice) => !invoice.published_at);
   const publishedInvoices = invoices.filter((invoice) => Boolean(invoice.published_at));
@@ -187,6 +198,16 @@ export default function HRDirectorPortal() {
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a"); link.href = url; link.download = "school-staff-directory.csv"; link.click(); URL.revokeObjectURL(url);
+  };
+  const exportStaffTasks = () => {
+    const header = ["Task", "Assigned Staff", "Type", "Priority", "Status", "Due Date", "Created At"];
+    const rows = filteredTasks.map((task) => [task.title, staffName(task.assigned_to_membership_id), task.task_type, task.priority, task.status, task.due_date || "", task.created_at || ""]);
+    const quote = String.fromCharCode(34);
+    const cell = (value: string) => quote + value.replaceAll(quote, quote + quote) + quote;
+    const csv = [header, ...rows].map((row) => row.map(cell).join(",")).join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob); const link = document.createElement("a");
+    link.href = url; link.download = "school-staff-task-register.csv"; link.click(); URL.revokeObjectURL(url);
   };
   const exportEvaluations = () => {
     const header = ["Staff Name", "Evaluation Type", "Rating", "Period Start", "Period End", "Notes", "Recorded At"];
@@ -269,8 +290,8 @@ export default function HRDirectorPortal() {
         {can("view_staff") && <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><SchoolField label="Search evaluations"><input className={schoolInputClass} value={evaluationSearch} onChange={(event) => setEvaluationSearch(event.target.value)} placeholder="Staff name or notes" /></SchoolField><SchoolField label="Evaluation type"><select className={schoolInputClass} value={evaluationTypeFilter} onChange={(event) => setEvaluationTypeFilter(event.target.value)}><option value="all">All types</option><option value="staff_performance">Staff performance</option><option value="academic_work">Academic work</option></select></SchoolField><SchoolField label="Rating"><select className={schoolInputClass} value={evaluationRatingFilter} onChange={(event) => setEvaluationRatingFilter(event.target.value)}><option value="all">All ratings</option>{[1,2,3,4,5].map((rating) => <option key={rating} value={String(rating)}>{rating}/5</option>)}</select></SchoolField><div className="flex items-end"><SchoolSecondaryButton onClick={exportEvaluations}><Download className="mr-2 h-4 w-4" />Export filtered CSV</SchoolSecondaryButton></div></div>}
         {can("view_staff") && filteredEvaluations.length ? <div className="divide-y divide-slate-100">{filteredEvaluations.map((item) => <div key={item.id} className="py-3 first:pt-0 last:pb-0"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-semibold text-slate-900">{staffName(item.target_membership_id)}</p><p className="mt-1 text-xs capitalize text-slate-500">{item.evaluation_type.replace(/_/g, " ")} · {item.period_start || "Period not specified"} to {item.period_end || "present"}</p></div><span className="rounded-md bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-800">{item.rating}/5</span></div><p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">{item.notes}</p></div>)}</div> : <SchoolEmptyState title="No staff evaluations" description="Evaluation records will appear here when they exist in the school's staff evaluation workflow." />}
       </SchoolPanel>
-      <SchoolPanel title="Staff tasks" description="Existing task assignments and completion status">
-        {can("manage_team_tasks") && tasks.length ? <div className="divide-y divide-slate-100">{tasks.map((task) => <div key={task.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"><div><p className="text-sm font-semibold text-slate-900">{task.title}</p><p className="mt-1 text-xs text-slate-500">{staffName(task.assigned_to_membership_id)} · {task.task_type} · {task.due_date || "No due date"}</p></div><div className="flex items-center gap-2"><SchoolStatus value={task.priority} /><SchoolStatus value={task.status} /></div></div>)}</div> : <SchoolEmptyState title="No staff tasks" description="Staff task assignments will appear here when the school uses the existing task workflow." />}
+      <SchoolPanel title="Staff task register" description="School-scoped task follow-through. HR Director can monitor tasks and export the filtered register; task creation and verification remain with the existing authorized assigner workflow.">
+        {can("manage_team_tasks") ? <><div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5"><SchoolField label="Search tasks"><input className={schoolInputClass} value={taskSearch} onChange={(event) => setTaskSearch(event.target.value)} placeholder="Title or staff member" /></SchoolField><SchoolField label="Task status"><select className={schoolInputClass} value={taskStatusFilter} onChange={(event) => setTaskStatusFilter(event.target.value)}><option value="all">All statuses</option>{["open","in_progress","submitted","verified","returned","cancelled"].map((value) => <option key={value} value={value}>{value.replace(/_/g," ")}</option>)}</select></SchoolField><SchoolField label="Priority"><select className={schoolInputClass} value={taskPriorityFilter} onChange={(event) => setTaskPriorityFilter(event.target.value)}><option value="all">All priorities</option>{["low","normal","high"].map((value) => <option key={value} value={value}>{value}</option>)}</select></SchoolField><SchoolField label="Task type"><select className={schoolInputClass} value={taskTypeFilter} onChange={(event) => setTaskTypeFilter(event.target.value)}><option value="all">All types</option>{["oversight","academic","finance","follow_up"].map((value) => <option key={value} value={value}>{value.replace(/_/g," ")}</option>)}</select></SchoolField><div className="flex items-end"><SchoolSecondaryButton onClick={exportStaffTasks}><Download className="mr-2 h-4 w-4" />Export CSV</SchoolSecondaryButton></div></div><p className="mb-3 text-xs text-slate-500">{filteredTasks.length} of {tasks.length} task records</p>{filteredTasks.length ? <div className="divide-y divide-slate-100">{filteredTasks.map((task) => <div key={task.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"><div><p className="text-sm font-semibold text-slate-900">{task.title}</p><p className="mt-1 text-xs text-slate-500">{staffName(task.assigned_to_membership_id)} · {task.task_type.replace(/_/g," ")} · Due {task.due_date || "No due date"}</p></div><div className="flex items-center gap-2"><SchoolStatus value={task.priority} /><SchoolStatus value={task.status} /></div></div>)}</div> : <SchoolEmptyState title="No matching staff tasks" description="Adjust the filters or refresh to load the latest school task records." />}</> : <SchoolEmptyState title="Task oversight not granted" description="Ask the School Manager to grant team-task oversight to this HR Director appointment." />}
       </SchoolPanel>
     </div>
   );
