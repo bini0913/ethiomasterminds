@@ -8,7 +8,7 @@ const migration = read("supabase/migrations/20261129260000_super_admin_network_s
 const tests = read("supabase/tests/super_admin_network_operations.test.sql");
 const docs = read("docs/portals/super-admin-workflows.md");
 const workflow = read(".github/workflows/portal-reliability-tests.yml");
-const migrationSql = migration.replace(/--[^\\n]*/g, "").replace(/\\/\\*[\\s\\S]*?\\*\\//g, "");
+const migrationSql = migration.replace(/--.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
 const failures = [];
 const check = (label, condition) => { if (!condition) failures.push(label); };
 
