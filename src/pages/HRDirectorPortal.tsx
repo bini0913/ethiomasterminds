@@ -40,6 +40,9 @@ export default function HRDirectorPortal() {
   const [evaluations, setEvaluations] = useState<any[]>([]);
   const [invoices, setInvoices] = useState<any[]>([]);
   const [payments, setPayments] = useState<any[]>([]);
+  const [invoiceStudents, setInvoiceStudents] = useState<Record<string, any>>({});
+  const [publishingInvoiceId, setPublishingInvoiceId] = useState<string | null>(null);
+  const [invoiceSearch, setInvoiceSearch] = useState("");
   const [search, setSearch] = useState("");
 
   const load = useCallback(async () => {
@@ -71,7 +74,7 @@ export default function HRDirectorPortal() {
     }
     if (can("view_finance_summary")) {
       requests.invoices = db.from("school_student_invoices")
-        .select("id,amount,paid_amount,balance,currency,due_date,status")
+        .select("id,student_membership_id,invoice_number,description,amount,paid_amount,balance,currency,due_date,status,published_at,published_by,created_at")
         .eq("school_id", schoolId)
         .order("created_at", { ascending: false })
         .limit(1000);
@@ -94,9 +97,23 @@ export default function HRDirectorPortal() {
     setStaff(staffRows);
     setTasks(results.tasks?.data ?? []);
     setEvaluations(results.evaluations?.data ?? []);
-    setInvoices(results.invoices?.data ?? []);
+    const invoiceRows = results.invoices?.data ?? [];
+    setInvoices(invoiceRows);
     setPayments(results.payments?.data ?? []);
-    const userIds = [...new Set(staffRows.map((member: any) => member.user_id))];
+    const studentIds = [...new Set(invoiceRows.map((invoice: any) => invoice.student_membership_id).filter(Boolean))];
+    let studentRows: any[] = [];
+    if (studentIds.length) {
+      const { data: students, error: studentError } = await db.from("school_memberships")
+        .select("id,user_id,school_username,grade_label,section_id")
+        .eq("school_id", schoolId)
+        .in("id", studentIds);
+      if (studentError) throw studentError;
+      studentRows = students ?? [];
+      setInvoiceStudents(Object.fromEntries(studentRows.map((student: any) => [student.id, student])));
+    } else {
+      setInvoiceStudents({});
+    }
+    const userIds = [...new Set([...staffRows.map((member: any) => member.user_id), ...studentRows.map((student: any) => student.user_id)].filter(Boolean))];
     if (userIds.length) {
       const { data, error } = await db.from("profiles").select("id,name,username").in("id", userIds);
       if (error) {
@@ -142,7 +159,51 @@ export default function HRDirectorPortal() {
     const q = search.trim().toLowerCase();
     return !q || [name, member.school_username, member.school_role, member.grade_label].some((value) => String(value || "").toLowerCase().includes(q));
   });
-  const pendingTasks = tasks.filter((task) => ["open", "in_progress", "submitted", "returned"].includes(task.status));\n  const pendingInvoices = invoices.filter((invoice) => !invoice.published_at);\n  const publishedInvoices = invoices.filter((invoice) => Boolean(invoice.published_at));\n  const filteredInvoices = invoices.filter((invoice) => {\n    const student = invoiceStudents[invoice.student_membership_id];\n    const studentName = student ? profiles[student.user_id]?.name || student.school_username || "" : "";\n    const query = invoiceSearch.trim().toLowerCase();\n    return !query || [invoice.invoice_number, invoice.description, studentName, student?.grade_label].some((value) => String(value || "").toLowerCase().includes(query));\n  });\n\n  const publishInvoice = async (invoiceId: string) => {\n    setPublishingInvoiceId(invoiceId);\n    try {\n      const { data, error } = await db.rpc("school_hr_publish_student_invoice", { p_invoice_id: invoiceId });\n      if (error) throw error;\n      toast.success(data?.already_published ? "Invoice was already published." : "Invoice published and parent notifications sent.");\n      await load();\n    } catch (error: any) {\n      toast.error(error?.message || "Invoice could not be published.");\n    } finally {\n      setPublishingInvoiceId(null);\n    }\n  };
+  const pendingTasks = tasks.filter((task) => ["open", "in_progress", "submitted", "returned"].includes(task.status));
+  const pendingInvoices = invoices.filter((invoice) => !invoice.published_at);
+  const publishedInvoices = invoices.filter((invoice) => Boolean(invoice.published_at));
+  const filteredInvoices = invoices.filter((invoice) => {
+    const student = invoiceStudents[invoice.student_membership_id];
+    const studentName = student ? profiles[student.user_id]?.name || student.school_username || "" : "";
+    const query = invoiceSearch.trim().toLowerCase();
+    return !query || [invoice.invoice_number, invoice.description, studentName, student?.grade_label].some((value) => String(value || "").toLowerCase().includes(query));
+  });
+
+  const publishInvoice = async (invoiceId: string) => {
+    setPublishingInvoiceId(invoiceId);
+    try {
+      const { data, error } = await db.rpc("school_hr_publish_student_invoice", { p_invoice_id: invoiceId });
+      if (error) throw error;
+      toast.success(data?.already_published ? "Invoice was already published." : "Invoice published and parent notifications sent.");
+      await load();
+    } catch (error: any) {
+      toast.error(error?.message || "Invoice could not be published.");
+    } finally {
+      setPublishingInvoiceId(null);
+    }
+  };
+  const pendingInvoices = invoices.filter((invoice) => !invoice.published_at);
+  const publishedInvoices = invoices.filter((invoice) => Boolean(invoice.published_at));
+  const filteredInvoices = invoices.filter((invoice) => {
+    const student = invoiceStudents[invoice.student_membership_id];
+    const studentName = student ? profiles[student.user_id]?.name || student.school_username || "" : "";
+    const query = invoiceSearch.trim().toLowerCase();
+    return !query || [invoice.invoice_number, invoice.description, studentName, student?.grade_label].some((value) => String(value || "").toLowerCase().includes(query));
+  });
+
+  const publishInvoice = async (invoiceId: string) => {
+    setPublishingInvoiceId(invoiceId);
+    try {
+      const { data, error } = await db.rpc("school_hr_publish_student_invoice", { p_invoice_id: invoiceId });
+      if (error) throw error;
+      toast.success(data?.already_published ? "Invoice was already published." : "Invoice published and parent notifications sent.");
+      await load();
+    } catch (error: any) {
+      toast.error(error?.message || "Invoice could not be published.");
+    } finally {
+      setPublishingInvoiceId(null);
+    }
+  };
 
   const renderOverview = () => (
     <div className="space-y-5">
@@ -210,7 +271,41 @@ export default function HRDirectorPortal() {
     </div>
   );
 
-  const renderInvoices = () => (\n    <div className="space-y-5">\n      <SchoolPageHeading title="Review and publish parent invoices" description="Finance prepares invoices. Review the invoice details here and publish them to make them visible to linked parents and send their notifications." action={<SchoolSecondaryButton onClick={() => void load()}><RefreshCw className="mr-2 h-4 w-4" />Refresh</SchoolSecondaryButton>} />\n      <div className="grid gap-3 sm:grid-cols-3">\n        <SchoolMetric label="Awaiting publication" value={pendingInvoices.length} detail="Prepared by Finance; not yet visible to parents" icon={FileText} />\n        <SchoolMetric label="Published invoices" value={publishedInvoices.length} detail="Available to active linked parent accounts" icon={UserCheck} />\n        <SchoolMetric label="Total invoices" value={invoices.length} detail="School-scoped invoice records" icon={Wallet} />\n      </div>\n      <SchoolField label="Search invoices">\n        <div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><input className={\`${schoolInputClass} pl-9\`} value={invoiceSearch} onChange={(event) => setInvoiceSearch(event.target.value)} placeholder="Search invoice number, student or grade" /></div>\n      </SchoolField>\n      <SchoolPanel title={\`Invoice review queue · ${filteredInvoices.length}\`} description="Publishing is audited. It does not change invoice amounts, payment balances or receipt records.">\n        {filteredInvoices.length ? <div className="divide-y divide-slate-100">\n          {filteredInvoices.map((invoice) => {\n            const student = invoiceStudents[invoice.student_membership_id];\n            const studentName = student ? profiles[student.user_id]?.name || student.school_username || "Student" : "Student record unavailable";\n            return <div key={invoice.id} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">\n              <div className="min-w-0">\n                <div className="flex flex-wrap items-center gap-2"><p className="text-sm font-semibold text-slate-900">{invoice.invoice_number}</p><SchoolStatus value={invoice.published_at ? "published" : "awaiting publication"} /><SchoolStatus value={invoice.status} /></div>\n                <p className="mt-1 text-sm text-slate-700">{studentName} · {student?.grade_label || "Grade not set"} · {invoice.description}</p>\n                <p className="mt-1 text-xs text-slate-500">Issued {new Date(invoice.created_at).toLocaleDateString()} · Due {invoice.due_date ? new Date(invoice.due_date).toLocaleDateString() : "No due date"} · Paid {invoice.currency} {Number(invoice.paid_amount || 0).toLocaleString()} · Balance {invoice.currency} {Number(invoice.balance || 0).toLocaleString()}</p>\n                <p className="mt-1 text-sm font-semibold tabular-nums text-slate-900">Invoice total: {invoice.currency} {Number(invoice.amount || 0).toLocaleString()}</p>\n              </div>\n              {!invoice.published_at && <SchoolPrimaryButton onClick={() => void publishInvoice(invoice.id)} disabled={publishingInvoiceId !== null}>\n                {publishingInvoiceId === invoice.id ? "Publishing…" : "Publish to parents"}\n              </SchoolPrimaryButton>}\n            </div>;\n          })}\n        </div> : <SchoolEmptyState title="No invoices found" description="Finance-prepared invoices will appear here when they are generated for this school." />}\n      </SchoolPanel>\n      <p className="text-xs leading-5 text-slate-500">Parents receive an in-app notification only after publication. Existing historical invoices remain available. Payment recording, reversals and receipt generation remain with Finance.</p>\n    </div>\n  );\n\n  const renderFinance = () => (
+  const renderInvoices = () => (
+    <div className="space-y-5">
+      <SchoolPageHeading title="Review and publish parent invoices" description="Finance prepares invoices. Review the invoice details here and publish them to make them visible to linked parents and send their notifications." action={<SchoolSecondaryButton onClick={() => void load()}><RefreshCw className="mr-2 h-4 w-4" />Refresh</SchoolSecondaryButton>} />
+      <div className="grid gap-3 sm:grid-cols-3">
+        <SchoolMetric label="Awaiting publication" value={pendingInvoices.length} detail="Prepared by Finance; not yet visible to parents" icon={FileText} />
+        <SchoolMetric label="Published invoices" value={publishedInvoices.length} detail="Available to active linked parent accounts" icon={UserCheck} />
+        <SchoolMetric label="Total invoices" value={invoices.length} detail="School-scoped invoice records" icon={Wallet} />
+      </div>
+      <SchoolField label="Search invoices">
+        <div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><input className={\`${schoolInputClass} pl-9\`} value={invoiceSearch} onChange={(event) => setInvoiceSearch(event.target.value)} placeholder="Search invoice number, student or grade" /></div>
+      </SchoolField>
+      <SchoolPanel title={\`Invoice review queue · ${filteredInvoices.length}\`} description="Publishing is audited. It does not change invoice amounts, payment balances or receipt records.">
+        {filteredInvoices.length ? <div className="divide-y divide-slate-100">
+          {filteredInvoices.map((invoice) => {
+            const student = invoiceStudents[invoice.student_membership_id];
+            const studentName = student ? profiles[student.user_id]?.name || student.school_username || "Student" : "Student record unavailable";
+            return <div key={invoice.id} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2"><p className="text-sm font-semibold text-slate-900">{invoice.invoice_number}</p><SchoolStatus value={invoice.published_at ? "published" : "awaiting publication"} /><SchoolStatus value={invoice.status} /></div>
+                <p className="mt-1 text-sm text-slate-700">{studentName} · {student?.grade_label || "Grade not set"} · {invoice.description}</p>
+                <p className="mt-1 text-xs text-slate-500">Issued {new Date(invoice.created_at).toLocaleDateString()} · Due {invoice.due_date ? new Date(invoice.due_date).toLocaleDateString() : "No due date"} · Paid {invoice.currency} {Number(invoice.paid_amount || 0).toLocaleString()} · Balance {invoice.currency} {Number(invoice.balance || 0).toLocaleString()}</p>
+                <p className="mt-1 text-sm font-semibold tabular-nums text-slate-900">Invoice total: {invoice.currency} {Number(invoice.amount || 0).toLocaleString()}</p>
+              </div>
+              {!invoice.published_at && <SchoolPrimaryButton onClick={() => void publishInvoice(invoice.id)} disabled={publishingInvoiceId !== null}>
+                {publishingInvoiceId === invoice.id ? "Publishing…" : "Publish to parents"}
+              </SchoolPrimaryButton>}
+            </div>;
+          })}
+        </div> : <SchoolEmptyState title="No invoices found" description="Finance-prepared invoices will appear here when they are generated for this school." />}
+      </SchoolPanel>
+      <p className="text-xs leading-5 text-slate-500">Parents receive an in-app notification only after publication. Existing historical invoices remain available. Payment recording, reversals and receipt generation remain with Finance.</p>
+    </div>
+  );
+
+  const renderFinance = () => (
     <div className="space-y-5">
       <SchoolPageHeading title="Finance overview" description="Read-only school finance summary. Transaction entry, fee setup, receipts and reversals stay in the existing School Finance workspace." action={<SchoolSecondaryButton onClick={() => navigate("/school/finance")}>Open Finance Operations <TrendingUp className="ml-2 h-4 w-4" /></SchoolSecondaryButton>} />
       {can("view_finance_summary") ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -227,7 +322,8 @@ export default function HRDirectorPortal() {
   let content: React.ReactNode;
   if (page === "staff") content = renderStaff();
   else if (page === "performance") content = renderPerformance();
-  else if (page === "finance") content = renderFinance();\n  else if (page === "invoices") content = can("view_finance_summary") ? renderInvoices() : <SchoolEmptyState title="Invoice publication not granted" description="Ask the School Manager to grant finance oversight permission for this HR Director appointment." />;
+  else if (page === "finance") content = renderFinance();
+  else if (page === "invoices") content = can("view_finance_summary") ? renderInvoices() : <SchoolEmptyState title="Invoice publication not granted" description="Ask the School Manager to grant finance oversight permission for this HR Director appointment." />;
   else content = renderOverview();
 
   return (
