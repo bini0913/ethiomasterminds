@@ -189,7 +189,7 @@ BEGIN
     COALESCE(p_permissions, ARRAY[]::text[]) <@ ARRAY[
       'view_students', 'view_staff', 'view_attendance', 'view_academics',
       'review_assessments', 'review_results', 'view_curriculum',
-      'view_reports', 'publish_announcements', 'manage_meetings', 'manage_staff_attendance', 'review_staff_leave'
+      'view_reports', 'publish_announcements', 'manage_meetings', 'view_app_analytics'
     ]::text[]
   ) THEN
     RAISE EXCEPTION 'Academic Director permissions are limited to school-wide academic oversight';
