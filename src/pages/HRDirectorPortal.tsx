@@ -79,7 +79,7 @@ export default function HRDirectorPortal() {
     if (can("view_finance_summary")) {
       requests.invoices = db.rpc("school_hr_get_invoice_publication_queue", { p_school_id: schoolId });
       requests.payments = db.from("school_fee_payments")
-        .select("id,invoice_id,amount,status,received_at")
+        .select("id,invoice_id,amount,status,received_at,receipt_number,payment_method")
         .eq("school_id", schoolId)
         .eq("status", "confirmed")
         .order("received_at", { ascending: false })
