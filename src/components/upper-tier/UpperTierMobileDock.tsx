@@ -2,7 +2,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { Home, BookOpen, Target, Trophy, Bot } from "lucide-react";
 const items = [
   { label:"Home",to:"/student-dashboard",icon:Home },
-  { label:"Learn",to:"/academic",icon:BookOpen },
+  { label:"Learn",to:"/learn",icon:BookOpen },
   { label:"Practice",to:"/quiz",icon:Target },
   { label:"Rank",to:"/leaderboard",icon:Trophy },
   { label:"AI Tutor",to:"/ai-tutor",icon:Bot },

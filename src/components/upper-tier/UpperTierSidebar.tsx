@@ -21,7 +21,7 @@ import AvatarRenderer from "@/components/avatar/AvatarRenderer";
 type Props = { onNavigate?: () => void; onSignOut: () => void };
 const items = [
   { label: "Dashboard", to: "/student-dashboard", icon: Home },
-  { label: "Learn", to: "/academic", icon: BookOpen },
+  { label: "Learn", to: "/learn", icon: BookOpen },
   { label: "Practice", to: "/quiz", icon: Target },
   { label: "Study Plan", to: "/academic/planner", icon: CalendarDays },
   { label: "Library", to: "/library", icon: LibraryBig },

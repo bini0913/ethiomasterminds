@@ -9,7 +9,8 @@ import AvatarRenderer from "@/components/avatar/AvatarRenderer";
 type Props = { onOpenMenu: () => void };
 const destinations: Array<[string, string]> = [
   ["/student-dashboard", "Dashboard"],
-  ["/academic", "Learn · Academic hub"],
+  ["/learn", "Learn · Learning journey"],
+  ["/academic", "Academic tools · Prep"],
   ["/academic/setup", "Academic setup"],
   ["/academic/topics", "Topic coverage"],
   ["/academic/flashcards", "Flashcards"],

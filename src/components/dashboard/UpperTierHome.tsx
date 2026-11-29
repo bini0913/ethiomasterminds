@@ -41,6 +41,7 @@ const UpperTierHome: React.FC = () => {
   const [topics, setTopics] = useState<TopicRow[]>([]);
   const [recentResults, setRecentResults] = useState<ResultRow[]>([]);
   const [studyPlans, setStudyPlans] = useState<StudyPlanRow[]>([]);
+  const [academicSubjects, setAcademicSubjects] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [retryCount, setRetryCount] = useState(0);
@@ -63,6 +64,7 @@ const UpperTierHome: React.FC = () => {
       setTopics([]);
       setRecentResults([]);
       setStudyPlans([]);
+      setAcademicSubjects([]);
       setLoadError(null);
       setLoading(false);
       return;
@@ -78,7 +80,7 @@ const UpperTierHome: React.FC = () => {
         const weekEnd = new Date(weekStart);
         weekEnd.setDate(weekEnd.getDate() + 6);
         const formatDate = calendarDate;
-        const [topicResponse, resultResponse, planResponse] = await Promise.all([
+        const [topicResponse, resultResponse, planResponse, profileResponse] = await Promise.all([
           db.from("upper_student_topic_progress")
             .select("subject,topic,accuracy_percentage,questions_attempted")
             .eq("user_id", user.id)
@@ -96,15 +98,22 @@ const UpperTierHome: React.FC = () => {
             .gte("scheduled_date", formatDate(weekStart))
             .lte("scheduled_date", formatDate(weekEnd))
             .order("scheduled_date", { ascending: true }),
+          db.from("academic_profiles")
+            .select("subjects")
+            .eq("user_id", user.id)
+            .maybeSingle(),
         ]);
         if (!active) return;
-        if (topicResponse.error || resultResponse.error || planResponse.error) {
-          console.error("Grades 9–12 dashboard data could not be fully loaded:", topicResponse.error || resultResponse.error || planResponse.error);
+        if (topicResponse.error || resultResponse.error || planResponse.error || profileResponse.error) {
+          console.error("Grades 9–12 dashboard data could not be fully loaded:", topicResponse.error || resultResponse.error || planResponse.error || profileResponse.error);
           setLoadError("Some saved learning information is temporarily unavailable. Your account data has not been changed.");
         }
         setTopics((topicResponse.data || []) as TopicRow[]);
         setRecentResults((resultResponse.data || []) as ResultRow[]);
         setStudyPlans((planResponse.data || []) as StudyPlanRow[]);
+        setAcademicSubjects(Array.isArray(profileResponse.data?.subjects)
+          ? profileResponse.data.subjects.filter((subject: unknown): subject is string => typeof subject === "string" && subject.trim().length > 0).map((subject: string) => subject.trim())
+          : []);
       } catch (error) {
         if (!active) return;
         console.error("Grades 9–12 dashboard data could not be loaded:", error);
@@ -183,7 +192,7 @@ const UpperTierHome: React.FC = () => {
                 : "Start a learning activity. Your saved topic coverage and practice history will appear here as you use Master Minds."}
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
-              <Link to={focusTopic ? "/academic/topics" : "/academic"} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-bold text-[#0b625a] transition hover:bg-slate-100"><BookOpen className="h-4 w-4" /> {focusTopic ? "Review topic coverage" : "Open academic hub"}</Link>
+              <Link to="/learn" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-bold text-[#0b625a] transition hover:bg-slate-100"><BookOpen className="h-4 w-4" /> Open Learn</Link>
               <Link to="/academic/planner" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/30 px-4 text-sm font-semibold text-white transition hover:bg-white/10"><CalendarDays className="h-4 w-4" /> Study planner</Link>
             </div>
           </div>
@@ -194,6 +203,34 @@ const UpperTierHome: React.FC = () => {
             <div><p className="text-sm font-bold">Level {level} progress</p><p className="text-xs text-white/70">{nextLevelXp.toLocaleString()} XP to next level</p></div>
           </div>
         </div>
+      </section>
+
+      <section className="space-y-3" aria-labelledby="dashboard-subjects-title">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">Your learning</p>
+            <h2 id="dashboard-subjects-title" className="mt-1 text-xl font-extrabold">Your subjects</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Pick up a subject or explore your learning journey.</p>
+          </div>
+          <Link to="/learn" className="inline-flex min-h-10 items-center gap-1 text-sm font-bold text-primary hover:underline">View all <ArrowRight className="h-4 w-4"/></Link>
+        </div>
+        {academicSubjects.length ? (
+          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {academicSubjects.slice(0, 6).map((subject) => (
+              <Link key={subject} to={`/learn?subject=${encodeURIComponent(subject)}`} className="group flex min-h-[76px] items-center gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><BookOpen className="h-5 w-5"/></span>
+                <span className="min-w-0 flex-1"><strong className="block truncate text-sm">{subject.replace(/\b\w/g, (letter) => letter.toUpperCase())}</strong><span className="text-xs text-muted-foreground">Open learning journey</span></span>
+                <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition group-hover:translate-x-1 group-hover:text-primary"/>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-dashed border-border bg-card p-5">
+            <p className="text-sm font-semibold">Your subjects are not set up yet.</p>
+            <p className="mt-1 text-xs text-muted-foreground">Choose your grade and subjects to personalize Learn.</p>
+            <Link to="/academic/setup" className="mt-3 inline-flex min-h-10 items-center rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground">Set up subjects</Link>
+          </div>
+        )}
       </section>
 
       <section className="grid gap-3 sm:grid-cols-2">

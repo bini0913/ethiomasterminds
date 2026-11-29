@@ -12,6 +12,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "check:routes": "node scripts/check-routes.mjs",
+    "check:learn-foundation": "node scripts/check-learn-foundation.mjs",
     "check:super-admin-part1": "node scripts/check-super-admin-part1.mjs",
     "check:super-admin-part2": "node scripts/check-super-admin-part2.mjs",
     "check:super-admin-part3": "node scripts/check-super-admin-part3.mjs",
