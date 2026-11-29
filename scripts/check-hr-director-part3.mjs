@@ -13,6 +13,7 @@ check("report supports grade filter", portal.includes("reportGrade") && portal.i
 check("report supports currency filter", portal.includes("reportCurrency") && portal.includes("All currencies"));
 check("report supports invoice status filter", portal.includes("reportStatus") && portal.includes("Partially paid"));
 check("filtered summaries include invoice value, payments and outstanding balances", portal.includes("Invoice value") && portal.includes("Payments in period") && portal.includes("Remaining balance"));
+check("report loads confirmed payments in pages to avoid silent 1000-row truncation", portal.includes("pageSize = 1000") && portal.includes(".range(from, from + pageSize - 1)") && portal.includes("allPayments.push(...page)"));
 check("payment report uses confirmed payment data and received date", /\.eq\("status", "confirmed"\)[\s\S]*received_at/.test(portal) && portal.includes("receivedDate"));
 check("report CSV export includes invoice and payment/receipt fields", portal.includes("Export CSV") && portal.includes("receipt_number") && portal.includes("payment_method") && portal.includes("school-finance-report.csv"));
 check("finance report is read-only and directs transaction entry to Finance", portal.includes("Read-only school finance summary") && portal.includes("Open School Finance"));
