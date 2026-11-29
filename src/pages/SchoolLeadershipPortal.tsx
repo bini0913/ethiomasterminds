@@ -867,6 +867,29 @@ function ScopedLeadershipWorkspace() {
       member.school_role === "teacher" && !teacherAssignments.some((item) => item.teacher_membership_id === member.id)
     );
     const openTasks = tasks.filter((task) => !["completed", "cancelled", "closed"].includes(String(task.status).toLowerCase()));
+    const exportCoordinationBrief = () => {
+      const rows: Array<[string, string]> = [
+        ["School", activeSchool?.name || "School"],
+        ["Division", divisionInfo?.coverage || scopeLabel],
+        ["Generated", new Date().toISOString()],
+        ["Report", "Vice Director operational handoff summary"],
+        ["Attendance sessions requiring follow-up", String((can("view_attendance") || can("review_attendance")) ? todaySessions.filter((session) => !["completed", "closed", "finalized"].includes(String(session.status).toLowerCase())).length : "Not authorized")],
+        ["Assessments awaiting review", String((can("view_academics") || can("review_assessments")) ? pendingAssessments.length : "Not authorized")],
+        ["Student-support records visible", String((can("view_discipline") || can("review_discipline")) ? behaviorReports.length : "Not authorized")],
+        ["Open operational tasks visible", String((can("manage_team_tasks") || can("assign_team_tasks")) ? openTasks.length : "Not authorized")],
+        ["Reporting note", "Indicators only; follow up in existing guarded workflows and escalate unresolved decisions to Division Director."],
+      ];
+      const quote = (value: string) => '"' + value.replace(/"/g, '""') + '"';
+      const csv = rows.map(([label, value]) => [quote(label), quote(value)].join(",")).join("\\r\\n");
+      const blob = new Blob(["\\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "vice-director-handoff-summary.csv";
+      link.click();
+      URL.revokeObjectURL(url);
+      toast.success("Handoff summary exported.");
+    };
     return (
       <div className="space-y-5">
         <SchoolPageHeading
@@ -907,6 +930,12 @@ function ScopedLeadershipWorkspace() {
             {(can("manage_team_tasks") || can("assign_team_tasks")) && <button type="button" onClick={() => setPage("tasks")} className="rounded-lg border border-slate-200 px-3 py-3 text-left text-sm font-semibold text-slate-800 hover:bg-slate-50">Team tasks<span className="mt-1 block text-xs font-normal text-slate-500">Assign or follow up on permitted tasks</span></button>}
             {(can("view_discipline") || can("review_discipline")) && <button type="button" onClick={() => setPage("discipline")} className="rounded-lg border border-slate-200 px-3 py-3 text-left text-sm font-semibold text-slate-800 hover:bg-slate-50">Student support<span className="mt-1 block text-xs font-normal text-slate-500">Review support reports within scope</span></button>}
             {can("view_reports") && <button type="button" onClick={() => setPage("reports")} className="rounded-lg border border-slate-200 px-3 py-3 text-left text-sm font-semibold text-slate-800 hover:bg-slate-50">Division reports<span className="mt-1 block text-xs font-normal text-slate-500">Review available operational indicators</span></button>}
+          </div>
+        </SchoolPanel>
+        <SchoolPanel title="Handoff summary" description="Export a concise division-scoped summary of current follow-up indicators for your review with the Division Director. The export includes counts and reporting scope only—not student names, sensitive notes, or record details.">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-slate-600">Includes only indicator counts that your appointment is allowed to view, plus the report date and division scope.</p>
+            <button type="button" onClick={exportCoordinationBrief} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Export handoff summary (CSV)</button>
           </div>
         </SchoolPanel>
         <SchoolPanel title="Division review queue" description="A live, read-only checklist assembled from the records already visible to your appointment. Open each authorized workflow to review and follow up.">
