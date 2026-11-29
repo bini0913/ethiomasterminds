@@ -27,7 +27,7 @@ const positionLabels: Record<string, string> = {
   team_leader: "Team Leader",
 };
 
-type LeadershipPage = "my_leave" | "overview" | "students" | "staff" | "attendance" | "academics" | "results" | "discipline" | "tasks" | "reports" | "leadership" | "sections" | "people" | "notifications";
+type LeadershipPage = "my_leave" | "overview" | "students" | "staff" | "attendance" | "academics" | "results" | "discipline" | "tasks" | "reports" | "leadership" | "sections" | "people" | "notifications" | "coordination";
 
 export default function SchoolLeadershipPortal() {
   const { appointment } = useSchoolLeadership();
@@ -51,6 +51,7 @@ function ScopedLeadershipWorkspace() {
     high_school: { coverage: "Grades 9–12", grades: "Grades 9, 10, 11 and 12" },
   };
   const isDivisionDirector = ["kg_director", "elementary_director", "middle_school_director", "high_school_director"].includes(appointment.position);
+  const isViceDirector = appointment.position === "vice_director";
   const divisionInfo = appointment.division_scope ? divisionDetails[appointment.division_scope] : null;
   const divisionFocusCopy: Record<string, { heading: string; description: string; supportingText: string }> = {
     kg: {
@@ -85,6 +86,7 @@ function ScopedLeadershipWorkspace() {
     if (["admin", "teacher", "finance"].includes(membership.school_role)) items.push({ id: "my_leave", label: "My Leave", icon: CalendarCheck });
     if (can("view_students")) items.push({ id: "students", label: "Students", icon: Users });
     if (can("view_staff")) items.push({ id: "staff", label: "Staff & Teachers", icon: UserCog });
+    if (isViceDirector && can("view_staff")) items.push({ id: "coordination", label: "Division Coordination", icon: Network });
     if (can("view_attendance") || can("review_attendance")) items.push({ id: "attendance", label: "Attendance", icon: CalendarCheck });
     if (can("view_academics") || can("review_assessments") || can("review_results") || can("view_curriculum")) {
       items.push({ id: "academics", label: "Academic Oversight", icon: ClipboardCheck });
@@ -100,7 +102,7 @@ function ScopedLeadershipWorkspace() {
     if (isDivisionDirector && (can("view_students") || can("view_staff"))) items.push({ id: "notifications", label: "Notifications", icon: Bell });
     if (isDivisionDirector) items.push({ id: "sections", label: "Class Sections", icon: PanelsTopLeft });
     return items;
-  }, [appointment.permissions, isDivisionDirector, membership.school_role]);
+  }, [appointment.permissions, isDivisionDirector, isViceDirector, membership.school_role]);
 
   const [page, setPage] = useState<LeadershipPage>("overview");
   const [loading, setLoading] = useState(false);
@@ -859,13 +861,75 @@ function ScopedLeadershipWorkspace() {
     </div>
   );
 
+  const renderViceDirectorCoordination = () => {
+    const assignedTeacherCount = new Set(teacherAssignments.map((item) => item.teacher_membership_id)).size;
+    const unassignedTeachers = activeStaff.filter((member) =>
+      member.school_role === "teacher" && !teacherAssignments.some((item) => item.teacher_membership_id === member.id)
+    );
+    const openTasks = tasks.filter((task) => !["completed", "cancelled", "closed"].includes(String(task.status).toLowerCase()));
+    return (
+      <div className="space-y-5">
+        <SchoolPageHeading
+          title="Division coordination"
+          description={`Support the Division Director across ${divisionInfo?.coverage || scopeLabel}. Review live staffing, class coverage and follow-up work within your appointment permissions.`}
+        />
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <SchoolMetric label="Active students" value={can("view_students") ? activeStudents.length : "—"} detail="Visible in your authorized division" icon={Users} />
+          <SchoolMetric label="Active staff" value={can("view_staff") ? activeStaff.length : "—"} detail="Visible in your authorized division" icon={UserCog} />
+          <SchoolMetric label="Teachers with assignments" value={can("view_staff") ? assignedTeacherCount : "—"} detail="Based on current assignment records" icon={ClipboardCheck} />
+          <SchoolMetric label="Open follow-up tasks" value={can("manage_team_tasks") || can("assign_team_tasks") ? openTasks.length : "—"} detail="Tasks visible to your appointment" icon={ClipboardList} />
+        </div>
+        <SchoolPanel title="Your division and reporting line" description="You support the Division Director; this workspace does not replace the Director's authority.">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div><p className="text-xs font-medium text-slate-500">Assigned division</p><p className="mt-1 text-base font-semibold capitalize text-slate-900">{appointment.division_scope?.replace(/_/g, " ") || "Not assigned"}</p></div>
+            <div><p className="text-xs font-medium text-slate-500">Grade coverage</p><p className="mt-1 text-base font-semibold text-slate-900">{divisionInfo?.coverage || "School-configured scope"}</p></div>
+            <div><p className="text-xs font-medium text-slate-500">Appointment begins</p><p className="mt-1 text-sm text-slate-800">{appointment.start_date}</p></div>
+            <div><p className="text-xs font-medium text-slate-500">Appointment ends</p><p className="mt-1 text-sm text-slate-800">{appointment.end_date || "No end date set"}</p></div>
+          </div>
+          <p className="mt-4 border-t border-slate-100 pt-3 text-sm leading-6 text-slate-600">Follow the Division Director's instructions, coordinate teachers and Team Leaders, monitor assigned operational work, and escalate decisions outside your granted permissions. The School Manager controls appointments and permission changes.</p>
+        </SchoolPanel>
+        {can("view_staff") && <SchoolPanel title="Teacher assignment coverage" description="A read-only view of the teacher assignments available to your authorized scope.">
+          {activeStaff.filter((member) => member.school_role === "teacher").length ? <div className="space-y-2">
+            {activeStaff.filter((member) => member.school_role === "teacher").map((member) => {
+              const assignments = teacherAssignments.filter((item) => item.teacher_membership_id === member.id);
+              return <div key={member.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-100 p-3">
+                <div><p className="text-sm font-semibold text-slate-800">{memberName(member.id)}</p><p className="mt-1 text-xs text-slate-500">{assignments.length ? assignments.map((item) => `${sectionName(item.section_id)} · ${item.subject_name || item.assignment_kind}`).join("  |  ") : "No current teaching assignment is visible"}</p></div>
+                <SchoolStatus value={assignments.length ? "assigned" : "needs review"} />
+              </div>;
+            })}
+          </div> : <SchoolEmptyState title="No teachers visible" description="Teacher records will appear when they are available within your assigned division and permissions." />}
+          {unassignedTeachers.length > 0 && <p className="mt-3 text-xs text-amber-700">{unassignedTeachers.length} teacher(s) have no assignment visible here. Confirm with the Division Director before requesting a change.</p>}
+        </SchoolPanel>}
+        <SchoolPanel title="Operational follow-up" description="Open the workflows granted to your appointment. Actions are checked again by the existing backend permissions.">
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {(can("view_attendance") || can("review_attendance")) && <button type="button" onClick={() => setPage("attendance")} className="rounded-lg border border-slate-200 px-3 py-3 text-left text-sm font-semibold text-slate-800 hover:bg-slate-50">Attendance oversight<span className="mt-1 block text-xs font-normal text-slate-500">Review submitted class attendance</span></button>}
+            {(can("view_academics") || can("review_assessments")) && <button type="button" onClick={() => setPage("academics")} className="rounded-lg border border-slate-200 px-3 py-3 text-left text-sm font-semibold text-slate-800 hover:bg-slate-50">Academic follow-up<span className="mt-1 block text-xs font-normal text-slate-500">Track assessment and homework review</span></button>}
+            {(can("manage_team_tasks") || can("assign_team_tasks")) && <button type="button" onClick={() => setPage("tasks")} className="rounded-lg border border-slate-200 px-3 py-3 text-left text-sm font-semibold text-slate-800 hover:bg-slate-50">Team tasks<span className="mt-1 block text-xs font-normal text-slate-500">Assign or follow up on permitted tasks</span></button>}
+            {(can("view_discipline") || can("review_discipline")) && <button type="button" onClick={() => setPage("discipline")} className="rounded-lg border border-slate-200 px-3 py-3 text-left text-sm font-semibold text-slate-800 hover:bg-slate-50">Student support<span className="mt-1 block text-xs font-normal text-slate-500">Review support reports within scope</span></button>}
+            {can("view_reports") && <button type="button" onClick={() => setPage("reports")} className="rounded-lg border border-slate-200 px-3 py-3 text-left text-sm font-semibold text-slate-800 hover:bg-slate-50">Division reports<span className="mt-1 block text-xs font-normal text-slate-500">Review available operational indicators</span></button>}
+          </div>
+        </SchoolPanel>
+        <SchoolPanel title="Authority boundaries">
+          <ul className="list-disc space-y-1 pl-5 text-sm leading-6 text-slate-600">
+            <li>Do not create or deactivate student or staff accounts.</li>
+            <li>Do not change class sections, teacher assignments, division mappings or leadership appointments.</li>
+            <li>Do not approve or publish official division results unless a separately authorized workflow explicitly grants that authority.</li>
+            <li>Escalate staffing, student placement, disciplinary and academic-policy decisions to the Division Director or the responsible school leader.</li>
+          </ul>
+        </SchoolPanel>
+      </div>
+    );
+  };
+
   const renderOverview = () => (
     <div className="space-y-5">
       <SchoolPageHeading
-        title={isDivisionDirector ? `${title} · ${divisionInfo?.coverage || scopeLabel}` : title}
+        title={isDivisionDirector || isViceDirector ? `${title} · ${divisionInfo?.coverage || scopeLabel}` : title}
         description={isDivisionDirector
           ? divisionFocusCopy[appointment.division_scope || "elementary"].description
-          : `${activeSchool?.name || "School"} · ${scopeLabel} · Your appointment is limited to its assigned permissions and school scope.`}
+          : isViceDirector
+            ? `${activeSchool?.name || "School"} · ${divisionInfo?.coverage || scopeLabel}. Support the Division Director and coordinate assigned follow-up within your approved permissions.`
+            : `${activeSchool?.name || "School"} · ${scopeLabel} · Your appointment is limited to its assigned permissions and school scope.`}
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {can("view_students") && <SchoolMetric label="Students in scope" value={activeStudents.length} detail="Active student memberships visible to your appointment" icon={Users} />}
@@ -1231,6 +1295,7 @@ function ScopedLeadershipWorkspace() {
     case "leadership": content = isDivisionDirector && can("view_staff") ? renderDivisionLeadership() : renderOverview(); break;
     case "people": content = isDivisionDirector && can("view_staff") ? renderDivisionPeople() : renderOverview(); break;
     case "sections": content = isDivisionDirector ? renderClassSections() : renderOverview(); break;
+    case "coordination": content = isViceDirector && can("view_staff") ? renderViceDirectorCoordination() : renderOverview(); break;
     case "notifications": content = isDivisionDirector && (can("view_students") || can("view_staff")) ? <DivisionDirectorNotifications schoolId={schoolId || ""} divisionScope={appointment.division_scope || ""} members={members} sections={sections} gradeMappings={divisionGradeMappings} profiles={profiles} canViewStudents={can("view_students")} canViewStaff={can("view_staff")} /> : renderOverview(); break;
     default: content = renderOverview();
   }
