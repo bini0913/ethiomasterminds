@@ -8,6 +8,7 @@ check("document metadata has RLS", migration.includes("ALTER TABLE public.school
 check("document access requires active HR appointment and explicit permission", migration.includes("'manage_staff_documents'=ANY(appointment.permissions)") && migration.includes("appointment.position='hr_director'"));
 check("document registration and archive use guarded RPCs", migration.includes("school_hr_register_staff_document") && migration.includes("school_hr_archive_staff_document"));
 check("document metadata direct mutations are revoked", migration.includes("REVOKE ALL ON public.school_hr_staff_documents FROM anon, authenticated"));
+check("upload and archive are recorded in the HR audit ledger", migration.includes("'staff_document_uploaded'") && migration.includes("'staff_document_archived'") && migration.includes("school_staff_hr_audit_events_event_type_check"));
 check("storage reads require registered metadata and HR permission", migration.includes("HR Directors read permitted staff documents") && migration.includes("document.storage_path=objects.name"));
 check("School Manager can grant document access", manager.includes('["manage_staff_documents", "Manage staff documents"]'));
 check("new HR appointments receive explicit document permission", manager.includes('"manage_staff_documents"'));
