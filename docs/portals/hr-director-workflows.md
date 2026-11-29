@@ -116,3 +116,8 @@ Amounts in different currencies must never be combined. Reversed payments must b
 - HR Director portal now has an Invoice Publication workspace with a searchable review queue, student/grade identity, invoice amount and balance, due date, publication status, and guarded Publish to parents action.
 - The School Manager remains responsible for granting the HR Director's existing `view_finance_summary` appointment permission. Finance remains responsible for preparing fee structures, recording/reversing payments, and issuing receipts.
 - Added database and portal reliability contract tests for role checks, school scope, idempotence, publication timing, parent visibility, audit events, and denial of direct invoice updates.
+
+
+## HR Director Part 3 — Financial reporting and oversight
+
+The HR Director Finance Overview now provides a permission-gated, read-only reporting workspace over the active school's existing invoice and confirmed payment records. Filters include invoice issue-date range, grade, currency, and invoice status. Summary cards report filtered invoice count and value, confirmed payment totals (using payment received date), and remaining balances. The filtered invoice register provides invoice/student/grade, amount, paid, balance, status, and due-date detail. CSV export includes invoice rows and matching confirmed payment rows, including receipt number and payment method. No ledger mutations are introduced; payment recording, reversals, fee setup, and receipt operations remain in the School Finance workflow.
