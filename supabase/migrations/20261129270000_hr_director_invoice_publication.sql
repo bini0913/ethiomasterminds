@@ -112,10 +112,76 @@ BEGIN
     WHERE link.school_id = NEW.school_id
       AND link.student_membership_id = NEW.student_membership_id
       AND link.status = 'active';
+
+    -- Payments accepted before publication are also surfaced to parents now that
+    -- the invoice becomes visible; subsequent payments notify through the ledger trigger.
+    INSERT INTO public.school_parent_notifications(
+      school_id, parent_membership_id, student_membership_id, notification_type, title, message
+    )
+    SELECT link.school_id, link.parent_membership_id, NEW.student_membership_id,
+           'fee', 'School payment recorded',
+           'Payment receipt ' || payment.receipt_number || ' for ' ||
+           NEW.currency || ' ' || payment.amount::text || ' was recorded.'
+    FROM public.school_fee_payments payment
+    JOIN public.school_parent_student_links link
+      ON link.school_id = NEW.school_id
+     AND link.student_membership_id = NEW.student_membership_id
+     AND link.status = 'active'
+    JOIN public.school_memberships parent
+      ON parent.id = link.parent_membership_id
+     AND parent.school_id = link.school_id
+     AND parent.school_role = 'parent'
+     AND parent.status = 'active'
+    WHERE payment.invoice_id = NEW.id
+      AND payment.school_id = NEW.school_id
+      AND payment.status = 'confirmed';
   END IF;
   RETURN NEW;
 END;
-$$;
+$;
+
+CREATE OR REPLACE FUNCTION public.school_notify_parent_payment_recorded()
+RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $
+DECLARE
+  v_invoice public.school_student_invoices%ROWTYPE;
+  v_notify boolean := false;
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    v_notify := NEW.status = 'confirmed';
+  ELSIF TG_OP = 'UPDATE' THEN
+    v_notify := NEW.status = 'confirmed' AND OLD.status IS DISTINCT FROM NEW.status;
+  END IF;
+
+  IF v_notify THEN
+    SELECT * INTO v_invoice
+    FROM public.school_student_invoices
+    WHERE id = NEW.invoice_id AND school_id = NEW.school_id;
+
+    IF v_invoice.published_at IS NOT NULL THEN
+      INSERT INTO public.school_parent_notifications(
+        school_id, parent_membership_id, student_membership_id, notification_type, title, message
+      )
+      SELECT link.school_id, link.parent_membership_id, v_invoice.student_membership_id,
+             'fee', 'School payment recorded',
+             'Payment receipt ' || NEW.receipt_number || ' for ' ||
+             v_invoice.currency || ' ' || NEW.amount::text || ' was recorded.'
+      FROM public.school_parent_student_links link
+      JOIN public.school_memberships parent
+        ON parent.id = link.parent_membership_id
+       AND parent.school_id = link.school_id
+       AND parent.school_role = 'parent'
+       AND parent.status = 'active'
+      WHERE link.school_id = v_invoice.school_id
+        AND link.student_membership_id = v_invoice.student_membership_id
+        AND link.status = 'active';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$;
 
 CREATE OR REPLACE FUNCTION public.school_record_invoice_publication_audit()
 RETURNS trigger
@@ -312,6 +378,7 @@ BEGIN
   LIMIT 1000;
 END;
 $hr_queue$;
+REVOKE ALL ON FUNCTION public.school_notify_parent_payment_recorded() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.school_notify_parent_invoice_published() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.school_record_invoice_publication_audit() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.school_hr_publish_student_invoice(uuid) FROM PUBLIC, anon;
