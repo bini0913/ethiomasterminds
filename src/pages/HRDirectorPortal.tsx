@@ -162,29 +162,6 @@ export default function HRDirectorPortal() {
       setPublishingInvoiceId(null);
     }
   };
-  const pendingInvoices = invoices.filter((invoice) => !invoice.published_at);
-  const publishedInvoices = invoices.filter((invoice) => Boolean(invoice.published_at));
-  const filteredInvoices = invoices.filter((invoice) => {
-    const student = invoiceStudents[invoice.student_membership_id];
-    const studentName = student ? profiles[student.user_id]?.name || student.school_username || "" : "";
-    const query = invoiceSearch.trim().toLowerCase();
-    return !query || [invoice.invoice_number, invoice.description, studentName, student?.grade_label].some((value) => String(value || "").toLowerCase().includes(query));
-  });
-
-  const publishInvoice = async (invoiceId: string) => {
-    setPublishingInvoiceId(invoiceId);
-    try {
-      const { data, error } = await db.rpc("school_hr_publish_student_invoice", { p_invoice_id: invoiceId });
-      if (error) throw error;
-      toast.success(data?.already_published ? "Invoice was already published." : "Invoice published and parent notifications sent.");
-      await load();
-    } catch (error: any) {
-      toast.error(error?.message || "Invoice could not be published.");
-    } finally {
-      setPublishingInvoiceId(null);
-    }
-  };
-
   const renderOverview = () => (
     <div className="space-y-5">
       <SchoolPageHeading title="HR & business operations" description="School-wide staff oversight and finance visibility. Staff appointments and account changes remain under the School Manager." action={<SchoolSecondaryButton onClick={() => void load()}><RefreshCw className="mr-2 h-4 w-4" />Refresh</SchoolSecondaryButton>} />
