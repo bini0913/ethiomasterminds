@@ -152,6 +152,9 @@ jobs:
       - name: Verify HR Director Part 10 document expiry monitoring contracts
         run: npm run check:hr-director-part10
 
+      - name: Verify HR Director Part 11 staff leave self-service contracts
+        run: npm run check:hr-director-part11
+
       - name: Install Supabase CLI
         uses: supabase/setup-cli@v1
         with:
