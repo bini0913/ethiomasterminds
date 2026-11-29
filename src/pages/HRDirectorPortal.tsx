@@ -119,12 +119,24 @@ export default function HRDirectorPortal() {
         .limit(200);
     }
     if (can("manage_staff_attendance")) {
-      requests.attendanceHistory = db.from("school_staff_attendance")
-        .select("id,staff_membership_id,attendance_date,attendance_status,note,recorded_by_membership_id,updated_at")
-        .eq("school_id", schoolId)
-        .gte("attendance_date", attendanceHistoryFrom)
-        .order("attendance_date", { ascending: false })
-        .limit(3000);
+      requests.attendanceHistory = (async () => {
+        const pageSize = 1000;
+        const allRows: any[] = [];
+        for (let from = 0; ; from += pageSize) {
+          const { data, error } = await db.from("school_staff_attendance")
+            .select("id,staff_membership_id,attendance_date,attendance_status")
+            .eq("school_id", schoolId)
+            .gte("attendance_date", attendanceHistoryFrom)
+            .order("attendance_date", { ascending: false })
+            .order("id", { ascending: false })
+            .range(from, from + pageSize - 1);
+          if (error) return { data: null, error };
+          const page = data ?? [];
+          allRows.push(...page);
+          if (page.length < pageSize) break;
+        }
+        return { data: allRows, error: null };
+      })();
       requests.staffAttendance = db.from("school_staff_attendance")
         .select("id,staff_membership_id,attendance_date,attendance_status,note,recorded_by_membership_id,updated_at")
         .eq("school_id", schoolId)
