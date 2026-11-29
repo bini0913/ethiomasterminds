@@ -450,7 +450,7 @@ REVOKE ALL ON public.school_staff_hr_audit_events FROM PUBLIC, anon, authenticat
 GRANT SELECT ON public.school_staff_hr_audit_events TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.school_log_staff_attendance_change()
-RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $audit$
 BEGIN
   INSERT INTO public.school_staff_hr_audit_events(
     school_id,actor_membership_id,subject_membership_id,event_type,record_id,old_data,new_data
@@ -463,9 +463,9 @@ BEGIN
   );
   RETURN NEW;
 END;
-$;
+$audit$;
 CREATE OR REPLACE FUNCTION public.school_log_staff_leave_change()
-RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $audit$
 DECLARE v_actor uuid;
 BEGIN
   v_actor := CASE WHEN TG_OP='INSERT' THEN NEW.staff_membership_id ELSE NEW.reviewed_by_membership_id END;
@@ -481,7 +481,7 @@ BEGIN
   );
   RETURN NEW;
 END;
-$;
+$audit$;
 DROP TRIGGER IF EXISTS school_staff_attendance_audit ON public.school_staff_attendance;
 CREATE TRIGGER school_staff_attendance_audit AFTER INSERT OR UPDATE ON public.school_staff_attendance
 FOR EACH ROW EXECUTE FUNCTION public.school_log_staff_attendance_change();
