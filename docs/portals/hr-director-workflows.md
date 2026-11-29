@@ -212,7 +212,7 @@ The HR Director Finance Overview now provides a permission-gated, read-only repo
 
 - The performance workspace now has a consolidated view of existing evaluation ratings and periods, plus an explicit follow-up signal for low-rated records.
 - HR Directors can continue to filter and export evaluation records and monitor the existing staff-task register.
-- Evaluation entry, staff coaching plans, training enrollment and task assignment are not fabricated as HR-only workflows: they remain in their existing authorized School Manager/staff processes unless a separately approved school-wide development data model is introduced.
+- This increment does not invent training enrollment or coaching-plan records: no authoritative school-wide development data model or corresponding appointment permission currently exists. A future development module must be approved and implemented with its own school-scoped records and audited permissions before HR can manage it.
 - The HR insights view is read-only and never changes staff status or appointment permissions.
 
 ## HR Director Part 14 — Employment and contract lifecycle visibility
