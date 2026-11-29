@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-const migration = readFileSync("supabase/migrations/20261129300000_hr_director_staff_documents.sql", "utf8");
+const migration = readFileSync("supabase/migrations/20261129320000_hr_director_staff_documents.sql", "utf8");
 const manager = readFileSync("src/pages/SchoolManagerPortal.tsx", "utf8");
 const failures = [];
 const check = (label, ok) => { if (!ok) failures.push(label); };
