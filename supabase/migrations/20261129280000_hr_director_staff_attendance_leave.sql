@@ -425,4 +425,70 @@ GRANT EXECUTE ON FUNCTION public.school_hr_record_staff_attendance(uuid,date,tex
 GRANT EXECUTE ON FUNCTION public.school_staff_submit_leave_request(uuid,text,date,date,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.school_hr_review_staff_leave(uuid,boolean,text) TO authenticated;
 
+CREATE TABLE IF NOT EXISTS public.school_staff_hr_audit_events (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  school_id uuid NOT NULL REFERENCES public.schools(id) ON DELETE RESTRICT,
+  actor_membership_id uuid NOT NULL,
+  subject_membership_id uuid NOT NULL,
+  event_type text NOT NULL CHECK (event_type IN ('attendance_recorded','attendance_updated','leave_submitted','leave_approved','leave_rejected')),
+  record_id uuid NOT NULL,
+  old_data jsonb,
+  new_data jsonb,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  FOREIGN KEY (actor_membership_id, school_id) REFERENCES public.school_memberships(id, school_id) ON DELETE RESTRICT,
+  FOREIGN KEY (subject_membership_id, school_id) REFERENCES public.school_memberships(id, school_id) ON DELETE RESTRICT
+);
+CREATE INDEX IF NOT EXISTS school_staff_hr_audit_school_idx
+  ON public.school_staff_hr_audit_events(school_id, created_at DESC);
+ALTER TABLE public.school_staff_hr_audit_events ENABLE ROW LEVEL SECURITY;
+CREATE POLICY school_staff_hr_audit_read ON public.school_staff_hr_audit_events
+FOR SELECT TO authenticated USING (
+  public.school_leadership_has_permission(school_id,'manage_staff_attendance')
+  OR public.school_leadership_has_permission(school_id,'review_staff_leave')
+);
+REVOKE ALL ON public.school_staff_hr_audit_events FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.school_staff_hr_audit_events TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.school_log_staff_attendance_change()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $
+BEGIN
+  INSERT INTO public.school_staff_hr_audit_events(
+    school_id,actor_membership_id,subject_membership_id,event_type,record_id,old_data,new_data
+  ) VALUES (
+    NEW.school_id,NEW.recorded_by_membership_id,NEW.staff_membership_id,
+    CASE WHEN TG_OP='INSERT' THEN 'attendance_recorded' ELSE 'attendance_updated' END,
+    NEW.id,
+    CASE WHEN TG_OP='UPDATE' THEN jsonb_build_object('status',OLD.attendance_status,'note',OLD.note) ELSE NULL END,
+    jsonb_build_object('date',NEW.attendance_date,'status',NEW.attendance_status,'note',NEW.note)
+  );
+  RETURN NEW;
+END;
+$;
+CREATE OR REPLACE FUNCTION public.school_log_staff_leave_change()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $
+DECLARE v_actor uuid;
+BEGIN
+  v_actor := CASE WHEN TG_OP='INSERT' THEN NEW.staff_membership_id ELSE NEW.reviewed_by_membership_id END;
+  INSERT INTO public.school_staff_hr_audit_events(
+    school_id,actor_membership_id,subject_membership_id,event_type,record_id,old_data,new_data
+  ) VALUES (
+    NEW.school_id,v_actor,NEW.staff_membership_id,
+    CASE WHEN TG_OP='INSERT' THEN 'leave_submitted'
+      WHEN NEW.status='approved' THEN 'leave_approved' ELSE 'leave_rejected' END,
+    NEW.id,
+    CASE WHEN TG_OP='UPDATE' THEN jsonb_build_object('status',OLD.status) ELSE NULL END,
+    jsonb_build_object('leave_type',NEW.leave_type,'start_date',NEW.start_date,'end_date',NEW.end_date,'status',NEW.status,'review_note',NEW.review_note)
+  );
+  RETURN NEW;
+END;
+$;
+DROP TRIGGER IF EXISTS school_staff_attendance_audit ON public.school_staff_attendance;
+CREATE TRIGGER school_staff_attendance_audit AFTER INSERT OR UPDATE ON public.school_staff_attendance
+FOR EACH ROW EXECUTE FUNCTION public.school_log_staff_attendance_change();
+DROP TRIGGER IF EXISTS school_staff_leave_audit ON public.school_staff_leave_requests;
+CREATE TRIGGER school_staff_leave_audit AFTER INSERT OR UPDATE ON public.school_staff_leave_requests
+FOR EACH ROW EXECUTE FUNCTION public.school_log_staff_leave_change();
+REVOKE ALL ON FUNCTION public.school_log_staff_attendance_change() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.school_log_staff_leave_change() FROM PUBLIC, anon, authenticated;
+
 COMMIT;
