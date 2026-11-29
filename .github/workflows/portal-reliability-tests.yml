@@ -122,6 +122,9 @@ jobs:
       - name: Verify Super Admin Part 3 network-wide school readiness contracts
         run: npm run check:super-admin-part3
 
+      - name: Verify HR Director Part 1 foundation and finance workflow contracts
+        run: npm run check:hr-director-part1
+
       - name: Install Supabase CLI
         uses: supabase/setup-cli@v1
         with:
