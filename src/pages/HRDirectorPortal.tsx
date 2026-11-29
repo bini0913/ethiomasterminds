@@ -40,7 +40,6 @@ export default function HRDirectorPortal() {
   const [evaluations, setEvaluations] = useState<any[]>([]);
   const [invoices, setInvoices] = useState<any[]>([]);
   const [payments, setPayments] = useState<any[]>([]);
-  const [invoiceStudents, setInvoiceStudents] = useState<Record<string, any>>({});
   const [publishingInvoiceId, setPublishingInvoiceId] = useState<string | null>(null);
   const [invoiceSearch, setInvoiceSearch] = useState("");
   const [search, setSearch] = useState("");
@@ -73,11 +72,7 @@ export default function HRDirectorPortal() {
         .limit(200);
     }
     if (can("view_finance_summary")) {
-      requests.invoices = db.from("school_student_invoices")
-        .select("id,student_membership_id,invoice_number,description,amount,paid_amount,balance,currency,due_date,status,published_at,published_by,created_at")
-        .eq("school_id", schoolId)
-        .order("created_at", { ascending: false })
-        .limit(1000);
+      requests.invoices = db.rpc("school_hr_get_invoice_publication_queue", { p_school_id: schoolId });
       requests.payments = db.from("school_fee_payments")
         .select("id,invoice_id,amount,status,received_at")
         .eq("school_id", schoolId)
@@ -100,20 +95,7 @@ export default function HRDirectorPortal() {
     const invoiceRows = results.invoices?.data ?? [];
     setInvoices(invoiceRows);
     setPayments(results.payments?.data ?? []);
-    const studentIds = [...new Set(invoiceRows.map((invoice: any) => invoice.student_membership_id).filter(Boolean))];
-    let studentRows: any[] = [];
-    if (studentIds.length) {
-      const { data: students, error: studentError } = await db.from("school_memberships")
-        .select("id,user_id,school_username,grade_label,section_id")
-        .eq("school_id", schoolId)
-        .in("id", studentIds);
-      if (studentError) throw studentError;
-      studentRows = students ?? [];
-      setInvoiceStudents(Object.fromEntries(studentRows.map((student: any) => [student.id, student])));
-    } else {
-      setInvoiceStudents({});
-    }
-    const userIds = [...new Set([...staffRows.map((member: any) => member.user_id), ...studentRows.map((student: any) => student.user_id)].filter(Boolean))];
+    const userIds = [...new Set(staffRows.map((member: any) => member.user_id).filter(Boolean))];
     if (userIds.length) {
       const { data, error } = await db.from("profiles").select("id,name,username").in("id", userIds);
       if (error) {
@@ -163,10 +145,8 @@ export default function HRDirectorPortal() {
   const pendingInvoices = invoices.filter((invoice) => !invoice.published_at);
   const publishedInvoices = invoices.filter((invoice) => Boolean(invoice.published_at));
   const filteredInvoices = invoices.filter((invoice) => {
-    const student = invoiceStudents[invoice.student_membership_id];
-    const studentName = student ? profiles[student.user_id]?.name || student.school_username || "" : "";
     const query = invoiceSearch.trim().toLowerCase();
-    return !query || [invoice.invoice_number, invoice.description, studentName, student?.grade_label].some((value) => String(value || "").toLowerCase().includes(query));
+    return !query || [invoice.invoice_number, invoice.description, invoice.student_display_name, invoice.grade_label].some((value) => String(value || "").toLowerCase().includes(query));
   });
 
   const publishInvoice = async (invoiceId: string) => {
@@ -280,17 +260,16 @@ export default function HRDirectorPortal() {
         <SchoolMetric label="Total invoices" value={invoices.length} detail="School-scoped invoice records" icon={Wallet} />
       </div>
       <SchoolField label="Search invoices">
-        <div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><input className={\`${schoolInputClass} pl-9\`} value={invoiceSearch} onChange={(event) => setInvoiceSearch(event.target.value)} placeholder="Search invoice number, student or grade" /></div>
+        <div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><input className={`${schoolInputClass} pl-9`} value={invoiceSearch} onChange={(event) => setInvoiceSearch(event.target.value)} placeholder="Search invoice number, student or grade" /></div>
       </SchoolField>
-      <SchoolPanel title={\`Invoice review queue · ${filteredInvoices.length}\`} description="Publishing is audited. It does not change invoice amounts, payment balances or receipt records.">
+      <SchoolPanel title={`Invoice review queue · ${filteredInvoices.length}`} description="Publishing is audited. It does not change invoice amounts, payment balances or receipt records.">
         {filteredInvoices.length ? <div className="divide-y divide-slate-100">
           {filteredInvoices.map((invoice) => {
-            const student = invoiceStudents[invoice.student_membership_id];
-            const studentName = student ? profiles[student.user_id]?.name || student.school_username || "Student" : "Student record unavailable";
+            const studentName = invoice.student_display_name || "Student record unavailable";
             return <div key={invoice.id} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2"><p className="text-sm font-semibold text-slate-900">{invoice.invoice_number}</p><SchoolStatus value={invoice.published_at ? "published" : "awaiting publication"} /><SchoolStatus value={invoice.status} /></div>
-                <p className="mt-1 text-sm text-slate-700">{studentName} · {student?.grade_label || "Grade not set"} · {invoice.description}</p>
+                <p className="mt-1 text-sm text-slate-700">{studentName} · {invoice.grade_label || "Grade not set"} · {invoice.description}</p>
                 <p className="mt-1 text-xs text-slate-500">Issued {new Date(invoice.created_at).toLocaleDateString()} · Due {invoice.due_date ? new Date(invoice.due_date).toLocaleDateString() : "No due date"} · Paid {invoice.currency} {Number(invoice.paid_amount || 0).toLocaleString()} · Balance {invoice.currency} {Number(invoice.balance || 0).toLocaleString()}</p>
                 <p className="mt-1 text-sm font-semibold tabular-nums text-slate-900">Invoice total: {invoice.currency} {Number(invoice.amount || 0).toLocaleString()}</p>
               </div>
