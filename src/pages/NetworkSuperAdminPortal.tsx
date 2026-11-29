@@ -20,6 +20,7 @@ type School = { id: string; name: string; school_code: string; status: string; c
 type Person = { id: string; name: string; username: string | null; school_id: string; school_name: string; school_code: string; school_role: string; membership_status: string; account_status: string; created_at: string };
 type Audit = { id: string; actor_name: string | null; action: string; target_type: string | null; target_id: string | null; metadata: Record<string, unknown>; created_at: string };
 type Alert = { kind: string; severity: string; title: string; detail: string; school_id: string; created_at: string };
+type SchoolReadiness = { school_id: string; school_name: string; school_code: string; school_status: string; readiness_status: string; manager_count: number; current_academic_year_count: number; current_section_count: number; active_subject_count: number; active_teacher_count: number; active_leadership_appointment_count: number };
 type JsonRecord = Record<string, any>;
 type Credentials = { username: string; password: string; warning?: string };
 type PendingChange =
@@ -68,6 +69,10 @@ export default function NetworkSuperAdminPortal() {
   const [analytics, setAnalytics] = useState<JsonRecord>({});
   const [readiness, setReadiness] = useState<JsonRecord>({});
   const [readinessError, setReadinessError] = useState("");
+  const [networkReadiness, setNetworkReadiness] = useState<SchoolReadiness[]>([]);
+  const [networkReadinessLoading, setNetworkReadinessLoading] = useState(false);
+  const [networkReadinessError, setNetworkReadinessError] = useState("");
+  const [readinessStatusFilter, setReadinessStatusFilter] = useState("all");
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
   const [analyticsError, setAnalyticsError] = useState("");
   const analyticsRequest = useRef(0);
@@ -193,6 +198,25 @@ export default function NetworkSuperAdminPortal() {
   }, [loadPeople, tab, user?.role]);
   useEffect(() => { if (user?.role === "super_admin" && tab === "audit") void loadAudit(); }, [loadAudit, tab, user?.role]);
 
+  const loadNetworkReadiness = useCallback(async () => {
+    setNetworkReadinessLoading(true);
+    setNetworkReadinessError("");
+    try {
+      const response = await rpc("super_admin_get_network_school_readiness");
+      if (response.error) {
+        setNetworkReadinessError(response.error.message || "Network school readiness could not be loaded.");
+        setNetworkReadiness([]);
+      } else setNetworkReadiness((response.data || []) as SchoolReadiness[]);
+    } catch (error: unknown) {
+      setNetworkReadinessError(error instanceof Error ? error.message : "Network school readiness could not be loaded.");
+      setNetworkReadiness([]);
+    } finally {
+      setNetworkReadinessLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { if (user?.role === "super_admin" && tab === "readiness") void loadNetworkReadiness(); }, [loadNetworkReadiness, tab, user?.role]);
+
   const analyticsSchool = useMemo(() => schools.find((item) => item.id === analyticsSchoolId), [schools, analyticsSchoolId]);
   const filteredSchools = useMemo(() => {
     const query = schoolSearch.trim().toLowerCase();
@@ -204,6 +228,7 @@ export default function NetworkSuperAdminPortal() {
     { key: "schools", label: "Schools", description: "Register and oversee", section: "Network", icon: Building2 },
     { key: "people", label: "People", description: "Staff and memberships", section: "Network", icon: Users },
     { key: "analytics", label: "Analytics", description: "School performance", section: "Insights", icon: BarChart3 },
+    { key: "readiness", label: "Readiness", description: "Network setup coverage", section: "Insights", icon: CheckCircle2 },
     { key: "finance", label: "Finance", description: "Read-only oversight", section: "Insights", icon: DollarSign },
     { key: "audit", label: "Audit history", description: "Recorded changes", section: "Governance", icon: FileClock },
     { key: "settings", label: "Settings", description: "Network identity", section: "Governance", icon: Settings2 },
@@ -422,6 +447,7 @@ export default function NetworkSuperAdminPortal() {
     await loadCore();
     if (tab === "people") await loadPeople();
     if (tab === "audit") await loadAudit();
+    if (tab === "readiness") await loadNetworkReadiness();
   };
 
   const exportFinance = () => {
@@ -587,6 +613,16 @@ export default function NetworkSuperAdminPortal() {
               {readinessError ? <ErrorPanel message={readinessError} onRetry={() => void loadAnalytics(analyticsSchoolId)} /> : Object.keys(readiness).length > 0 ? <Card><CardHeader><div className="flex flex-wrap items-center justify-between gap-2"><div><CardTitle>School onboarding readiness</CardTitle><CardDescription>Aggregate setup checks for the School Manager. This is read-only network oversight; setup changes remain in the school portal.</CardDescription></div><Badge variant={readiness.readiness_status === "ready" ? "secondary" : "outline"}>{readiness.readiness_status === "ready" ? "Core setup ready" : "Setup needs attention"}</Badge></div></CardHeader><CardContent className="space-y-3"><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{(readiness.checks || []).map((check: JsonRecord) => <div key={check.key} className="flex gap-3 rounded-xl border border-slate-200 p-3"><div className={check.complete ? "mt-0.5 text-emerald-600" : "mt-0.5 text-amber-600"}>{check.complete ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}</div><div className="min-w-0"><p className="text-sm font-semibold text-slate-900">{check.label}</p><p className="mt-1 text-xs leading-relaxed text-slate-500">{check.detail}</p></div></div>)}</div><p className="text-xs text-slate-500">Counts: {readiness.current_section_count ?? 0} current-year sections · {readiness.active_subject_count ?? 0} active subjects · {readiness.active_teacher_count ?? 0} active teachers · {readiness.active_leadership_appointment_count ?? 0} active leadership appointments. Leadership coverage is shown for review and is not part of the core-ready calculation.</p></CardContent></Card> : null}
               <Card><CardHeader><CardTitle>Outstanding balances by currency</CardTitle><CardDescription>Only invoice balances are shown. Different currencies are never combined.</CardDescription></CardHeader><CardContent className="space-y-2">{(analytics.outstanding_by_currency || []).length ? analytics.outstanding_by_currency.map((item: JsonRecord) => <div key={item.currency} className="flex items-center justify-between rounded-lg border p-3"><span className="font-medium">{item.currency}</span><span className="tabular-nums font-semibold">{money(item.outstanding_balance, item.currency)}</span></div>) : <EmptyState title="No outstanding balances" detail="No positive invoice balances are recorded for this school." />}</CardContent></Card>
             </> : <EmptyState title="Select a school" detail="School-level metrics appear here after a school is selected. Empty source data is shown as empty, never replaced with sample values." />}
+          </section>}
+
+          {tab === "readiness" && <section className="space-y-5">
+            <Card><CardHeader><div className="flex flex-wrap items-center justify-between gap-3"><div><CardTitle>Network school readiness</CardTitle><CardDescription>Compare core onboarding coverage across every school in this network. Counts only; setup changes remain with the School Manager.</CardDescription></div><div className="flex flex-wrap gap-2"><Select value={readinessStatusFilter} onValueChange={setReadinessStatusFilter}><SelectTrigger className="w-44"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All readiness states</SelectItem><SelectItem value="ready">Core setup ready</SelectItem><SelectItem value="setup_needed">Setup needs attention</SelectItem></SelectContent></Select><Button variant="outline" onClick={() => void loadNetworkReadiness()} disabled={networkReadinessLoading}><RefreshCw className={`mr-2 h-4 w-4 ${networkReadinessLoading ? "animate-spin" : ""}`} />Refresh</Button><Button variant="outline" disabled={!networkReadiness.length} onClick={() => downloadCsv("master-minds-network-school-readiness.csv", ["school","school_code","school_status","readiness_status","active_managers","current_academic_years","current_sections","active_subjects","active_teachers","active_leadership_appointments"], networkReadiness.map((row) => [row.school_name,row.school_code,row.school_status,row.readiness_status,row.manager_count,row.current_academic_year_count,row.current_section_count,row.active_subject_count,row.active_teacher_count,row.active_leadership_appointment_count]))}><Download className="mr-2 h-4 w-4" />Export CSV</Button></div></div></CardHeader><CardContent className="space-y-4">
+              {networkReadinessError ? <ErrorPanel message={networkReadinessError} onRetry={() => void loadNetworkReadiness()} /> : networkReadinessLoading ? <LoadingState label="Loading network school readiness…" /> : <>
+                {(() => { const ready = networkReadiness.filter((row) => row.readiness_status === "ready").length; const attention = networkReadiness.length - ready; return <MetricGrid items={[["Schools assessed",networkReadiness.length],["Core setup ready",ready],["Setup needs attention",attention],["Readiness coverage",networkReadiness.length ? `${Math.round(ready / networkReadiness.length * 100)}%` : "—"]]} />; })()}
+                <div className="overflow-x-auto rounded-xl border border-slate-200"><table className="w-full min-w-[1050px] text-left text-sm"><thead className="bg-slate-50"><tr className="border-b text-xs uppercase text-slate-500"><th className="p-3">School</th><th className="p-3">Status</th><th className="p-3">Readiness</th><th className="p-3 text-right">Managers</th><th className="p-3 text-right">Current years</th><th className="p-3 text-right">Sections</th><th className="p-3 text-right">Subjects</th><th className="p-3 text-right">Teachers</th><th className="p-3 text-right">Leadership</th></tr></thead><tbody className="divide-y divide-slate-100">{networkReadiness.filter((row) => readinessStatusFilter === "all" || row.readiness_status === readinessStatusFilter).map((row) => <tr key={row.school_id}><td className="p-3"><p className="font-medium text-slate-900">{row.school_name}</p><p className="font-mono text-xs text-slate-500">{row.school_code}</p></td><td className="p-3"><Badge variant={row.school_status === "active" ? "secondary" : "outline"}>{row.school_status}</Badge></td><td className="p-3"><Badge variant={row.readiness_status === "ready" ? "secondary" : "destructive"}>{row.readiness_status === "ready" ? "Core ready" : "Needs setup"}</Badge></td><td className="p-3 text-right tabular-nums">{row.manager_count}</td><td className="p-3 text-right tabular-nums">{row.current_academic_year_count}</td><td className="p-3 text-right tabular-nums">{row.current_section_count}</td><td className="p-3 text-right tabular-nums">{row.active_subject_count}</td><td className="p-3 text-right tabular-nums">{row.active_teacher_count}</td><td className="p-3 text-right tabular-nums">{row.active_leadership_appointment_count}</td></tr>)}</tbody></table></div>
+                {networkReadiness.length === 0 && <EmptyState title="No schools to assess" detail="The network has no school records available for readiness review." />}
+                <p className="text-xs text-slate-500">Core-ready requires an active Manager, exactly one current academic year, at least one current-year section, at least one active current-year subject, and at least one active teacher. Leadership coverage is informational and does not block core readiness. This is an operational setup signal, not a quality rating or compliance certification.</p>
+              </>}</CardContent></Card>
           </section>}
 
           {tab === "finance" && <section className="space-y-5">
