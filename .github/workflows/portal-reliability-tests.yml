@@ -131,6 +131,9 @@ jobs:
       - name: Verify HR Director Part 3 financial reporting contracts
         run: npm run check:hr-director-part3
 
+      - name: Verify HR Director Part 4 workforce oversight contracts
+        run: npm run check:hr-director-part4
+
       - name: Install Supabase CLI
         uses: supabase/setup-cli@v1
         with:
