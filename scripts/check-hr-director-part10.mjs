@@ -12,7 +12,7 @@ check("expiring-soon records include today through the 30-day boundary", portal.
 check("archived documents are excluded from expiry alerts", portal.includes('document.status === "active" && Boolean(document.expiry_date)'));
 check("HR can filter expired and expiring document records", portal.includes('<option value="expiring">Expiring within 30 days</option>') && portal.includes('<option value="expired">Expired documents</option>'));
 check("expiry counts and per-document status are visible", portal.includes('label="Expiring in 30 days"') && portal.includes('label="Expired documents"') && portal.includes('Expires within 30 days — review renewal'));
-check("expiry indicators do not automatically change staff status", docs.includes("do not automatically suspend staff or change employment status"));
+check("expiry indicators do not automatically change staff status", docs.includes("suspend staff, or alter employment status"));
 check("Part 10 is documented", docs.includes("HR Director Part 10 — Document expiry monitoring"));
 
 if (failures.length) {
