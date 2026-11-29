@@ -433,21 +433,36 @@ export default function HRDirectorPortal() {
 
   const renderDocuments = () => {
     const query = documentSearch.trim().toLowerCase();
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Addis_Ababa" });
+    const expiryWindowEndDate = new Date(`${today}T00:00:00Z`);
+    expiryWindowEndDate.setUTCDate(expiryWindowEndDate.getUTCDate() + 30);
+    const expiryWindowEnd = expiryWindowEndDate.toISOString().slice(0, 10);
+    const isExpired = (document: any) => document.status === "active" && Boolean(document.expiry_date) && document.expiry_date < today;
+    const isExpiringSoon = (document: any) => document.status === "active" && Boolean(document.expiry_date) && document.expiry_date >= today && document.expiry_date <= expiryWindowEnd;
     const filtered = staffDocuments.filter((document) => {
       const member = staff.find((item) => item.id === document.staff_membership_id);
-      return (documentStatusFilter === "all" || document.status === documentStatusFilter)
+      const matchesStatus = documentStatusFilter === "all"
+        || documentStatusFilter === "active" && document.status === "active"
+        || documentStatusFilter === "archived" && document.status === "archived"
+        || documentStatusFilter === "expiring" && isExpiringSoon(document)
+        || documentStatusFilter === "expired" && isExpired(document);
+      return matchesStatus
         && (!query || [document.title, document.original_filename, document.document_type, member ? staffName(member.id) : "", member?.school_username].some((value) => String(value || "").toLowerCase().includes(query)));
     });
     const activeCount = staffDocuments.filter((document) => document.status === "active").length;
     const archivedCount = staffDocuments.filter((document) => document.status === "archived").length;
+    const expiredCount = staffDocuments.filter(isExpired).length;
+    const expiringSoonCount = staffDocuments.filter(isExpiringSoon).length;
     return <div className="space-y-5">
-      <SchoolPageHeading title="Staff documents" description="Manage employment contracts, appointment letters, qualifications and other staff records in private school storage." action={<SchoolSecondaryButton onClick={() => void load()}><RefreshCw className="mr-2 h-4 w-4" />Refresh</SchoolSecondaryButton>} />
+      <SchoolPageHeading title="Staff documents" description="Manage private staff records and monitor expiry dates for contracts, appointments and qualifications." action={<SchoolSecondaryButton onClick={() => void load()}><RefreshCw className="mr-2 h-4 w-4" />Refresh</SchoolSecondaryButton>} />
       {can("manage_staff_documents") ? <>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <SchoolMetric label="Active documents" value={activeCount} detail="Available to authorized HR users" icon={FileText} />
+          <SchoolMetric label="Expiring in 30 days" value={expiringSoonCount} detail="Active records needing renewal review" icon={Clock3} />
+          <SchoolMetric label="Expired documents" value={expiredCount} detail="Active records past expiry date" icon={CalendarCheck} />
           <SchoolMetric label="Archived documents" value={archivedCount} detail="Retained in private storage" icon={Archive} />
-          <SchoolMetric label="Staff records" value={new Set(staffDocuments.map((item) => item.staff_membership_id)).size} detail="Staff with registered documents" icon={Users} />
         </div>
+        <p className="text-xs text-slate-500">Expiry indicators use the school's local calendar date. They are review prompts only and do not automatically suspend staff or change employment status.</p>
         <SchoolPanel title="Upload a staff document" description="PDF, JPEG or PNG only · maximum 20 MB. Files are uploaded to private storage and registered against one staff member.">
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             <SchoolField label="Staff member"><select className={schoolInputClass} value={documentStaffId} onChange={(event) => setDocumentStaffId(event.target.value)}>
@@ -468,7 +483,7 @@ export default function HRDirectorPortal() {
         <SchoolPanel title={`Document register · ${filtered.length}`} description="Only registered documents in this school are listed. Opening a file requests a short-lived signed URL; archiving retains the file and audit history.">
           <div className="mb-4 grid gap-3 sm:grid-cols-2">
             <SchoolField label="Search documents"><input className={schoolInputClass} value={documentSearch} onChange={(event) => setDocumentSearch(event.target.value)} placeholder="Title, file name or staff member" /></SchoolField>
-            <SchoolField label="Status"><select className={schoolInputClass} value={documentStatusFilter} onChange={(event) => setDocumentStatusFilter(event.target.value)}><option value="active">Active documents</option><option value="archived">Archived documents</option><option value="all">All documents</option></select></SchoolField>
+            <SchoolField label="Status"><select className={schoolInputClass} value={documentStatusFilter} onChange={(event) => setDocumentStatusFilter(event.target.value)}><option value="active">Active documents</option><option value="expiring">Expiring within 30 days</option><option value="expired">Expired documents</option><option value="archived">Archived documents</option><option value="all">All documents</option></select></SchoolField>
           </div>
           {filtered.length ? <div className="divide-y divide-slate-100">{filtered.map((document) => <div key={document.id} className="space-y-3 py-4 first:pt-0 last:pb-0">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -476,6 +491,7 @@ export default function HRDirectorPortal() {
                 <p className="mt-1 text-sm text-slate-600">{staffName(document.staff_membership_id)} · {document.document_type.replace(/_/g, " ")}</p>
                 <p className="mt-1 break-all text-xs text-slate-500">{document.original_filename} · {(Number(document.file_size_bytes) / 1024 / 1024).toFixed(2)} MB · {document.mime_type}</p>
                 <p className="mt-1 text-xs text-slate-400">Effective {document.effective_date || "not specified"} · Expires {document.expiry_date || "not specified"} · Uploaded {new Date(document.created_at).toLocaleDateString()}</p>
+                {document.status === "active" && document.expiry_date && (isExpired(document) || isExpiringSoon(document)) && <p className={`mt-1 text-xs font-semibold ${isExpired(document) ? "text-red-700" : "text-amber-700"}`}>{isExpired(document) ? "Expired — renewal review needed" : "Expires within 30 days — review renewal"}</p>}
               </div>
               <SchoolSecondaryButton disabled={openingDocumentId !== null} onClick={() => void openStaffDocument(document)}><Eye className="mr-2 h-4 w-4" />{openingDocumentId === document.id ? "Opening…" : "Preview / download"}</SchoolSecondaryButton>
             </div>

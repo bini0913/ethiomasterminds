@@ -180,3 +180,11 @@ The HR Director Finance Overview now provides a permission-gated, read-only repo
 - The register supports active/archived filters and search by title, filename and staff member. Preview/download requests a 60-second signed URL from private storage.
 - Archiving requires a reason and calls `school_hr_archive_staff_document`. It retains the file and audit history rather than permanently deleting employment records.
 - Storage access remains controlled by the Part 8 RLS policies and active HR Director permission. The interface does not expose public object URLs or direct metadata mutations.
+
+
+## HR Director Part 10 — Document expiry monitoring
+
+- The Staff Documents workspace now identifies active documents that have expired or are due to expire within the next 30 school-local calendar days.
+- HR Directors can filter the register to expiring and expired records and see the status beside each affected document.
+- Expiry monitoring is derived from the existing `expiry_date` metadata; it does not create duplicate records, send unconfigured automated notices, suspend staff, or alter employment status.
+- Archived documents are excluded from active expiry counts. Existing private storage, signed-link access, archive retention, and audit controls remain unchanged.
