@@ -418,3 +418,6 @@ REVOKE ALL ON FUNCTION public.school_can_view_payment(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.school_can_view_school_finance(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.school_can_view_invoice(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.school_can_view_payment(uuid) TO authenticated;
+
+-- Invoice edits are only allowed through guarded finance/publication RPCs.
+REVOKE UPDATE ON public.school_student_invoices FROM authenticated;
