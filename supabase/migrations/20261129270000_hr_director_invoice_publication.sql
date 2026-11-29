@@ -274,7 +274,7 @@ RETURNS TABLE (
 )
 LANGUAGE plpgsql STABLE SECURITY DEFINER
 SET search_path = public, pg_temp
-AS $
+AS $hr_queue$
 BEGIN
   IF auth.uid() IS NULL OR NOT EXISTS (
     SELECT 1
@@ -311,8 +311,7 @@ BEGIN
   ORDER BY invoice.created_at DESC
   LIMIT 1000;
 END;
-$;
-
+$hr_queue$;
 REVOKE ALL ON FUNCTION public.school_notify_parent_invoice_published() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.school_record_invoice_publication_audit() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.school_hr_publish_student_invoice(uuid) FROM PUBLIC, anon;
