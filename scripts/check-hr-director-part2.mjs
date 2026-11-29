@@ -14,6 +14,7 @@ check("legacy invoices are grandfathered as published", /UPDATE public\.school_s
 check("parent invoice visibility requires published_at", /invoice\.published_at IS NOT NULL/.test(migration));
 check("parent payment and receipt visibility requires published invoice", (migration.match(/invoice\.published_at IS NOT NULL/g) || []).length >= 2);
 check("HR publication RPC checks active HR Director, finance membership and permission", /appointment\.position = 'hr_director'[\s\S]*leader\.school_role = 'finance'[\s\S]*'view_finance_summary' = ANY\(appointment\.permissions\)/.test(migration));
+check("finance read access is restricted to an active HR Director appointment", migration.includes("school_hr_director_has_finance_permission") && migration.includes("appointment.position = 'hr_director'") && migration.includes("leader.school_role = 'finance'"));
 check("publication RPC is idempotent for already-published invoices", /IF v_invoice\.published_at IS NOT NULL THEN[\s\S]*'already_published', true/.test(migration));
 check("publication requires an active linked parent account", /school_parent_student_links link[\s\S]*parent\.school_role = 'parent'[\s\S]*parent\.status = 'active'[\s\S]*v_parent_count = 0/.test(migration));
 check("parent notification is sent only on unpublished-to-published transition", /OLD\.published_at IS NULL AND NEW\.published_at IS NOT NULL[\s\S]*INSERT INTO public\.school_parent_notifications/.test(migration));
