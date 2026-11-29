@@ -304,7 +304,7 @@ export default function HRDirectorPortal() {
         payment.payment_method || "", String(payment.amount ?? "")]);
     });
     const csvCell = (value: string) => '"' + value.replace(/"/g, '""') + '"';
-    const csv = [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\\r\\n");
+    const csv = [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
