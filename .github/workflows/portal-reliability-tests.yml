@@ -83,6 +83,9 @@ jobs:
       - name: Verify Vice Director Part 1 coordination workspace contracts
         run: npm run check:vice-director-part1
 
+      - name: Verify Vice Director Part 2 permission boundaries
+        run: npm run check:vice-director-part2
+
       - name: Verify Academic Director Part 1 school-wide visibility contracts
         run: npm run check:academic-director-part1
 
