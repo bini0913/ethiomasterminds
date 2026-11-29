@@ -5,7 +5,7 @@ create or replace function public.multiplayer_set_countdown(p_room_id uuid)
 returns timestamptz
 language plpgsql
 security definer
-set search_path = ''
+set search_path = pg_catalog, auth
 as $$
 declare
   v_host uuid;

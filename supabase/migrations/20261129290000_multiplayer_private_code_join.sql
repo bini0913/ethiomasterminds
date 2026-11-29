@@ -8,7 +8,7 @@ create or replace function public.multiplayer_join_room_by_code(
 returns uuid
 language plpgsql
 security definer
-set search_path = ''
+set search_path = pg_catalog, auth
 as $function$
 declare
   v_code text;
