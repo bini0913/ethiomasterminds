@@ -190,7 +190,7 @@ export default function HRDirectorPortal() {
               <div><p className="text-xs text-slate-500">Outstanding invoices</p><p className="mt-1 text-lg font-semibold text-slate-900">{moneySummary(outstanding)}</p></div>
               <div><p className="text-xs text-slate-500">Confirmed payments received</p><p className="mt-1 text-lg font-semibold text-slate-900">{moneySummary(received)}</p></div>
               <div><p className="text-xs text-slate-500">Overdue invoices</p><p className="mt-1 text-lg font-semibold text-slate-900">{overdueInvoices.length}</p></div>
-              <SchoolSecondaryButton onClick={() => setPage("finance")}>View finance overview</SchoolSecondaryButton>
+              <div className="flex flex-wrap gap-2"><SchoolSecondaryButton onClick={() => setPage("finance")}>View finance overview</SchoolSecondaryButton><SchoolPrimaryButton onClick={() => setPage("invoices")}>Review invoices</SchoolPrimaryButton></div>
             </div>
           ) : <SchoolEmptyState title="Finance summary not granted" description="Ask the School Manager to update this appointment's permissions." />}
         </SchoolPanel>
@@ -231,6 +231,7 @@ export default function HRDirectorPortal() {
   const renderInvoices = () => (
     <div className="space-y-5">
       <SchoolPageHeading title="Review and publish parent invoices" description="Finance prepares invoices. Review the invoice details here and publish them to make them visible to linked parents and send their notifications." action={<SchoolSecondaryButton onClick={() => void load()}><RefreshCw className="mr-2 h-4 w-4" />Refresh</SchoolSecondaryButton>} />
+      {loadError && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{loadError}</div>}
       <div className="grid gap-3 sm:grid-cols-3">
         <SchoolMetric label="Awaiting publication" value={pendingInvoices.length} detail="Prepared by Finance; not yet visible to parents" icon={FileText} />
         <SchoolMetric label="Published invoices" value={publishedInvoices.length} detail="Available to active linked parent accounts" icon={UserCheck} />
