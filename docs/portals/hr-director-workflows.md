@@ -121,3 +121,12 @@ Amounts in different currencies must never be combined. Reversed payments must b
 ## HR Director Part 3 — Financial reporting and oversight
 
 The HR Director Finance Overview now provides a permission-gated, read-only reporting workspace over the active school's existing invoice and confirmed payment records. Filters include invoice issue-date range, grade, currency, and invoice status. Summary cards report filtered invoice count and value, confirmed payment totals (using payment received date), and remaining balances. The filtered invoice register provides invoice/student/grade, amount, paid, balance, status, and due-date detail. CSV export includes invoice rows and matching confirmed payment rows, including receipt number and payment method. No ledger mutations are introduced; payment recording, reversals, fee setup, and receipt operations remain in the School Finance workflow.
+
+
+## HR Director Part 4 — Workforce oversight
+
+- Staff directory search now combines text search with school role and active/suspended membership filters.
+- Filtered directory results can be exported to CSV with username, role, status, grade label, and membership creation date.
+- Staff evaluation records can be filtered by search text, evaluation type, and rating, and exported to CSV with period and recorded-date metadata.
+- Evaluation records remain read-only in HR Director. Entry and role/appointment changes continue through the School Manager-authorized workflows; this part does not add a permission bypass or backend mutation.
+- Staff tasks remain viewable through the existing manage_team_tasks appointment permission. The task assignment/verification workflow is planned for a separately audited stage so backend authority can be safely designed and tested.
