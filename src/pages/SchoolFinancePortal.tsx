@@ -1,13 +1,14 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   LayoutDashboard, Wallet, Receipt, CreditCard, Bell, FileBarChart,
-  RefreshCw, Plus, Send, RotateCcw, ClipboardList,
+  RefreshCw, Plus, Send, RotateCcw, ClipboardList, CalendarDays,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useSchoolPortal } from "@/context/SchoolPortalContext";
 import SchoolPortalShell, { SchoolNavItem } from "@/components/school/SchoolPortalShell";
 import SchoolLeadershipShortcut from "@/components/school/SchoolLeadershipShortcut";
+import SchoolStaffLeaveWorkspace from "@/components/school/SchoolStaffLeaveWorkspace";
 import {
   SchoolPageHeading, SchoolMetric, SchoolPanel, SchoolStatus, SchoolEmptyState,
   SchoolPrimaryButton, SchoolSecondaryButton, SchoolField,
@@ -21,6 +22,7 @@ const navItems: SchoolNavItem[] = [
   { id: "payments", label: "Payments & Receipts", icon: CreditCard },
   { id: "followups", label: "Unpaid Follow-ups", icon: ClipboardList },
   { id: "reports", label: "Finance Reports", icon: FileBarChart },
+  { id: "my_leave", label: "My Leave", icon: CalendarDays },
 ];
 
 export default function SchoolFinancePortal() {
@@ -291,6 +293,7 @@ export default function SchoolFinancePortal() {
     case "payments": content = renderPayments(); break;
     case "followups": content = renderFollowups(); break;
     case "reports": content = renderReports(); break;
+    case "my_leave": content = activeMembership?.id && schoolId ? <><SchoolPageHeading title="My Leave" description="Submit leave requests and follow their review status." /><SchoolStaffLeaveWorkspace schoolId={schoolId} membershipId={activeMembership.id} /></> : renderOverview(); break;
     default: content = renderOverview();
   }
 
