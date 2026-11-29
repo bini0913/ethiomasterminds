@@ -1671,6 +1671,8 @@ export default function SchoolManagerPortal() {
       ["review_discipline", "Review student-support reports"],
       ["view_finance_summary", "View finance summaries"],
       ["view_staff_evaluations", "View staff evaluations"],
+      ["manage_staff_attendance", "Manage staff attendance"],
+      ["review_staff_leave", "Review staff leave requests"],
     ] as const;
     const activeAppointment = (position: string, division: string | null) =>
       leadershipAppointments.find((item) => item.status === "active" && item.position === position && (division === null || item.division_scope === division));
