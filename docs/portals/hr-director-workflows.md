@@ -1,0 +1,102 @@
+# HR Director / Business Manager workflows
+
+This document defines the school-wide HR Director / Business Manager portal and its authority boundaries. The active component is `src/pages/HRDirectorPortal.tsx`, rendered by `SchoolLeadershipPortal.tsx` for an active `hr_director` appointment.
+
+## Authority model
+
+- The HR Director is a school-wide leadership appointment held by an active School Finance membership.
+- The School Manager appoints the HR Director and controls the appointment's permission set.
+- The HR Director owns workforce administration and financial oversight/communication workflows.
+- Finance staff prepare invoices, fee structures, record payments, issue receipts, and maintain the financial ledger.
+- The HR Director reviews and publishes Finance-prepared invoices to parents, then ensures parent notifications are sent. Publishing must be a separate, audited action; invoice creation must not notify parents before publication.
+- The HR Director has school-scoped visibility into income/collections, invoice balances, payment records, receipts, financial reports, and audit history, with practical filters and exports.
+- HR Director financial oversight is not authority to create or edit fee structures, record or reverse payments, alter invoice totals, alter receipts, or change ledger entries. Those actions remain with Finance.
+- Academic Director owns academic oversight. HR financial visibility must not expose marks, answer keys, academic performance notes, or unrelated student records.
+- No new backend, mock data, or parallel finance ledger may be introduced. Reuse the existing school finance tables, parent links, notification system, audit events, and reporting data.
+
+## 1. HR overview
+
+Show live school-scoped workforce and financial indicators:
+- Active and suspended staff, by supported staff role.
+- Open staff tasks and recorded evaluations when the appointment has the relevant permissions.
+- Invoice counts and totals grouped by currency.
+- Published, awaiting-publication, partially paid, paid, overdue, and outstanding invoice counts/totals where the source data supports each state.
+- Confirmed income/collections grouped by currency.
+- Recent receipts and finance activity.
+- Clear empty, loading, permission-denied, and retry states. Never substitute sample figures.
+
+## 2. Staff directory and HR operations
+
+- Search and filter school staff by name, username, role, status, division/grade, and assignment when those fields are available.
+- View staff memberships, profile details relevant to employment, assignments, and employment status.
+- Review existing staff evaluations and task follow-through.
+- Recruitment, onboarding, staff assignments, attendance, leave, contracts, and performance workflows must use real school-scoped records and audited actions. Do not add visual-only controls or create duplicate employee records.
+- Account creation, school membership changes, leadership appointments, and role/permission changes remain under the School Manager unless a specific workflow is explicitly delegated.
+
+## 3. Finance-prepared invoice review and publication
+
+1. Finance creates fee structures and generates student invoices through the existing School Finance workflow.
+2. New invoices remain unpublished until the HR Director reviews them.
+3. The HR Director can inspect invoice number, student billing identity, grade/section, description, amount, currency, due date, and preparation status.
+4. The HR Director publishes an eligible invoice using a guarded server-side action.
+5. Publication is recorded in the finance audit history with actor, timestamp, invoice, and publication event.
+6. Only after successful publication does the system create parent notifications for the active parent links for that student.
+7. Parents can see only published invoices belonging to their actively linked students.
+8. Repeated publish requests must be idempotent and must not send duplicate notifications.
+9. Invoices with invalid school scope, no active parent link, or an invalid state must fail safely with a clear explanation.
+10. HR Director cannot change invoice amount, payment totals, due date, fee structure, or ledger state during publication.
+
+Existing historical invoices must remain visible to their linked parents during rollout. The publication implementation must preserve existing payment statuses and not confuse publication status with paid/partial/unpaid status.
+
+## 4. Parent finance notifications
+
+- Publication sends an in-app parent notification to every active parent link for the invoiced student.
+- The notification identifies the invoice and due amount/date without exposing another student's information.
+- Payment notifications and receipt availability continue to be generated from the existing confirmed-payment workflow.
+- Notification failures must be visible and retryable without duplicate publication or duplicate notifications.
+- Notification history and publication audit events must be inspectable by authorized school staff.
+
+## 5. Financial visibility, receipts, reports, and filters
+
+The HR Director receives read-only access to the school's actual finance records:
+- Invoice register, including publication state, payment state, paid amount, outstanding balance, due date, grade/section, and student billing identity.
+- Confirmed and reversed payments, payment method, reference, receipt number, received date, and recorded-by identity where permitted.
+- Receipt details and printable/downloadable receipt output based on the existing receipt record; never fabricate or renumber receipts.
+- Income/collection summaries and trends, grouped by currency.
+- Outstanding and overdue balances, payment completion, collection summaries, and other reports already supported by the school finance ledger.
+- Finance audit history and invoice publication history.
+
+Filters should include the available dimensions: date range, academic year, invoice/payment status, publication status, grade, section, payment method, currency, and search by invoice/receipt number or student billing identity. Reports should support CSV export and browser printing where useful.
+
+Amounts in different currencies must never be combined. Reversed payments must be excluded from confirmed income and clearly identified in payment history. A receipt is valid only when backed by the existing payment ledger.
+
+## 6. Permission and security requirements
+
+- Every read and mutation is constrained to the active school and an active HR Director appointment.
+- The backend, not only the UI, verifies appointment position, active membership, date range, and explicit appointment permission.
+- Introduce narrowly named permissions for invoice publication and finance-detail/report visibility; do not infer access from the generic Finance app role alone.
+- Finance mutations remain unavailable to HR Director.
+- Parent invoice/payment visibility is restricted to invoices whose publication state is published and whose student is actively linked to that parent.
+- All publication and notification actions are audited and idempotent.
+- Keep security-definer functions on a fixed search path, revoke public/anonymous execution, grant only authenticated execution, and validate school ownership inside every function.
+- No cross-school reads, unrestricted student data, answer content, or private academic records.
+
+## 7. Delivery plan
+
+1. Foundation and permissions audit.
+2. Finance-prepared invoice review, guarded publication, audit history, and parent notifications.
+3. Full read-only finance register: income, invoices, payments, receipts, and filters.
+4. Financial reports, grouped totals, CSV/print exports, and audit review.
+5. Staff directory and workforce records.
+6. Recruitment/onboarding, assignments, attendance, and leave workflows using existing school infrastructure.
+7. Performance, contracts/documents, staff tasks, and HR notifications.
+8. Final portal integration, role isolation, security, responsive UI, and end-to-end reliability audit.
+
+## Current baseline discovered during Part 1
+
+- The HR Director is rendered from the school leadership portal when the active appointment position is `hr_director`.
+- The appointment must belong to an active Finance membership.
+- The current HR portal has staff directory, evaluations/tasks, and a read-only finance summary that links to School Finance.
+- The existing school finance ledger already stores fee structures, student invoices, payments, receipt numbers, and finance audit events.
+- The current invoice-created trigger sends parent notifications immediately when Finance generates an invoice. This must be changed in the invoice-publication part so parents are notified only after HR Director publication.
+- The existing Finance workflow remains the source of truth for fee preparation, payments, reversals, and receipts.
