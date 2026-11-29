@@ -1,0 +1,24 @@
+# School Vice Director workflows
+
+## Role and reporting line
+
+The Vice Director is appointed by the School Manager to support the Division Director in one assigned division: KG, Elementary, Middle School or High School. The Vice Director works under the Division Director's direction and does not inherit the Director's full authority.
+
+The portal must use the active leadership appointment, its assigned division, explicit permissions, existing school memberships and database row-level security. A school-wide or missing division scope must never be interpreted as permission to read all school records.
+
+## Part 1 — dedicated coordination workspace
+
+- Adds a Vice Director-specific Division Coordination page to the existing role-gated School Leadership Portal.
+- Shows the assigned division and appointment dates, plus student/staff/task indicators sourced from records already visible to the appointment.
+- Displays current teacher assignment coverage from the existing teacher-assignment records.
+- Provides shortcuts to existing permission-gated attendance, academic review, team-task, student-support and reporting workspaces.
+- Explains the reporting line and authority boundaries in the workspace.
+- Keeps account creation, student lifecycle changes, class-section creation, teacher assignment changes, leadership appointment changes and official division result publication restricted to their existing authorized workflows.
+- Adds a signed-in portal static contract audit for the Vice Director workspace.
+- Does not create mock data, a new global role, a duplicate backend, new table grants, or a permission bypass.
+
+## Responsibilities and authority boundaries
+
+The Vice Director coordinates operational follow-up delegated by the Division Director, monitors visible teacher assignment coverage, follows attendance and academic-review queues where permitted, supports student-support follow-up, and escalates decisions outside the appointment's permissions.
+
+The Division Director retains division-wide accountability and controls division structure, student and staff provisioning, class sections, teacher assignments, result verification/publication and Team Leader management. The School Manager appoints, suspends, replaces and changes permissions for leadership appointments. The Academic Director retains cross-division academic oversight and policy.

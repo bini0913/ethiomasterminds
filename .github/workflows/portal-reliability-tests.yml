@@ -80,6 +80,9 @@ jobs:
       - name: Verify complete Division Director student and results workflows
         run: npm run check:division-director
 
+      - name: Verify Vice Director Part 1 coordination workspace contracts
+        run: npm run check:vice-director-part1
+
       - name: Verify Academic Director Part 1 school-wide visibility contracts
         run: npm run check:academic-director-part1
 
