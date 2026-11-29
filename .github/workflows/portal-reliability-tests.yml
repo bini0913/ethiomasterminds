@@ -116,6 +116,9 @@ jobs:
       - name: Verify Super Admin Part 1 network portal foundation contracts
         run: npm run check:super-admin-part1
 
+      - name: Verify Super Admin Part 2 school onboarding readiness contracts
+        run: npm run check:super-admin-part2
+
       - name: Install Supabase CLI
         uses: supabase/setup-cli@v1
         with:
