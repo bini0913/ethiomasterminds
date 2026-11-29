@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   LayoutDashboard, School, ClipboardCheck, BookOpen, Library, CalendarCheck,
   ShieldCheck, MessageSquare, ClipboardList, BarChart3, Plus, Send, Check,
-  RefreshCw, Upload,
+  RefreshCw, Upload, CalendarDays,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -10,6 +10,7 @@ import { useUser } from "@/context/UserContext";
 import { useSchoolPortal } from "@/context/SchoolPortalContext";
 import SchoolPortalShell, { SchoolNavItem } from "@/components/school/SchoolPortalShell";
 import SchoolLeadershipShortcut from "@/components/school/SchoolLeadershipShortcut";
+import SchoolStaffLeaveWorkspace from "@/components/school/SchoolStaffLeaveWorkspace";
 import SchoolCurriculumWorkspace from "@/components/school/SchoolCurriculumWorkspace";
 import {
   SchoolPageHeading, SchoolMetric, SchoolPanel, SchoolStatus, SchoolEmptyState,
@@ -30,6 +31,7 @@ const navItems: SchoolNavItem[] = [
   { id: "behavior", label: "Behavior Reports", icon: ShieldCheck },
   { id: "messages", label: "Messages", icon: MessageSquare },
   { id: "tasks", label: "Assigned Tasks", icon: ClipboardList },
+  { id: "my_leave", label: "My Leave", icon: CalendarDays },
   { id: "progress", label: "Student Progress", icon: BarChart3 },
 ];
 
@@ -809,6 +811,7 @@ export default function SchoolTeacherPortal() {
     case "behavior": content = renderBehavior(); break;
     case "messages": content = renderMessages(); break;
     case "tasks": content = renderTasks(); break;
+    case "my_leave": content = activeMembership?.id && schoolId ? <><SchoolPageHeading title="My Leave" description="Submit leave requests and follow their review status." /><SchoolStaffLeaveWorkspace schoolId={schoolId} membershipId={activeMembership.id} /></> : renderOverview(); break;
     case "progress": content = renderProgress(); break;
     default: content = renderOverview();
   }
