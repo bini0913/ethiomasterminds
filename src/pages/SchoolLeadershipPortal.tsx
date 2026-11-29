@@ -100,7 +100,7 @@ function ScopedLeadershipWorkspace() {
     if (isDivisionDirector && (can("view_students") || can("view_staff"))) items.push({ id: "notifications", label: "Notifications", icon: Bell });
     if (isDivisionDirector) items.push({ id: "sections", label: "Class Sections", icon: PanelsTopLeft });
     return items;
-  }, [appointment.permissions, isDivisionDirector]);
+  }, [appointment.permissions, isDivisionDirector, membership.school_role]);
 
   const [page, setPage] = useState<LeadershipPage>("overview");
   const [loading, setLoading] = useState(false);
