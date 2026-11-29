@@ -105,7 +105,7 @@ const UpperTierHome: React.FC = () => {
         ]);
         if (!active) return;
         if (topicResponse.error || resultResponse.error || planResponse.error || profileResponse.error) {
-          console.error("Grades 9–12 dashboard data could not be fully loaded:", topicResponse.error || resultResponse.error || planResponse.error);
+          console.error("Grades 9–12 dashboard data could not be fully loaded:", topicResponse.error || resultResponse.error || planResponse.error || profileResponse.error);
           setLoadError("Some saved learning information is temporarily unavailable. Your account data has not been changed.");
         }
         setTopics((topicResponse.data || []) as TopicRow[]);

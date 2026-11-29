@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, BrainCircuit, GraduationCap,
   LibraryBig, Loader2, Map, Sparkles, Target,
