@@ -159,3 +159,14 @@ The HR Director Finance Overview now provides a permission-gated, read-only repo
 - HR Directors receive a school-filtered notification inbox backed by the existing `notification_events` table. Read updates are restricted to the signed-in user's own notification rows.
 - Notification messages intentionally omit leave reasons, review notes and evaluation notes. Existing notification RLS remains in force; clients cannot insert notification events directly.
 - Staff tasks continue to use the existing read-only oversight workflow from Part 5. Employment contracts and document storage are not represented as complete in this stage and require a separate private-storage permission and retention design.
+
+
+## HR Director Part 8 — Secure staff document foundation
+
+- Adds the explicit `manage_staff_documents` leadership permission. The School Manager can grant or revoke it through the existing audited leadership-permission workflow, and newly provisioned HR Director appointments receive it by default.
+- Creates a dedicated private `school-hr-documents` storage bucket restricted to PDF, JPEG and PNG files up to 20 MB.
+- Adds school-scoped document metadata for employment contracts, appointment letters, qualifications and other staff records. File contents remain in private object storage; the database stores metadata and the private object path only.
+- Upload registration and archiving use guarded RPCs that verify the active HR Director appointment, Finance membership, explicit permission, staff membership school scope, file type, file size and object path.
+- Authenticated users cannot directly insert, update or delete document metadata. Storage reads require a matching registered document and the same active HR permission. Unregistered uploads can be cleaned up by an authorized HR Director.
+- Archived documents remain retained in private storage and in the metadata register; this stage does not permanently delete employment records.
+- This increment establishes and tests the secure backend boundary. The HR Director upload, preview/download and archive interface is a subsequent UI integration step; no visual-only document controls are claimed complete.
