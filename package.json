@@ -40,7 +40,8 @@
     "check:hr-director-part1": "node scripts/check-hr-director-part1.mjs",
     "check:hr-director-part2": "node scripts/check-hr-director-part2.mjs",
     "check:hr-director-part3": "node scripts/check-hr-director-part3.mjs",
-    "check:hr-director-part4": "node scripts/check-hr-director-part4.mjs"
+    "check:hr-director-part4": "node scripts/check-hr-director-part4.mjs",
+    "check:hr-director-part5": "node scripts/check-hr-director-part5.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.5.2",

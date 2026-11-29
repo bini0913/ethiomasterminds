@@ -130,3 +130,11 @@ The HR Director Finance Overview now provides a permission-gated, read-only repo
 - Staff evaluation records can be filtered by search text, evaluation type, and rating, and exported to CSV with period and recorded-date metadata.
 - Evaluation records remain read-only in HR Director. Entry and role/appointment changes continue through the School Manager-authorized workflows; this part does not add a permission bypass or backend mutation.
 - Staff tasks remain viewable through the existing manage_team_tasks appointment permission. The task assignment/verification workflow is planned for a separately audited stage so backend authority can be safely designed and tested.
+
+
+## HR Director Part 5 — Staff task oversight
+
+- The Staff Performance workspace now includes a task register over the existing school-scoped `school_staff_tasks` records.
+- HR Directors with the existing `manage_team_tasks` appointment permission can search task title, description, type and assigned staff, and filter by task lifecycle status, priority and task type.
+- The filtered task register can be exported to CSV with assignee, type, priority, status, due date and creation timestamp.
+- This is read-only oversight. Task assignment and verification remain within the existing School Manager/authorized assigner workflow because the current database trigger explicitly limits those mutations; this stage does not bypass that protection.

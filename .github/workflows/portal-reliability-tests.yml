@@ -134,6 +134,9 @@ jobs:
       - name: Verify HR Director Part 4 workforce oversight contracts
         run: npm run check:hr-director-part4
 
+      - name: Verify HR Director Part 5 staff task oversight contracts
+        run: npm run check:hr-director-part5
+
       - name: Install Supabase CLI
         uses: supabase/setup-cli@v1
         with:
