@@ -17,6 +17,8 @@ check("HR publication RPC checks active HR Director, finance membership and perm
 check("publication RPC is idempotent for already-published invoices", /IF v_invoice\.published_at IS NOT NULL THEN[\s\S]*'already_published', true/.test(migration));
 check("publication requires an active linked parent account", /school_parent_student_links link[\s\S]*parent\.school_role = 'parent'[\s\S]*parent\.status = 'active'[\s\S]*v_parent_count = 0/.test(migration));
 check("parent notification is sent only on unpublished-to-published transition", /OLD\.published_at IS NULL AND NEW\.published_at IS NOT NULL[\s\S]*INSERT INTO public\.school_parent_notifications/.test(migration));
+check("payment receipt notifications wait for invoice publication", /IF v_invoice\.published_at IS NOT NULL THEN[\s\S]*School payment recorded/.test(migration));
+check("confirmed payments recorded before publication are notified during publication", /Payments accepted before publication[\s\S]*school_fee_payments payment/.test(migration));
 check("invoice-created notification trigger is removed", /DROP TRIGGER IF EXISTS school_invoice_notify_parent ON public\.school_student_invoices/.test(migration));
 check("publication audit trigger is installed", /school_invoice_publication_audit[\s\S]*school_record_invoice_publication_audit/.test(migration));
 check("HR invoice queue returns only school-scoped invoice data and minimal student identity", /school_hr_get_invoice_publication_queue[\s\S]*WHERE invoice\.school_id = p_school_id/.test(migration));
