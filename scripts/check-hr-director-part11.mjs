@@ -19,7 +19,7 @@ check("finance portal exposes My Leave", finance.includes('id: "my_leave"') && f
 check("leadership portal exposes My Leave only to staff memberships", leadership.includes('["admin", "teacher", "finance"].includes(membership.school_role)') && leadership.includes('case "my_leave"') && leadership.includes('<SchoolStaffLeaveWorkspace'));
 check("HR Director can submit and track their own leave", hr.includes('title="My leave requests"') && hr.includes('<SchoolStaffLeaveWorkspace schoolId={schoolId} membershipId={appointment.membership_id}'));
 check("HR UI does not offer self-review controls", hr.includes('request.staff_membership_id === appointment.membership_id') && hr.includes("must be reviewed by another authorized school leader"));
-check("database blocks HR Directors from reviewing their own requests", migration.includes("v_actor.id = v_request.staff_membership_id") && migration.includes("HR Directors cannot review their own leave requests"));
+check("database blocks HR Directors from reviewing their own requests", migration.includes("own_membership.user_id=auth.uid()") && migration.includes("HR Directors cannot review their own leave requests"));
 check("database regression test covers separation of duties", test.includes("HR Directors cannot approve or reject their own leave requests"));
 check("Part 11 behavior is documented", docs.includes("HR Director Part 11 — Staff leave self-service"));
 
