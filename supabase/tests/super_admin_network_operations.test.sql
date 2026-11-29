@@ -68,10 +68,6 @@ SELECT ok(position('network_id = public.school_network_id()' IN pg_get_functiond
 SELECT ok(position('current_academic_year_count' IN pg_get_functiondef('public.super_admin_get_school_onboarding_readiness(uuid)'::regprocedure)) > 0 AND position('active_subject_count' IN pg_get_functiondef('public.super_admin_get_school_onboarding_readiness(uuid)'::regprocedure)) > 0 AND position('active_teacher_count' IN pg_get_functiondef('public.super_admin_get_school_onboarding_readiness(uuid)'::regprocedure)) > 0, 'school readiness checks current-year curriculum and active teaching coverage');
 SELECT ok(position('student_name' IN pg_get_functiondef('public.super_admin_get_school_onboarding_readiness(uuid)'::regprocedure)) = 0 AND position('student_id' IN pg_get_functiondef('public.super_admin_get_school_onboarding_readiness(uuid)'::regprocedure)) = 0 AND position('marks' IN pg_get_functiondef('public.super_admin_get_school_onboarding_readiness(uuid)'::regprocedure)) = 0, 'school readiness exposes aggregate setup indicators without student records or marks');
 
-SELECT * FROM finish();
-ROLLBACK;
-
-
 SELECT ok(to_regprocedure('public.super_admin_get_network_school_readiness()') IS NOT NULL, 'network-wide school readiness RPC exists');
 SELECT ok(has_function_privilege('authenticated', 'public.super_admin_get_network_school_readiness()', 'execute'), 'authenticated role can reach guarded network readiness');
 SELECT ok(NOT has_function_privilege('anon', 'public.super_admin_get_network_school_readiness()', 'execute'), 'anonymous role cannot read network readiness');
@@ -79,3 +75,5 @@ SELECT ok(position('_is_super_admin' IN pg_get_functiondef('public.super_admin_g
 SELECT ok(position('school_network_id' IN pg_get_functiondef('public.super_admin_get_network_school_readiness()'::regprocedure)) > 0, 'network readiness is scoped to the assigned network');
 SELECT ok(position('active_leadership_appointment_count' IN pg_get_functiondef('public.super_admin_get_network_school_readiness()'::regprocedure)) > 0 AND position('student_name' IN pg_get_functiondef('public.super_admin_get_network_school_readiness()'::regprocedure)) = 0 AND position('marks' IN pg_get_functiondef('public.super_admin_get_network_school_readiness()'::regprocedure)) = 0, 'network readiness returns aggregate setup counts without student identities or marks');
 
+SELECT * FROM finish();
+ROLLBACK;
