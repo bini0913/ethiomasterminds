@@ -203,7 +203,7 @@ export default function HRDirectorPortal() {
     const header = ["Task", "Assigned Staff", "Type", "Priority", "Status", "Due Date", "Created At"];
     const rows = filteredTasks.map((task) => [task.title, staffName(task.assigned_to_membership_id), task.task_type, task.priority, task.status, task.due_date || "", task.created_at || ""]);
     const quote = String.fromCharCode(34);
-    const cell = (value: string) => quote + value.replaceAll(quote, quote + quote) + quote;
+    const cell = (value: string) => quote + value.replace(/"/g, quote + quote) + quote;
     const csv = [header, ...rows].map((row) => row.map(cell).join(",")).join("\r\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob); const link = document.createElement("a");
