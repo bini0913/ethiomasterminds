@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(46);
+select plan(47);
 
 -- Isolated fixtures; the test transaction rolls back all inserted rows.
 -- Room and player foreign keys point at auth.users. Create deterministic users
@@ -38,12 +38,12 @@ on conflict (user_id, policy_key, policy_version) do nothing;
 insert into public.multiplayer_rooms (id, name, host_id, max_players, status, has_password)
 values
   ('a1000000-0000-4000-8000-000000000001', 'RLS public room', 'a2000000-0000-4000-8000-000000000001', 4, 'waiting', false),
-  ('a1000000-0000-4000-8000-000000000002', 'RLS private room', 'a2000000-0000-4000-8000-000000000002', 4, 'waiting', true),
+  ('b1000000-0000-4000-8000-000000000002', 'RLS private room', 'a2000000-0000-4000-8000-000000000002', 4, 'waiting', true),
   ('a1000000-0000-4000-8000-000000000003', 'RLS second public room', 'a2000000-0000-4000-8000-000000000003', 4, 'waiting', false);
 
 insert into public.multiplayer_room_secrets (room_id, password_hash)
 values (
-  'a1000000-0000-4000-8000-000000000002',
+  'b1000000-0000-4000-8000-000000000002',
   extensions.crypt(encode(extensions.digest('private-pass', 'sha256'), 'hex'), extensions.gen_salt('bf'))
 );
 
@@ -53,14 +53,14 @@ insert into public.room_players (room_id, user_id, is_ready)
 values
   ('a1000000-0000-4000-8000-000000000001', 'a2000000-0000-4000-8000-000000000001', true),
   ('a1000000-0000-4000-8000-000000000001', 'a2000000-0000-4000-8000-000000000002', true),
-  ('a1000000-0000-4000-8000-000000000002', 'a2000000-0000-4000-8000-000000000002', true),
+  ('b1000000-0000-4000-8000-000000000002', 'a2000000-0000-4000-8000-000000000002', true),
   ('a1000000-0000-4000-8000-000000000003', 'a2000000-0000-4000-8000-000000000003', true);
 alter table public.room_players enable trigger guardian_room_player_guard;
 
 insert into public.room_state (room_id, status, question_index)
 values
   ('a1000000-0000-4000-8000-000000000001', 'waiting', 0),
-  ('a1000000-0000-4000-8000-000000000002', 'waiting', 0);
+  ('b1000000-0000-4000-8000-000000000002', 'waiting', 0);
 
 -- These are historical fixture rows, not user chat submissions. The RPC/trigger
 -- behavior is covered by its dedicated tests; bypass the insert guard only here.
@@ -68,7 +68,7 @@ alter table public.room_chat_messages disable trigger guardian_room_chat_guard;
 insert into public.room_chat_messages (room_id, user_id, content)
 values
   ('a1000000-0000-4000-8000-000000000001', 'a2000000-0000-4000-8000-000000000001', 'room A message'),
-  ('a1000000-0000-4000-8000-000000000002', 'a2000000-0000-4000-8000-000000000002', 'room B message');
+  ('b1000000-0000-4000-8000-000000000002', 'a2000000-0000-4000-8000-000000000002', 'room B message');
 alter table public.room_chat_messages enable trigger guardian_room_chat_guard;
 
 insert into public.quizzes (id, created_by, title, subject, is_approved, difficulty)
@@ -113,14 +113,14 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub', 'a2000000-0000-4000-8000-000000000001', true);
 
 select is((select count(*)::integer from public.multiplayer_rooms where id = 'a1000000-0000-4000-8000-000000000001'), 1, 'member can read own room');
-select is((select count(*)::integer from public.multiplayer_rooms where id = 'a1000000-0000-4000-8000-000000000002'), 0, 'non-member cannot read private room');
-select is((select count(*)::integer from public.room_state where room_id = 'a1000000-0000-4000-8000-000000000002'), 0, 'non-member cannot read another room state');
-select is((select count(*)::integer from public.room_chat_messages where room_id = 'a1000000-0000-4000-8000-000000000002'), 0, 'non-member cannot read another room chat');
-select is((select count(*)::integer from public.room_players where room_id = 'a1000000-0000-4000-8000-000000000002'), 0, 'non-member cannot read another private room roster');
+select is((select count(*)::integer from public.multiplayer_rooms where id = 'b1000000-0000-4000-8000-000000000002'), 0, 'non-member cannot read private room');
+select is((select count(*)::integer from public.room_state where room_id = 'b1000000-0000-4000-8000-000000000002'), 0, 'non-member cannot read another room state');
+select is((select count(*)::integer from public.room_chat_messages where room_id = 'b1000000-0000-4000-8000-000000000002'), 0, 'non-member cannot read another room chat');
+select is((select count(*)::integer from public.room_players where room_id = 'b1000000-0000-4000-8000-000000000002'), 0, 'non-member cannot read another private room roster');
 select is((select count(*)::integer from public.multiplayer_rooms where id = 'a1000000-0000-4000-8000-000000000003'), 1, 'authenticated users can discover public rooms');
 select is((select count(*)::integer from public.room_players where room_id = 'a1000000-0000-4000-8000-000000000003'), 1, 'public lobby roster remains visible');
 select throws_ok(
-  'select public.multiplayer_join_room(''a1000000-0000-4000-8000-000000000002'', ''wrong-pass'')',
+  'select public.multiplayer_join_room(''b1000000-0000-4000-8000-000000000002'', ''wrong-pass'')',
   'P0001',
   'Incorrect password',
   'incorrect private-room password is rejected'
@@ -129,16 +129,22 @@ select is(public.multiplayer_join_room('a1000000-0000-4000-8000-000000000003', n
 select throws_ok(
   'select public.multiplayer_join_room_by_code(''A1000000'', ''wrong-pass'')',
   'P0001',
+  'Room code matches multiple rooms; ask the host for a direct invite',
+  'ambiguous room-code prefixes are rejected rather than joining an arbitrary room'
+);
+select throws_ok(
+  'select public.multiplayer_join_room_by_code(''B1000000'', ''wrong-pass'')',
+  'P0001',
   'Incorrect password',
   'private room code resolution still requires the correct passcode'
 );
 select is(
-  public.multiplayer_join_room_by_code('A1000000', 'private-pass'),
-  'a1000000-0000-4000-8000-000000000002'::uuid,
+  public.multiplayer_join_room_by_code('B1000000', 'private-pass'),
+  'b1000000-0000-4000-8000-000000000002'::uuid,
   'authenticated player can join a private room by code and passcode'
 );
 select is(
-  (select count(*)::integer from public.room_players where room_id = 'a1000000-0000-4000-8000-000000000002' and user_id = 'a2000000-0000-4000-8000-000000000001'),
+  (select count(*)::integer from public.room_players where room_id = 'b1000000-0000-4000-8000-000000000002' and user_id = 'a2000000-0000-4000-8000-000000000001'),
   1,
   'code-based room join records membership through the existing join RPC'
 );
@@ -174,16 +180,16 @@ where room_id = 'a1000000-0000-4000-8000-000000000001'
 
 update public.multiplayer_rooms
 set status = 'playing', game_mode = 'accuracy', started_at = clock_timestamp()
-where id = 'a1000000-0000-4000-8000-000000000002';
+where id = 'b1000000-0000-4000-8000-000000000002';
 -- Add the second test-only player while bypassing the user-facing join guard.
 alter table public.room_players disable trigger guardian_room_player_guard;
 insert into public.room_players (room_id, user_id, is_ready, completed_at)
-values ('a1000000-0000-4000-8000-000000000002',
+values ('b1000000-0000-4000-8000-000000000002',
         'a2000000-0000-4000-8000-000000000001', true, null);
 alter table public.room_players enable trigger guardian_room_player_guard;
 update public.room_players
 set completed_at = clock_timestamp() - interval '6 seconds'
-where room_id = 'a1000000-0000-4000-8000-000000000002'
+where room_id = 'b1000000-0000-4000-8000-000000000002'
   and user_id = 'a2000000-0000-4000-8000-000000000002';
 
 -- User 2 blocks user 1. The two fixture users already share room 1, and user 2
@@ -195,13 +201,13 @@ values ('a2000000-0000-4000-8000-000000000002', 'a2000000-0000-4000-8000-0000000
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'a2000000-0000-4000-8000-000000000001', true);
 select throws_ok(
-  'select public.multiplayer_join_room(''a1000000-0000-4000-8000-000000000002'', ''private-pass'')',
+  'select public.multiplayer_join_room(''b1000000-0000-4000-8000-000000000002'', ''private-pass'')',
   'P0001',
   'This room contains someone you cannot interact with',
   'blocked users cannot join a room containing the other account'
 );
 select throws_ok(
-  'select public.multiplayer_ensure_membership(''a1000000-0000-4000-8000-000000000002'')',
+  'select public.multiplayer_ensure_membership(''b1000000-0000-4000-8000-000000000002'')',
   'P0001',
   'This room contains someone you cannot interact with',
   'blocked users cannot restore membership in a room containing the other account'
@@ -253,7 +259,7 @@ select throws_ok(
 );
 
 select set_config('request.jwt.claim.sub', 'a2000000-0000-4000-8000-000000000002', true);
-select is(public.multiplayer_finish_game('a1000000-0000-4000-8000-000000000002'), false, 'one finished player cannot end an accuracy match while another player remains');
+select is(public.multiplayer_finish_game('b1000000-0000-4000-8000-000000000002'), false, 'one finished player cannot end an accuracy match while another player remains');
 
 select set_config('request.jwt.claim.sub', 'a2000000-0000-4000-8000-000000000001', true);
 select ok(not exists (
