@@ -1,0 +1,117 @@
+.study-mode-page {
+  --study-surface: hsl(var(--card) / .82);
+  background-image: radial-gradient(ellipse at 50% -14rem, hsl(var(--primary) / .09), transparent 42rem);
+}
+
+.study-mode-shell { max-width: 82rem; }
+.study-mode-header { min-height: 5rem; }
+.study-mode-eyebrow { letter-spacing: .18em; }
+.study-live-pill {
+  border-color: hsl(var(--primary) / .16);
+  background: hsl(var(--primary) / .07);
+  color: hsl(var(--foreground) / .84);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+.study-focus-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-color: hsl(var(--border) / .65);
+  background: linear-gradient(155deg, hsl(var(--card) / .96), hsl(var(--card) / .78) 62%, hsl(var(--primary) / .035));
+  box-shadow: 0 16px 48px hsl(var(--foreground) / .055), 0 1px 0 hsl(0 0% 100% / .45) inset;
+  -webkit-backdrop-filter: blur(18px) saturate(125%);
+  backdrop-filter: blur(18px) saturate(125%);
+}
+.study-mode-presets {
+  padding: .28rem;
+  border: 1px solid hsl(var(--border) / .58);
+  border-radius: 1rem;
+  background: hsl(var(--muted) / .48);
+}
+.study-mode-preset {
+  min-height: 3.3rem;
+  border: 1px solid transparent;
+  border-radius: .78rem;
+  background: transparent;
+  box-shadow: none;
+}
+.study-mode-preset[aria-pressed="true"] {
+  border-color: hsl(var(--border) / .45);
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  box-shadow: 0 2px 8px hsl(var(--foreground) / .08), 0 1px 1px hsl(0 0% 100% / .55) inset;
+}
+.study-timer-stage { max-width: 19rem; }
+.study-timer-ring { overflow: visible; filter: drop-shadow(0 7px 14px hsl(var(--primary) / .12)); }
+.study-timer-readout { letter-spacing: -.075em; font-variant-numeric: tabular-nums lining-nums; }
+.study-mode-actions button { min-height: 3.5rem; border-radius: 1.15rem; box-shadow: 0 8px 18px hsl(var(--foreground) / .08); }
+.study-working-on {
+  border-color: hsl(var(--border) / .58);
+  background: hsl(var(--background) / .52);
+}
+.study-working-on select,
+.study-mode-aside select {
+  border-color: hsl(var(--border) / .72);
+  background-color: hsl(var(--card));
+}
+.study-timer-settings {
+  border-color: hsl(var(--border) / .52);
+  background: hsl(var(--background) / .34);
+}
+.study-timer-settings summary { min-height: 2.25rem; display: flex; align-items: center; }
+.study-stats-grid { gap: .7rem; }
+.study-stat-card {
+  border-color: hsl(var(--border) / .48);
+  background: hsl(var(--card) / .72);
+  box-shadow: 0 5px 16px hsl(var(--foreground) / .035);
+  transition: transform 180ms ease, background-color 180ms ease;
+}
+.study-share-panel {
+  border-color: hsl(var(--primary) / .16);
+  background: linear-gradient(110deg, hsl(var(--primary) / .075), hsl(var(--card) / .7));
+}
+.study-panel {
+  border-color: hsl(var(--border) / .55);
+  background: var(--study-surface);
+  box-shadow: 0 8px 24px hsl(var(--foreground) / .045), 0 1px 0 hsl(0 0% 100% / .36) inset;
+  -webkit-backdrop-filter: blur(16px) saturate(120%);
+  backdrop-filter: blur(16px) saturate(120%);
+}
+.study-panel h2 { font-size: 1.08rem; letter-spacing: -.025em; }
+.study-task-row { min-height: 2.8rem; transition: background-color 160ms ease; }
+.study-mode-aside input:not([type="checkbox"]) { min-width: 0; }
+
+@media (hover: hover) and (pointer: fine) {
+  .study-stat-card:hover { transform: translateY(-2px); background: hsl(var(--card)); }
+}
+
+@media (max-width: 639px) {
+  .study-mode-shell { padding-top: 1.25rem; }
+  .study-mode-header { align-items: flex-start; margin-bottom: 1.25rem; gap: .75rem; }
+  .study-mode-header h1 { font-size: 1.85rem; }
+  .study-mode-header > div:first-child > p:last-child { max-width: 17rem; }
+  .study-live-pill { padding: .38rem .68rem; font-size: .72rem; }
+  .study-mode-layout { gap: 1rem; }
+  .study-mode-layout main { gap: 1rem; }
+  .study-focus-card { border-radius: 1.7rem; padding: 1rem; }
+  .study-mode-presets { margin-bottom: 1.1rem; }
+  .study-mode-preset { min-height: 3rem; padding-inline: .25rem; }
+  .study-mode-preset > span:first-child { font-size: .77rem; }
+  .study-mode-preset > span:last-child { font-size: .67rem; }
+  .study-timer-stage { max-width: min(72vw, 17.5rem); }
+  .study-timer-readout { font-size: clamp(2.7rem, 12vw, 3.45rem); }
+  .study-mode-actions { margin-top: 1rem; gap: .6rem; }
+  .study-mode-actions button { min-height: 3.25rem; font-size: .92rem; }
+  .study-working-on { margin-top: 1rem; padding: .75rem; }
+  .study-stats-grid { gap: .55rem; }
+  .study-stat-card { border-radius: 1rem; padding: .8rem; }
+  .study-stat-card > p:first-of-type { font-size: 1.35rem; }
+  .study-panel { border-radius: 1.5rem; padding: 1rem; }
+  .study-mode-aside { display: grid; gap: 1rem; }
+  .study-mode-aside > section { min-width: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .study-stat-card, .study-task-row { transition: none; }
+}

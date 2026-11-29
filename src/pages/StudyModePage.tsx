@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import StudyCallBar from "@/components/study/StudyCallBar";
 import StudyLeaderboard from "@/components/study/StudyLeaderboard";
 import StudyShareCard from "@/components/study/StudyShareCard";
+import "./StudyModePage.css";
 import { useUser } from "@/context/UserContext";
 import { getUserTier } from "@/lib/getUserTier";
 import { useCommunityTerms } from "@/context/CommunityTermsContext";
@@ -677,16 +678,16 @@ const StudyModePage: React.FC = () => {
   const R = 54, C = 2 * Math.PI * R;
 
   return (
-    <div className={`${upperStudent ? "tier-upper " : "tier-middle "}min-h-screen bg-background text-foreground pb-[calc(6rem+env(safe-area-inset-bottom))]`}>
-      <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:py-8">
-        <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
+    <div className={`study-mode-page ${upperStudent ? "tier-upper " : "tier-middle "}min-h-screen bg-background text-foreground pb-[calc(6rem+env(safe-area-inset-bottom))]`}>
+      <div className="study-mode-shell mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:py-8">
+        <header className="study-mode-header mb-5 flex flex-wrap items-end justify-between gap-3">
           <div>
             {upperStudent && <Link to="/" className="mb-2 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" /> Home</Link>}
-            {!upperStudent && <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-primary">Focus studio</p>}
+            <p className="study-mode-eyebrow mb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-primary">Your focus space</p>
             <h1 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl">Study Mode</h1>
-            <p className="mt-1 text-sm text-muted-foreground">One task. One timer. Earn XP for every focused minute.</p>
+            <p className="mt-1 text-sm text-muted-foreground">One task at a time. Make this session count.</p>
           </div>
-          <div className="flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-sm font-semibold">
+          <div className="study-live-pill flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-sm font-semibold">
             <span className="relative flex h-2.5 w-2.5"><span className={`absolute inline-flex h-full w-full rounded-full bg-primary opacity-60 ${liveStatuses.length ? "animate-ping" : ""}`} /><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-primary" /></span>
             {liveStatuses.length} studying now
           </div>
@@ -702,16 +703,16 @@ const StudyModePage: React.FC = () => {
           </div>
         )}
 
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="study-mode-layout grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
           <main className="space-y-5">
-            <section className="rounded-3xl border border-primary/15 bg-gradient-to-br from-primary/10 via-card to-accent/10 p-5 shadow-sm sm:p-8">
-              <div className="mx-auto mb-6 grid max-w-md grid-cols-3 gap-2" role="group" aria-label="Session length">
+            <section className="study-focus-card rounded-3xl border border-primary/15 bg-gradient-to-br from-primary/10 via-card to-accent/10 p-5 shadow-sm sm:p-8">
+              <div className="study-mode-presets mx-auto mb-6 grid max-w-md grid-cols-3 gap-2" role="group" aria-label="Session length">
                 {presets.map(([m, min, label, sub]) => {
                   const on = mode === m && studyMinutes === min;
                   return (
                     <button key={label} type="button" disabled={!editableTimer} aria-pressed={on}
                       onClick={() => { setMode(m); void updateStudyMinutes(min); }}
-                      className={`rounded-2xl border-2 border-b-4 px-2 py-2.5 text-center transition-all active:translate-y-0.5 active:border-b-2 disabled:opacity-50 ${on ? "border-primary bg-primary/10 text-primary" : "border-border bg-background text-foreground hover:bg-muted"}`}>
+                      className={`study-mode-preset rounded-2xl border-2 border-b-4 px-2 py-2.5 text-center transition-all active:translate-y-0.5 active:border-b-2 disabled:opacity-50 ${on ? "border-primary bg-primary/10 text-primary" : "border-border bg-background text-foreground hover:bg-muted"}`}>
                       <span className="block text-sm font-bold">{label}</span>
                       <span className="block text-xs opacity-70">{sub}</span>
                     </button>
@@ -719,20 +720,20 @@ const StudyModePage: React.FC = () => {
                 })}
               </div>
 
-              <div className="relative mx-auto aspect-square w-full max-w-[18rem] sm:max-w-[20rem]">
-                <svg className="h-full w-full -rotate-90" viewBox="0 0 120 120" aria-hidden="true">
+              <div className="study-timer-stage relative mx-auto aspect-square w-full max-w-[18rem] sm:max-w-[20rem]">
+                <svg className="study-timer-ring h-full w-full -rotate-90" viewBox="0 0 120 120" aria-hidden="true">
                   <circle cx="60" cy="60" r={R} stroke="hsl(var(--muted))" strokeWidth="9" fill="none" />
                   <circle cx="60" cy="60" r={R} stroke={ringColor} strokeWidth="9" fill="none" strokeLinecap="round"
                     strokeDasharray={C} strokeDashoffset={C - (C * progressPercent) / 100} className="transition-[stroke-dashoffset] duration-1000 ease-linear" />
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
                   <span className={`mb-1 rounded-full px-3 py-0.5 text-xs font-bold uppercase tracking-wider ${isBreak ? "bg-accent text-accent-foreground" : "bg-primary/10 text-primary"}`}>{stateLabel}</span>
-                  <span className="text-5xl font-extrabold tabular-nums tracking-tight sm:text-6xl" aria-live="polite">{formatSeconds(countdownSeconds)}</span>
+                  <span className="study-timer-readout text-5xl font-extrabold tabular-nums tracking-tight sm:text-6xl" aria-live="polite">{formatSeconds(countdownSeconds)}</span>
                   <span className="mt-1 text-xs text-muted-foreground">{Math.round(progressPercent)}% complete</span>
                 </div>
               </div>
 
-              <div className="mx-auto mt-6 flex max-w-md items-center justify-center gap-3">
+              <div className="study-mode-actions mx-auto mt-6 flex max-w-md items-center justify-center gap-3">
                 {!activeSession ? (
                   <>
                     <Button variant="outline" size="icon" className="h-12 w-12 rounded-2xl" onClick={resetTimer} aria-label="Reset timer"><RotateCcw className="h-5 w-5" /></Button>
@@ -752,7 +753,7 @@ const StudyModePage: React.FC = () => {
                 )}
               </div>
 
-              <div className="mx-auto mt-5 max-w-md rounded-2xl border border-border/70 bg-card/70 p-3">
+              <div className="study-working-on mx-auto mt-5 max-w-md rounded-2xl border border-border/70 bg-card/70 p-3">
                 <label className="mb-1 block text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground" htmlFor="sm-task">Working on</label>
                 <select id="sm-task" value={selectedTaskId} onChange={(e) => setSelectedTaskId(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm font-medium">
                   <option value="">No task selected</option>
@@ -761,7 +762,7 @@ const StudyModePage: React.FC = () => {
                 {selectedTaskId && <label className="mt-2 flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" checked={markTaskOnComplete} onChange={(e) => setMarkTaskOnComplete(e.target.checked)} /> Tick this task off when I finish</label>}
               </div>
 
-              <details className="mx-auto mt-4 max-w-md rounded-xl border border-border/70 bg-card/60 px-3 py-2 text-sm">
+              <details className="study-timer-settings mx-auto mt-4 max-w-md rounded-xl border border-border/70 bg-card/60 px-3 py-2 text-sm">
                 <summary className="cursor-pointer select-none font-semibold text-muted-foreground">Custom timer settings</summary>
                 <div className="mt-3 grid grid-cols-2 gap-3">
                   {([["Study (min)", studyMinutes, updateStudyMinutes, false], ["Break (min)", breakMinutes, updateBreakMinutes, mode === "deep"]] as const).map(([label, val, fn, off]) => (
@@ -782,9 +783,9 @@ const StudyModePage: React.FC = () => {
               </details>
             </section>
 
-            <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <section className="study-stats-grid grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Study statistics">
               {stats.map(({ label, value, icon: Icon }) => (
-                <div key={label} className="rounded-2xl border border-border/80 bg-card p-4 shadow-sm">
+                <div key={label} className="study-stat-card rounded-2xl border border-border/80 bg-card p-4 shadow-sm">
                   <Icon className="mb-2 h-5 w-5 text-primary" />
                   <p className="text-2xl font-extrabold tabular-nums">{value}</p>
                   <p className="text-xs font-medium text-muted-foreground">{label}</p>
@@ -792,7 +793,7 @@ const StudyModePage: React.FC = () => {
               ))}
             </section>
 
-            <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/20 bg-primary/5 p-4">
+            <section className="study-share-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/20 bg-primary/5 p-4">
               <div>
                 <p className="font-bold">Share your progress</p>
                 <p className="text-sm text-muted-foreground">Make a story card with today's study stats.</p>
@@ -803,8 +804,8 @@ const StudyModePage: React.FC = () => {
             <div className="hidden lg:block"><StudyLeaderboard /></div>
           </main>
 
-          <aside className="space-y-5 lg:sticky lg:top-20 lg:self-start">
-            <section className="rounded-3xl border border-border/80 bg-card p-4 shadow-sm sm:p-5">
+          <aside className="study-mode-aside space-y-5 lg:sticky lg:top-20 lg:self-start">
+            <section className="study-panel rounded-3xl border border-border/80 bg-card p-4 shadow-sm sm:p-5">
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="flex items-center gap-2 font-bold"><Check className="h-5 w-5 text-primary" /> Tasks</h2>
                 <span className="text-xs font-semibold text-muted-foreground">{doneTasks}/{tasks.length} done</span>
@@ -816,7 +817,7 @@ const StudyModePage: React.FC = () => {
               <ul className="max-h-72 space-y-1.5 overflow-auto">
                 {tasks.length === 0 && <li className="py-6 text-center text-sm text-muted-foreground">Add what you want to finish today.</li>}
                 {tasks.map((task) => (
-                  <li key={task.id} className="group flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-muted/60">
+                  <li key={task.id} className="study-task-row group flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-muted/60">
                     <button type="button" onClick={() => void toggleTask(task)} aria-label={task.completed ? "Mark not done" : "Mark done"}
                       className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 transition-colors ${task.completed ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>
                       {task.completed && <Check className="h-3.5 w-3.5" />}
@@ -828,7 +829,7 @@ const StudyModePage: React.FC = () => {
               </ul>
             </section>
 
-            <section className="rounded-3xl border border-border/80 bg-card p-4 shadow-sm sm:p-5">
+            <section className="study-panel rounded-3xl border border-border/80 bg-card p-4 shadow-sm sm:p-5">
               <h2 className="mb-3 flex items-center gap-2 font-bold"><Users className="h-5 w-5 text-primary" /> Study room</h2>
               <StudyCallBar />
               <div className="mt-3 flex flex-wrap gap-1.5">
@@ -841,7 +842,7 @@ const StudyModePage: React.FC = () => {
               </div>
             </section>
 
-            <section className="rounded-3xl border border-border/80 bg-card p-4 shadow-sm sm:p-5">
+            <section className="study-panel rounded-3xl border border-border/80 bg-card p-4 shadow-sm sm:p-5">
               <h2 className="mb-3 flex items-center gap-2 font-bold"><Trophy className="h-5 w-5 text-primary" /> Study challenges</h2>
               <form className="mb-2 flex gap-2" onSubmit={(e) => { e.preventDefault(); void createCompetition(); }}>
                 <Input value={competitionName} onChange={(e) => setCompetitionName(e.target.value)} placeholder="Challenge name" className="h-11 rounded-xl" />
