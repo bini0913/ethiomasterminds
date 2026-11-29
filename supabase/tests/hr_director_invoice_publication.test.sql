@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(13);
+SELECT plan(14);
 
 SELECT has_column('public', 'school_student_invoices', 'published_at', 'invoices track publication timestamp');
 SELECT has_column('public', 'school_student_invoices', 'published_by', 'invoices track publishing HR Director');
@@ -30,6 +30,7 @@ SELECT ok(EXISTS (
 ), 'invoice publication is recorded in finance audit history');
 SELECT ok(position('published_at IS NOT NULL' in pg_get_functiondef('public.school_can_view_invoice(uuid)'::regprocedure)) > 0, 'parent invoice access requires publication');
 SELECT ok(position('published_at IS NOT NULL' in pg_get_functiondef('public.school_can_view_payment(uuid)'::regprocedure)) > 0, 'parent payment and receipt access requires published invoice');
+SELECT ok(position('v_invoice.published_at IS NOT NULL' in pg_get_functiondef('public.school_notify_parent_payment_recorded()'::regprocedure)) > 0, 'payment receipt notifications wait until invoice publication');
 
 SELECT * FROM finish();
 ROLLBACK;
