@@ -8,6 +8,7 @@ const migration = read("supabase/migrations/20261129260000_super_admin_network_s
 const tests = read("supabase/tests/super_admin_network_operations.test.sql");
 const docs = read("docs/portals/super-admin-workflows.md");
 const workflow = read(".github/workflows/portal-reliability-tests.yml");
+const migrationSql = migration.replace(/--[^\\n]*/g, "").replace(/\\/\\*[\\s\\S]*?\\*\\//g, "");
 const failures = [];
 const check = (label, condition) => { if (!condition) failures.push(label); };
 
@@ -19,7 +20,7 @@ check("the workspace exports a network readiness CSV", portal.includes("master-m
 check("the readiness UI states the core criteria and informational leadership boundary", portal.includes("exactly one current academic year") && portal.includes("Leadership coverage is informational"));
 check("the RPC independently requires Super Admin", migration.includes("IF NOT public._is_super_admin()"));
 check("the RPC is restricted to the assigned network", migration.includes("s.network_id = public.school_network_id()"));
-check("the RPC returns only aggregate school setup fields", migration.includes("RETURNS TABLE") && migration.includes("active_leadership_appointment_count") && !/student_name|student_id|marks|private_note/i.test(migration));
+check("the RPC returns only aggregate school setup fields", migrationSql.includes("RETURNS TABLE") && migrationSql.includes("active_leadership_appointment_count") && !/student_name|student_id|marks|private_note/i.test(migrationSql));
 check("the RPC uses the same core-ready criteria as selected-school readiness", ["manager_count > 0", "current_year_count = 1", "section_count > 0", "subject_count > 0", "teacher_count > 0"].every((term) => migration.includes(term)));
 check("the RPC is not executable by anon", migration.includes("FROM PUBLIC, anon") && migration.includes("TO authenticated"));
 check("SQL tests cover RPC existence, grants, role, network scope, and privacy", tests.includes("network-wide school readiness RPC exists") && tests.includes("network readiness requires Super Admin") && tests.includes("network readiness is scoped to the assigned network") && tests.includes("without student identities or marks"));
