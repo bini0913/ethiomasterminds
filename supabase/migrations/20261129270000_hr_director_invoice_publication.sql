@@ -12,6 +12,29 @@ WHERE published_at IS NULL;
 CREATE INDEX IF NOT EXISTS school_student_invoices_publication_idx
   ON public.school_student_invoices(school_id, published_at, created_at DESC);
 
+CREATE OR REPLACE FUNCTION public.school_hr_director_has_finance_permission(p_school_id uuid)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $hr_finance_access$
+  SELECT auth.uid() IS NOT NULL AND EXISTS (
+    SELECT 1
+    FROM public.school_leadership_appointments appointment
+    JOIN public.school_memberships leader
+      ON leader.id = appointment.membership_id
+     AND leader.school_id = appointment.school_id
+    WHERE appointment.school_id = p_school_id
+      AND appointment.position = 'hr_director'
+      AND appointment.status = 'active'
+      AND appointment.start_date <= CURRENT_DATE
+      AND (appointment.end_date IS NULL OR appointment.end_date >= CURRENT_DATE)
+      AND leader.user_id = auth.uid()
+      AND leader.school_role = 'finance'
+      AND leader.status = 'active'
+      AND 'view_finance_summary' = ANY(appointment.permissions)
+  );
+$hr_finance_access$;
+
 CREATE OR REPLACE FUNCTION public.school_can_view_school_finance(p_school_id uuid)
 RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER
@@ -20,7 +43,7 @@ AS $$
   SELECT public._is_extreme_admin()
     OR public.is_school_manager_or_admin(p_school_id)
     OR public.school_is_finance(p_school_id)
-    OR public.school_leadership_has_permission(p_school_id, 'view_finance_summary');
+    OR public.school_hr_director_has_finance_permission(p_school_id);
 $$;
 
 CREATE OR REPLACE FUNCTION public.school_can_view_invoice(p_invoice_id uuid)
@@ -37,7 +60,7 @@ AS $$
         public._is_extreme_admin()
         OR public.is_school_manager_or_admin(invoice.school_id)
         OR public.school_is_finance(invoice.school_id)
-        OR public.school_leadership_has_permission(invoice.school_id, 'view_finance_summary')
+        OR public.school_hr_director_has_finance_permission(invoice.school_id)
         OR (
           invoice.published_at IS NOT NULL
           AND EXISTS (
@@ -70,7 +93,7 @@ AS $$
         public._is_extreme_admin()
         OR public.is_school_manager_or_admin(payment.school_id)
         OR public.school_is_finance(payment.school_id)
-        OR public.school_leadership_has_permission(payment.school_id, 'view_finance_summary')
+        OR public.school_hr_director_has_finance_permission(payment.school_id)
         OR (
           invoice.published_at IS NOT NULL
           AND EXISTS (
@@ -315,7 +338,7 @@ USING (
   public._is_extreme_admin()
   OR public.is_school_manager_or_admin(school_id)
   OR public.school_is_finance(school_id)
-  OR public.school_leadership_has_permission(school_id, 'view_finance_summary')
+  OR public.school_hr_director_has_finance_permission(school_id)
 );
 
 CREATE OR REPLACE FUNCTION public.school_hr_get_invoice_publication_queue(p_school_id uuid)
@@ -376,6 +399,8 @@ BEGIN
   LIMIT 1000;
 END;
 $hr_queue$;
+REVOKE ALL ON FUNCTION public.school_hr_director_has_finance_permission(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.school_hr_director_has_finance_permission(uuid) TO authenticated;
 REVOKE ALL ON FUNCTION public.school_notify_parent_payment_recorded() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.school_notify_parent_invoice_published() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.school_record_invoice_publication_audit() FROM PUBLIC, anon, authenticated;
