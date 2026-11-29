@@ -10,7 +10,7 @@ ALTER TABLE public.school_leadership_appointments
     'view_academics', 'review_assessments', 'review_results', 'view_curriculum',
     'manage_team_tasks', 'assign_team_tasks', 'view_reports', 'publish_announcements',
     'view_discipline', 'review_discipline', 'view_finance_summary', 'view_staff_evaluations',
-    'manage_meetings', 'manage_staff_attendance', 'review_staff_leave'
+    'manage_meetings', 'view_app_analytics', 'manage_staff_attendance', 'review_staff_leave'
   ]::text[]);
 
 CREATE OR REPLACE FUNCTION public.school_appoint_leader(p_target_membership_id uuid, p_position text, p_division_scope text DEFAULT NULL::text, p_team_name text DEFAULT NULL::text, p_permissions text[] DEFAULT ARRAY[]::text[], p_start_date date DEFAULT CURRENT_DATE, p_end_date date DEFAULT NULL::date)
@@ -27,7 +27,7 @@ DECLARE
     'view_students', 'view_staff', 'view_attendance', 'review_attendance',
     'view_academics', 'review_assessments', 'review_results', 'view_curriculum',
     'manage_team_tasks', 'assign_team_tasks', 'view_reports', 'publish_announcements',
-    'view_discipline', 'review_discipline', 'view_finance_summary', 'view_staff_evaluations', 'manage_meetings', 'manage_staff_attendance', 'review_staff_leave'
+    'view_discipline', 'review_discipline', 'view_finance_summary', 'view_staff_evaluations', 'manage_meetings', 'view_app_analytics', 'manage_staff_attendance', 'review_staff_leave'
   ]::text[];
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Not authenticated'; END IF;
@@ -100,7 +100,7 @@ BEGIN
     COALESCE(p_permissions, ARRAY[]::text[]) <@ ARRAY[
       'view_students', 'view_staff', 'view_attendance', 'view_academics',
       'review_assessments', 'review_results', 'view_curriculum',
-      'view_reports', 'publish_announcements', 'manage_meetings', 'manage_staff_attendance', 'review_staff_leave'
+      'view_reports', 'publish_announcements', 'manage_meetings', 'view_app_analytics'
     ]::text[]
   ) THEN
     RAISE EXCEPTION 'Academic Director permissions are limited to school-wide academic oversight';
@@ -163,7 +163,7 @@ BEGIN
   LIMIT 1;
   IF v_actor.id IS NULL THEN RAISE EXCEPTION 'Only the School Manager can change leadership permissions'; END IF;
   IF v_appointment.position = 'main_director' THEN
-    RAISE EXCEPTION 'The Main Director retains the full School Admin authority; suspend or end the appointment to revoke access';
+    RAISE EXCEPTION 'Legacy Main Director appointments are retired; suspend or end the appointment to revoke access';
   END IF;
   IF v_appointment.status = 'ended' THEN
     RAISE EXCEPTION 'Ended appointments are historical; create a new appointment to change permissions';
