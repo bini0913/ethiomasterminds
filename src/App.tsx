@@ -5,6 +5,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Routes, Route, useLocation, useNavigate } from "react-router-dom";
+import { shouldUseMobilePageStyle } from "@/lib/mobilePageStyle";
 const Index = lazy(() => import("./pages/Index"));
 const Quiz = lazy(() => import("./pages/Quiz"));
 const QuizFilter = lazy(() => import("./pages/QuizFilter"));
@@ -279,7 +280,12 @@ const AppChrome = ({ children }: { children: React.ReactNode }) => {
           </button>
         </div>
       </header>}
-      <div className={`${showBottomNav && !isHome ? "pb-[calc(5.5rem+env(safe-area-inset-bottom))]" + (isUpperStudent ? " lg:pb-0" : "") : ""}`}>{children}</div>
+      <div
+        className={`${showBottomNav && !isHome ? "pb-[calc(5.5rem+env(safe-area-inset-bottom))]" + (isUpperStudent ? " lg:pb-0" : "") : ""}`}
+        data-mobile-app-page={shouldUseMobilePageStyle(location.pathname) ? "true" : undefined}
+      >
+        {children}
+      </div>
       {showBottomNav && <div className={isUpperStudent ? "lg:hidden" : ""}><StudentBottomNav /></div>}
       </div>
     </div>

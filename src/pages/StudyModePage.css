@@ -87,14 +87,14 @@
 }
 
 @media (max-width: 639px) {
-  .study-mode-shell { padding-top: 1.25rem; }
-  .study-mode-header { align-items: flex-start; margin-bottom: 1.25rem; gap: .75rem; }
+  .study-mode-shell { padding-top: .65rem; }
+  .study-mode-header { align-items: flex-start; margin-bottom: .75rem; gap: .75rem; }
   .study-mode-header h1 { font-size: 1.85rem; }
   .study-mode-header > div:first-child > p:last-child { max-width: 17rem; }
   .study-live-pill { padding: .38rem .68rem; font-size: .72rem; }
-  .study-mode-layout { gap: 1rem; }
-  .study-mode-layout main { gap: 1rem; }
-  .study-focus-card { border-radius: 1.7rem; padding: 1rem; }
+  .study-mode-layout { gap: .75rem; }
+  .study-mode-layout main { gap: .75rem; }
+  .study-focus-card { border-radius: 1.3rem; padding: .875rem; }
   .study-mode-presets { margin-bottom: 1.1rem; }
   .study-mode-preset { min-height: 3rem; padding-inline: .25rem; }
   .study-mode-preset > span:first-child { font-size: .77rem; }
@@ -105,10 +105,10 @@
   .study-mode-actions button { min-height: 3.25rem; font-size: .92rem; }
   .study-working-on { margin-top: 1rem; padding: .75rem; }
   .study-stats-grid { gap: .55rem; }
-  .study-stat-card { border-radius: 1rem; padding: .8rem; }
+  .study-stat-card { border: 0; border-radius: .75rem; padding: .45rem .3rem; background: transparent; box-shadow: none; }
   .study-stat-card > p:first-of-type { font-size: 1.35rem; }
-  .study-panel { border-radius: 1.5rem; padding: 1rem; }
-  .study-mode-aside { display: grid; gap: 1rem; }
+  .study-panel { border: 0; border-radius: 0; padding: .75rem 0; background: transparent; box-shadow: none; }
+  .study-mode-aside { display: grid; gap: .5rem; }
   .study-mode-aside > section { min-width: 0; }
 }
 

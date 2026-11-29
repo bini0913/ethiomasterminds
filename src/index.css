@@ -979,3 +979,102 @@
 @media (prefers-reduced-motion: no-preference) {
   .glass-nav-item, .glass-nav-dock button { transition-timing-function: cubic-bezier(.2,.8,.2,1); }
 }
+
+
+/* A calmer, more native-feeling phone layout for feature pages (not home/dashboard). */
+@media (max-width: 639px) {
+  [data-mobile-app-page="true"] {
+    min-width: 0;
+  }
+
+  [data-mobile-app-page="true"] [data-slot="card"] {
+    min-width: 0;
+    border-radius: 1rem;
+    box-shadow: none;
+  }
+
+  [data-mobile-app-page="true"] [data-slot="card-header"] {
+    padding: 1rem 1rem .625rem;
+  }
+
+  [data-mobile-app-page="true"] [data-slot="card-content"] {
+    padding: 0 1rem 1rem;
+  }
+
+  [data-mobile-app-page="true"] [data-slot="card-footer"] {
+    padding: 0 1rem 1rem;
+  }
+
+  /* Nested default cards become simple content groups; purposeful selectable cards remain intact. */
+  [data-mobile-app-page="true"] [data-slot="card"] [data-slot="card"][data-variant="default"]:not([data-mobile-interactive="true"]):not(:has(a, button, [role="button"], input, select, textarea, [tabindex])) {
+    border-color: transparent;
+    border-radius: .65rem;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  [data-mobile-app-page="true"] :where([class*="rounded-"][class*="border"][class*="bg-card"]) :where([class*="rounded-"][class*="border"][class*="bg-card"]:not(:has(a, button, [role="button"], input, select, textarea, [tabindex]))) {
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  [data-mobile-app-page="true"] :where([class~="space-y-6"], [class~="space-y-8"]) > :not([hidden]) ~ :not([hidden]) {
+    margin-top: .875rem;
+  }
+
+  [data-mobile-app-page="true"] :where([class~="gap-6"], [class~="gap-8"]) {
+    gap: .875rem;
+  }
+
+  [data-mobile-app-page="true"] :where([class~="gap-y-6"], [class~="gap-y-8"]) {
+    row-gap: .875rem;
+  }
+}
+
+@media (max-width: 639px) {
+  [data-mobile-app-page="true"] [data-slot="card"][data-variant="default"]:not([data-mobile-interactive="true"]):not(:has(a, button, [role="button"])) {
+    border-color: transparent;
+    border-radius: .75rem;
+    background: transparent;
+    box-shadow: none;
+  }
+}
+
+
+@media (max-width: 639px) {
+  [data-mobile-app-page="true"] :where([class~="space-y-4"], [class~="space-y-5"], [class~="space-y-6"], [class~="space-y-8"]) > :not([hidden]) ~ :not([hidden]) {
+    margin-top: .875rem;
+  }
+
+  [data-mobile-app-page="true"] :where([class~="gap-4"], [class~="gap-5"], [class~="gap-6"], [class~="gap-8"]) {
+    gap: .875rem;
+  }
+
+  [data-mobile-app-page="true"] :where([class~="gap-y-4"], [class~="gap-y-5"], [class~="gap-y-6"], [class~="gap-y-8"]) {
+    row-gap: .875rem;
+  }
+
+  [data-mobile-app-page="true"] .multiplayer-page-main {
+    padding: .75rem;
+  }
+
+  [data-mobile-app-page="true"] .multiplayer-hero {
+    border-radius: 1.25rem;
+    padding: 1rem;
+    box-shadow: none;
+  }
+
+  [data-mobile-app-page="true"] .multiplayer-mode-tile {
+    min-height: 7rem;
+    border-width: 0;
+    border-radius: 1rem;
+    background: hsl(var(--card) / .56);
+    padding: .75rem;
+    box-shadow: none;
+  }
+
+  [data-mobile-app-page="true"] .multiplayer-mode-tile > div:first-child {
+    margin-bottom: .5rem;
+  }
+}

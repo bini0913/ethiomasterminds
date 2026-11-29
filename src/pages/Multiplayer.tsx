@@ -348,10 +348,10 @@ const Multiplayer: React.FC = () => {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6 sm:py-7">
+      <main className="multiplayer-page-main mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6 sm:py-7">
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
           <section className="min-w-0 space-y-5 lg:col-span-8">
-            <div className="relative overflow-hidden rounded-3xl border border-emerald-200/15 bg-gradient-to-br from-[#10271d] via-[#0b1b14] to-[#182519] p-5 shadow-xl shadow-black/20 sm:p-7">
+            <div className="multiplayer-hero relative overflow-hidden rounded-3xl border border-emerald-200/15 bg-gradient-to-br from-[#10271d] via-[#0b1b14] to-[#182519] p-5 shadow-xl shadow-black/20 sm:p-7">
               <div className="pointer-events-none absolute -right-12 -top-16 h-56 w-56 rounded-full bg-emerald-300/10 blur-3xl" />
               <Badge className="relative mb-3 border-emerald-200/20 bg-emerald-300/10 text-emerald-100">MULTIPLAYER ARENA</Badge>
               <h2 className="relative max-w-2xl text-2xl font-black tracking-tight text-white sm:text-3xl">Ready for your next challenge?</h2>
@@ -366,7 +366,7 @@ const Multiplayer: React.FC = () => {
                 const Icon = mode.icon;
                 return (
                   <button key={mode.id} type="button" onClick={() => navigate(mode.targetPath)}
-                    className="group flex min-h-36 flex-col items-start rounded-2xl border border-border border-b-4 bg-card p-3 text-left shadow-lg shadow-black/15 transition hover:-translate-y-0.5 hover:border-amber-300/50 hover:bg-card-hover active:translate-y-1 active:border-b-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-40 sm:p-4">
+                    className="multiplayer-mode-tile group flex min-h-36 flex-col items-start rounded-2xl border border-border border-b-4 bg-card p-3 text-left shadow-lg shadow-black/15 transition hover:-translate-y-0.5 hover:border-amber-300/50 hover:bg-card-hover active:translate-y-1 active:border-b-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-40 sm:p-4">
                     <div className="mb-3 flex w-full items-center justify-between gap-2">
                       <span className="grid h-9 w-9 place-items-center rounded-lg bg-primary/10 text-primary transition group-hover:bg-primary group-hover:text-primary-foreground"><Icon className="h-4 w-4" /></span>
                       <Badge variant="secondary" className="text-[10px]">{mode.badge}</Badge>
