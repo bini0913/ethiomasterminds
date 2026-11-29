@@ -27,7 +27,7 @@ check("the RPC returns aggregate checklist items without individual records", mi
 check("the RPC is unavailable to anon and granted to authenticated users only", migration.includes("FROM PUBLIC, anon") && migration.includes("TO authenticated"));
 check("SQL tests assert readiness role and network guards", tests.includes("school onboarding readiness requires Super Admin") && tests.includes("school onboarding readiness rejects out-of-network schools"));
 check("SQL tests assert no student records or marks are exposed", tests.includes("without student records or marks"));
-check("the workflow documentation describes the readiness checklist and ownership", docs.includes("## 6. School onboarding readiness") && docs.includes("The School Manager owns all setup changes"));
+check("the workflow documentation describes the readiness checklist and ownership", docs.includes("## 7. School onboarding readiness") && docs.includes("The School Manager remains responsible for making setup changes"));
 
 if (failures.length) {
   console.error("Super Admin Part 2 school readiness audit failed:");
