@@ -138,3 +138,14 @@ The HR Director Finance Overview now provides a permission-gated, read-only repo
 - HR Directors with the existing `manage_team_tasks` appointment permission can search task title, description, type and assigned staff, and filter by task lifecycle status, priority and task type.
 - The filtered task register can be exported to CSV with assignee, type, priority, status, due date and creation timestamp.
 - This is read-only oversight. Task assignment and verification remain within the existing School Manager/authorized assigner workflow because the current database trigger explicitly limits those mutations; this stage does not bypass that protection.
+
+
+## HR Director Part 6 — Staff attendance and leave
+
+- Added a separate school-scoped staff attendance register. HR Directors with `manage_staff_attendance` can record present, absent, late or excused status for active staff for a selected date. It does not reuse or modify student classroom attendance.
+- Staff can submit leave requests for their own active school membership through the guarded `school_staff_submit_leave_request` RPC. Supported types are annual, sick, personal, maternity/paternity, unpaid and other.
+- HR Directors with `review_staff_leave` can review pending requests and record an approval or rejection with a review note. The RPC verifies the active HR Director appointment, Finance membership and school scope.
+- Attendance and leave tables use row-level security and deny direct authenticated inserts/updates. Mutations run through narrow security-definer RPCs with fixed search paths.
+- Attendance entries and leave submissions/decisions are written to `school_staff_hr_audit_events`. The audit register is readable only by HR appointments with the corresponding attendance or leave permission.
+- Newly provisioned HR Director appointments receive the two explicit permissions by default. Existing appointments need the School Manager to update their permissions through the supported leadership workflow before these sections appear.
+- This stage does not create or change staff accounts, payroll, contracts, or student attendance records. Leave submission is exposed as a backend workflow for staff; a staff-facing self-service screen can be completed as a subsequent integration stage.

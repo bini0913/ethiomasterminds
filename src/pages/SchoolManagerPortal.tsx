@@ -590,7 +590,7 @@ export default function SchoolManagerPortal() {
       const position = accountLeadershipPosition;
       const divisionByPosition: Record<string, string> = { kg_director: "kg", elementary_director: "elementary", middle_school_director: "middle_school", high_school_director: "high_school" };
       const division = position === "vice_director" ? accountLeadershipDivision : divisionByPosition[position] || null;
-      const hrPermissions = ["view_staff", "view_staff_evaluations", "manage_team_tasks", "view_reports", "view_finance_summary", "manage_meetings"];
+      const hrPermissions = ["view_staff", "view_staff_evaluations", "manage_team_tasks", "view_reports", "view_finance_summary", "manage_meetings", "manage_staff_attendance", "review_staff_leave"];
       const academicPermissions = ["view_students", "view_staff", "view_attendance", "view_academics", "review_assessments", "review_results", "view_curriculum", "view_reports", "publish_announcements", "manage_meetings"];
       const standardPermissions = ["view_students", "view_staff", "view_attendance", "review_attendance", "view_academics", "review_assessments", "review_results", "view_curriculum", "manage_team_tasks", "assign_team_tasks", "view_reports"];
       const { error: appointmentError } = await db.rpc("school_appoint_leader", {
@@ -1671,6 +1671,8 @@ export default function SchoolManagerPortal() {
       ["review_discipline", "Review student-support reports"],
       ["view_finance_summary", "View finance summaries"],
       ["view_staff_evaluations", "View staff evaluations"],
+      ["manage_staff_attendance", "Manage staff attendance"],
+      ["review_staff_leave", "Review staff leave requests"],
     ] as const;
     const activeAppointment = (position: string, division: string | null) =>
       leadershipAppointments.find((item) => item.status === "active" && item.position === position && (division === null || item.division_scope === division));
