@@ -263,6 +263,10 @@
     {
       "path": "/migrate-supabase",
       "title": "Supabase Migration"
+    },
+    {
+      "path": "/learn",
+      "title": "Learn"
     }
   ]
 }
