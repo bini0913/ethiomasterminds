@@ -121,7 +121,13 @@ Core setup is marked ready only when an active Manager, exactly one current acad
 
 The RPC independently verifies the Super Admin role and selected school's network ownership. It returns aggregate counts and checklist labels only—no student or staff names, grades, marks, private notes, or individual academic records. The School Manager remains responsible for making setup changes in the school portal.
 
-## 8. Network finance oversight
+## 8. Network-wide school readiness
+
+The Readiness workspace compares every school in the Super Admin's network using the `super_admin_get_network_school_readiness` RPC. It shows each school's operational status and aggregate counts for active Managers, current academic years, current-year sections, active current-year subjects, active teachers, and active leadership appointments. It also summarizes the number and share of schools meeting the core setup criteria, supports filtering by readiness state, and exports the network snapshot as CSV.
+
+Core-ready uses the same criteria as the selected-school checklist: an active Manager, exactly one current academic year, at least one current-year section, at least one active current-year subject, and at least one active teacher. Leadership appointments are informational. This is a setup signal, not a school-quality score or compliance certification. The RPC checks Super Admin identity and network scope on the server and returns no student/staff identities, marks, grades, or private notes. It is read-only; School Managers own all setup changes.
+
+## 9. Network finance oversight
 
 Finance is read-only and includes:
 - Invoice and confirmed payment counts.
@@ -133,7 +139,7 @@ Finance is read-only and includes:
 
 A payment counts as confirmed only when it is linked to an invoice and has confirmed status. No values from different currencies are added together. The Super Admin does not create invoices, confirm or reverse payments, edit payment methods, or resolve school Finance follow-ups.
 
-## 9. Audit history
+## 10. Audit history
 
 Audit history supports:
 - Network-scoped audit events.
@@ -143,11 +149,11 @@ Audit history supports:
 
 School status, membership status, existing-account assignment, school registration, and network-name changes must be auditable. Status changes and existing-account assignments must include the operator's reason in audit metadata.
 
-## 10. Network settings
+## 11. Network settings
 
 The current editable network setting is the singleton network display name. Saving it requires a valid 2–160 character name and creates an audit event. Other settings must not be invented as visual-only controls; add them only when there is a real backend contract and clear ownership.
 
-## 11. Explicitly out of scope for this portal
+## 12. Explicitly out of scope for this portal
 
 These workflows remain with the named owner:
 - Platform-wide accounts, global security, infrastructure health, and cross-network controls — Extreme Admin.
