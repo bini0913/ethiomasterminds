@@ -149,3 +149,13 @@ The HR Director Finance Overview now provides a permission-gated, read-only repo
 - Attendance entries and leave submissions/decisions are written to `school_staff_hr_audit_events`. The audit register is readable only by HR appointments with the corresponding attendance or leave permission.
 - Newly provisioned HR Director appointments receive the two explicit permissions by default. Existing appointments need the School Manager to update their permissions through the supported leadership workflow before these sections appear.
 - This stage does not create or change staff accounts, payroll, contracts, or student attendance records. Leave submission is exposed as a backend workflow for staff; a staff-facing self-service screen can be completed as a subsequent integration stage.
+
+
+## HR Director Part 7 — Performance notifications
+
+- Staff evaluations remain read-only for HR Directors and are loaded only when the appointment has the dedicated `view_staff_evaluations` permission. The permission check matches the existing evaluation row-level security policy.
+- New staff leave requests create an in-app notification for active HR Director appointments with `review_staff_leave` in the same school. Approval or rejection creates a decision notification for the requesting staff member.
+- New staff evaluation records create a notification for the evaluated staff member and an oversight notification for active HR Directors with `view_staff_evaluations`.
+- HR Directors receive a school-filtered notification inbox backed by the existing `notification_events` table. Read updates are restricted to the signed-in user's own notification rows.
+- Notification messages intentionally omit leave reasons, review notes and evaluation notes. Existing notification RLS remains in force; clients cannot insert notification events directly.
+- Staff tasks continue to use the existing read-only oversight workflow from Part 5. Employment contracts and document storage are not represented as complete in this stage and require a separate private-storage permission and retention design.
