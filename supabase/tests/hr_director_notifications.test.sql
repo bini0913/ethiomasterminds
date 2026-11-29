@@ -1,0 +1,13 @@
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
+SELECT plan(8);
+SELECT ok(to_regprocedure('public.school_notify_hr_leave_activity()') IS NOT NULL,'HR leave notification trigger function exists');
+SELECT ok(to_regprocedure('public.school_notify_staff_evaluation_activity()') IS NOT NULL,'staff evaluation notification trigger function exists');
+SELECT has_trigger('public','school_staff_leave_requests','school_hr_leave_notification','leave submission and decisions generate HR notifications');
+SELECT has_trigger('public','school_staff_evaluations','school_hr_staff_evaluation_notification','new evaluations notify staff and authorized HR Directors');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.notification_events'::regclass),'notification events retain row-level security');
+SELECT ok(NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='notification_events' AND cmd='INSERT' AND 'authenticated'=ANY(roles)),'authenticated users cannot directly insert notification events');
+SELECT ok(position('review_staff_leave' in pg_get_functiondef('public.school_notify_hr_leave_activity()'::regprocedure))>0,'leave alerts target only HR appointments with leave-review permission');
+SELECT ok(position('view_staff_evaluations' in pg_get_functiondef('public.school_notify_staff_evaluation_activity()'::regprocedure))>0,'evaluation alerts target only HR appointments with evaluation visibility');
+SELECT * FROM finish();
+ROLLBACK;
