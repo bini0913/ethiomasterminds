@@ -243,7 +243,7 @@ BEGIN
   LIMIT 1;
   IF v_actor.id IS NULL THEN RAISE EXCEPTION 'Only the School Manager can change leadership permissions'; END IF;
   IF v_appointment.position = 'main_director' THEN
-    RAISE EXCEPTION 'The Main Director retains the full School Admin authority; suspend or end the appointment to revoke access';
+    RAISE EXCEPTION 'Legacy Main Director appointments are retired; suspend or end the appointment to revoke access';
   END IF;
   IF v_appointment.status = 'ended' THEN
     RAISE EXCEPTION 'Ended appointments are historical; create a new appointment to change permissions';
@@ -269,7 +269,7 @@ BEGIN
     COALESCE(p_permissions, ARRAY[]::text[]) <@ ARRAY[
       'view_students', 'view_staff', 'view_attendance', 'view_academics',
       'review_assessments', 'review_results', 'view_curriculum',
-      'view_reports', 'publish_announcements', 'manage_meetings', 'manage_staff_attendance', 'review_staff_leave'
+      'view_reports', 'publish_announcements', 'manage_meetings', 'view_app_analytics'
     ]::text[]
   ) THEN
     RAISE EXCEPTION 'Academic Director permissions are limited to school-wide academic oversight';
