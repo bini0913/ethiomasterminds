@@ -26,7 +26,7 @@ const positionLabels: Record<string, string> = {
   team_leader: "Team Leader",
 };
 
-type LeadershipPage = "overview" | "students" | "staff" | "attendance" | "academics" | "results" | "discipline" | "tasks" | "reports" | "leadership" | "sections" | "people" | "notifications";
+type LeadershipPage = "my_leave" | "overview" | "students" | "staff" | "attendance" | "academics" | "results" | "discipline" | "tasks" | "reports" | "leadership" | "sections" | "people" | "notifications";
 
 export default function SchoolLeadershipPortal() {
   const { appointment } = useSchoolLeadership();
@@ -81,6 +81,7 @@ function ScopedLeadershipWorkspace() {
 
   const navItems: SchoolNavItem[] = useMemo(() => {
     const items: SchoolNavItem[] = [{ id: "overview", label: "Overview", icon: LayoutDashboard }];
+    if (["admin", "teacher", "finance"].includes(membership.school_role)) items.push({ id: "my_leave", label: "My Leave", icon: CalendarCheck });
     if (can("view_students")) items.push({ id: "students", label: "Students", icon: Users });
     if (can("view_staff")) items.push({ id: "staff", label: "Staff & Teachers", icon: UserCog });
     if (can("view_attendance") || can("review_attendance")) items.push({ id: "attendance", label: "Attendance", icon: CalendarCheck });
