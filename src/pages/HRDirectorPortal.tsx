@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, Users, ClipboardList, Award, Wallet, RefreshCw, Search,
-  TrendingUp, UserCheck, Clock3, FileText,
+  TrendingUp, UserCheck, Clock3, FileText, Download,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -42,6 +42,11 @@ export default function HRDirectorPortal() {
   const [payments, setPayments] = useState<any[]>([]);
   const [publishingInvoiceId, setPublishingInvoiceId] = useState<string | null>(null);
   const [invoiceSearch, setInvoiceSearch] = useState("");
+  const [reportStart, setReportStart] = useState("");
+  const [reportEnd, setReportEnd] = useState("");
+  const [reportGrade, setReportGrade] = useState("all");
+  const [reportCurrency, setReportCurrency] = useState("all");
+  const [reportStatus, setReportStatus] = useState("all");
   const [search, setSearch] = useState("");
 
   const load = useCallback(async () => {
@@ -262,14 +267,82 @@ export default function HRDirectorPortal() {
     </div>
   );
 
+  const reportGrades = [...new Set(invoices.map((invoice) => invoice.grade_label).filter(Boolean))].sort();
+  const reportCurrencies = [...new Set(invoices.map((invoice) => invoice.currency || "ETB"))].sort();
+  const reportInvoices = invoices.filter((invoice) => {
+    const issued = invoice.created_at ? new Date(invoice.created_at).toISOString().slice(0, 10) : "";
+    return (!reportStart || issued >= reportStart)
+      && (!reportEnd || issued <= reportEnd)
+      && (reportGrade === "all" || invoice.grade_label === reportGrade)
+      && (reportCurrency === "all" || (invoice.currency || "ETB") === reportCurrency)
+      && (reportStatus === "all" || invoice.status === reportStatus);
+  });
+  const reportInvoiceIds = new Set(reportInvoices.map((invoice) => invoice.id));
+  const reportPayments = payments.filter((payment) => {
+    const receivedDate = payment.received_at ? new Date(payment.received_at).toISOString().slice(0, 10) : "";
+    return reportInvoiceIds.has(payment.invoice_id)
+      && (!reportStart || receivedDate >= reportStart)
+      && (!reportEnd || receivedDate <= reportEnd);
+  });
+  const reportPaid = byCurrency(reportPayments.map((payment) => ({
+    ...payment, currency: invoiceCurrency.get(payment.invoice_id) || "ETB",
+  })), "amount");
+  const reportDue = byCurrency(reportInvoices.filter((invoice) => Number(invoice.balance) > 0), "balance");
+  const exportFinanceReport = () => {
+    const header = ["Record Type", "Invoice", "Student", "Grade", "Currency", "Invoice Amount", "Paid", "Balance", "Status", "Due Date", "Published", "Payment Date", "Receipt", "Payment Method", "Payment Amount"];
+    const rows: string[][] = [];
+    reportInvoices.forEach((invoice) => rows.push([
+      "Invoice", invoice.invoice_number, invoice.student_display_name || "", invoice.grade_label || "",
+      invoice.currency || "ETB", String(invoice.amount ?? ""), String(invoice.paid_amount ?? ""),
+      String(invoice.balance ?? ""), invoice.status, invoice.due_date || "", invoice.published_at ? "Yes" : "No", "", "", "", "",
+    ]));
+    reportPayments.forEach((payment) => {
+      const invoice = invoices.find((item) => item.id === payment.invoice_id);
+      rows.push(["Payment", invoice?.invoice_number || "", invoice?.student_display_name || "",
+        invoice?.grade_label || "", invoice?.currency || "ETB", "", "", "", payment.status,
+        "", invoice?.published_at ? "Yes" : "No", payment.received_at || "", payment.receipt_number || "",
+        payment.payment_method || "", String(payment.amount ?? "")]);
+    });
+    const csvCell = (value: string) => '"' + value.replace(/"/g, '""') + '"';
+    const csv = [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\\r\\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url; link.download = "school-finance-report.csv"; link.click();
+    URL.revokeObjectURL(url);
+  };
   const renderFinance = () => (
     <div className="space-y-5">
-      <SchoolPageHeading title="Finance overview" description="Read-only school finance summary. Transaction entry, fee setup, receipts and reversals stay in the existing School Finance workspace." action={<SchoolSecondaryButton onClick={() => navigate("/school/finance")}>Open Finance Operations <TrendingUp className="ml-2 h-4 w-4" /></SchoolSecondaryButton>} />
-      {can("view_finance_summary") ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        <SchoolMetric label="Outstanding balance" value={moneySummary(outstanding)} detail="Across unpaid school invoices" icon={Wallet} />
-        <SchoolMetric label="Confirmed payments" value={moneySummary(received)} detail="Recorded school fee payments" icon={TrendingUp} />
-        <SchoolMetric label="Overdue invoices" value={overdueInvoices.length} detail="Invoices past their due date" icon={Clock3} />
-      </div> : <SchoolEmptyState title="Finance summary not granted" description="Ask the School Manager to grant finance-summary access." />}
+      <SchoolPageHeading title="Finance overview" description="Read-only school finance summary and filtered reports. Transaction entry, fee setup, receipts and reversals stay in the existing School Finance workspace." action={<SchoolSecondaryButton onClick={() => navigate("/school/finance")}>Open Finance Operations <TrendingUp className="ml-2 h-4 w-4" /></SchoolSecondaryButton>} />
+      {can("view_finance_summary") ? <>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <SchoolMetric label="Outstanding balance" value={moneySummary(outstanding)} detail="Across unpaid school invoices" icon={Wallet} />
+          <SchoolMetric label="Confirmed payments" value={moneySummary(received)} detail="Recorded school fee payments" icon={TrendingUp} />
+          <SchoolMetric label="Overdue invoices" value={overdueInvoices.length} detail="Invoices past their due date" icon={Clock3} />
+        </div>
+        <SchoolPanel title="Financial reports" description="Filter school invoice and confirmed payment records. Amounts are grouped by currency and payment totals follow payment date.">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <SchoolField label="Invoice period from"><input type="date" className={schoolInputClass} value={reportStart} onChange={(e) => setReportStart(e.target.value)} /></SchoolField>
+            <SchoolField label="Invoice period to"><input type="date" className={schoolInputClass} value={reportEnd} onChange={(e) => setReportEnd(e.target.value)} /></SchoolField>
+            <SchoolField label="Grade"><select className={schoolInputClass} value={reportGrade} onChange={(e) => setReportGrade(e.target.value)}><option value="all">All grades</option>{reportGrades.map((grade) => <option key={grade} value={grade}>{grade}</option>)}</select></SchoolField>
+            <SchoolField label="Currency"><select className={schoolInputClass} value={reportCurrency} onChange={(e) => setReportCurrency(e.target.value)}><option value="all">All currencies</option>{reportCurrencies.map((currency) => <option key={currency} value={currency}>{currency}</option>)}</select></SchoolField>
+            <SchoolField label="Invoice status"><select className={schoolInputClass} value={reportStatus} onChange={(e) => setReportStatus(e.target.value)}><option value="all">All statuses</option><option value="unpaid">Unpaid</option><option value="partial">Partially paid</option><option value="paid">Paid</option></select></SchoolField>
+          </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <SchoolMetric label="Invoices in report" value={reportInvoices.length} detail="Matching invoice issue date and filters" icon={FileText} />
+            <SchoolMetric label="Invoice value" value={moneySummary(byCurrency(reportInvoices, "amount"))} detail="Total value of filtered invoices" icon={Wallet} />
+            <SchoolMetric label="Payments in period" value={moneySummary(reportPaid)} detail="Confirmed payments by received date" icon={TrendingUp} />
+            <SchoolMetric label="Remaining balance" value={moneySummary(reportDue)} detail="Outstanding on matching invoices" icon={Clock3} />
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <SchoolPrimaryButton onClick={exportFinanceReport}><Download className="mr-2 h-4 w-4" />Export CSV</SchoolPrimaryButton>
+            <SchoolSecondaryButton onClick={() => { setReportStart(""); setReportEnd(""); setReportGrade("all"); setReportCurrency("all"); setReportStatus("all"); }}>Clear filters</SchoolSecondaryButton>
+          </div>
+        </SchoolPanel>
+        <SchoolPanel title={`Filtered invoice register · ${reportInvoices.length}`} description="Invoice-level detail based on selected filters">
+          {reportInvoices.length ? <div className="overflow-x-auto"><table className="min-w-full text-left text-sm"><thead><tr className="border-b text-xs text-slate-500"><th className="px-2 py-2">Invoice / Student</th><th className="px-2 py-2">Grade</th><th className="px-2 py-2">Amount</th><th className="px-2 py-2">Paid</th><th className="px-2 py-2">Balance</th><th className="px-2 py-2">Status</th><th className="px-2 py-2">Due</th></tr></thead><tbody>{reportInvoices.map((invoice) => <tr key={invoice.id} className="border-b last:border-0"><td className="px-2 py-3"><div className="font-medium text-slate-900">{invoice.invoice_number}</div><div className="text-xs text-slate-500">{invoice.student_display_name || "Student"} · {invoice.description}</div></td><td className="px-2 py-3">{invoice.grade_label || "—"}</td><td className="px-2 py-3 tabular-nums">{invoice.currency} {Number(invoice.amount).toLocaleString()}</td><td className="px-2 py-3 tabular-nums">{invoice.currency} {Number(invoice.paid_amount).toLocaleString()}</td><td className="px-2 py-3 tabular-nums">{invoice.currency} {Number(invoice.balance).toLocaleString()}</td><td className="px-2 py-3"><SchoolStatus value={invoice.status} /></td><td className="px-2 py-3">{invoice.due_date || "—"}</td></tr>)}</tbody></table></div> : <SchoolEmptyState title="No invoices match these filters" description="Adjust the date, grade, currency or status filters." />}
+        </SchoolPanel>
+      </> : <SchoolEmptyState title="Finance summary not granted" description="Ask the School Manager to grant finance-summary access." />}
       <SchoolPanel title="Finance operations" description="Use the existing school-scoped ledger for fee structures, invoices, payments, receipts, reversals and reports">
         <SchoolPrimaryButton onClick={() => navigate("/school/finance")}>Open School Finance</SchoolPrimaryButton>
       </SchoolPanel>
