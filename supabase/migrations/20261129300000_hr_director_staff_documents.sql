@@ -307,7 +307,8 @@ BEGIN
     OR p_mime_type NOT IN ('application/pdf','image/jpeg','image/png')
     OR p_file_size_bytes NOT BETWEEN 1 AND 20971520
     OR nullif(trim(p_title),'') IS NULL OR char_length(trim(p_title))>120
-    OR char_length(p_original_filename) NOT BETWEEN 1 AND 180
+    OR p_original_filename IS NULL OR char_length(p_original_filename) NOT BETWEEN 1 AND 180
+    OR p_storage_path IS NULL
     OR p_expiry_date IS NOT NULL AND p_effective_date IS NOT NULL AND p_expiry_date<p_effective_date THEN
     RAISE EXCEPTION 'Document details are invalid or exceed the supported file limits';
   END IF;
@@ -322,6 +323,9 @@ BEGIN
     p_document_id,v_school_id,p_staff_membership_id,v_actor.id,p_document_type,trim(p_title),p_original_filename,
     p_storage_path,p_mime_type,p_file_size_bytes,p_effective_date,p_expiry_date
   );
+  INSERT INTO public.school_staff_hr_audit_events(school_id,actor_membership_id,subject_membership_id,event_type,record_id,old_data,new_data)
+  VALUES (v_school_id,v_actor.id,p_staff_membership_id,'staff_document_uploaded',p_document_id,'{}'::jsonb,
+    jsonb_build_object('document_type',p_document_type,'mime_type',p_mime_type,'file_size_bytes',p_file_size_bytes));
   RETURN p_document_id;
 END;
 $register_document$;
