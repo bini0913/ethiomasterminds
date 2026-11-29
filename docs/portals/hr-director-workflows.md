@@ -188,3 +188,13 @@ The HR Director Finance Overview now provides a permission-gated, read-only repo
 - HR Directors can filter the register to expiring and expired records and see the status beside each affected document.
 - Expiry monitoring is derived from the existing `expiry_date` metadata; it does not create duplicate records, send unconfigured automated notices, suspend staff, or alter employment status.
 - Archived documents are excluded from active expiry counts. Existing private storage, signed-link access, archive retention, and audit controls remain unchanged.
+
+
+## HR Director Part 11 — Staff leave self-service
+
+- Added a shared My Leave workspace to the school Teacher, Finance and leadership portals, and to the HR Director's own leave area.
+- Staff submit annual, sick, personal, maternity/paternity, unpaid or other leave requests through the existing `school_staff_submit_leave_request` RPC. The client does not write directly to the protected leave table.
+- Staff history is queried by the signed-in user's active school membership and school. Existing row-level security independently restricts each staff member to their own requests; authorized HR reviewers retain the school-scoped review register.
+- The workspace shows request status, submission time, review time and any HR review note. Existing notification triggers continue to inform staff when a request is decided.
+- Added a separation-of-duties guard: an HR Director cannot approve or reject a leave request submitted under their own membership. The HR interface also hides decision controls for that request; another authorized reviewer must decide it.
+- Leave decisions do not alter payroll, attendance or employment status.
