@@ -67,8 +67,10 @@ AS $$
             SELECT 1
             FROM public.school_parent_student_links link
             JOIN public.school_memberships parent ON parent.id = link.parent_membership_id
-            WHERE link.student_membership_id = student.id
+            WHERE link.school_id = invoice.school_id
+              AND link.student_membership_id = student.id
               AND link.status = 'active'
+              AND parent.school_id = invoice.school_id
               AND parent.user_id = auth.uid()
               AND parent.school_role = 'parent'
               AND parent.status = 'active'
@@ -100,8 +102,10 @@ AS $$
             SELECT 1
             FROM public.school_parent_student_links link
             JOIN public.school_memberships parent ON parent.id = link.parent_membership_id
-            WHERE link.student_membership_id = student.id
+            WHERE link.school_id = payment.school_id
+              AND link.student_membership_id = student.id
               AND link.status = 'active'
+              AND parent.school_id = payment.school_id
               AND parent.user_id = auth.uid()
               AND parent.school_role = 'parent'
               AND parent.status = 'active'
