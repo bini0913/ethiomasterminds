@@ -92,7 +92,7 @@ CREATE OR REPLACE FUNCTION public.school_notify_parent_invoice_published()
 RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = public, pg_temp
-AS $$
+AS $invoice_publish_notify$
 BEGIN
   IF OLD.published_at IS NULL AND NEW.published_at IS NOT NULL THEN
     INSERT INTO public.school_parent_notifications(
@@ -138,13 +138,12 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
-
+$invoice_publish_notify$;
 CREATE OR REPLACE FUNCTION public.school_notify_parent_payment_recorded()
 RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = public, pg_temp
-AS $
+AS $payment_notify$
 DECLARE
   v_invoice public.school_student_invoices%ROWTYPE;
   v_notify boolean := false;
@@ -181,8 +180,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
-
+$payment_notify$;
 CREATE OR REPLACE FUNCTION public.school_record_invoice_publication_audit()
 RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER
