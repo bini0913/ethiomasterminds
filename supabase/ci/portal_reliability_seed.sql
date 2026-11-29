@@ -207,7 +207,7 @@ begin
     (v_school_id, v_elementary_membership, 'elementary_director', 'elementary', array['view_students','view_staff','view_attendance','review_attendance','view_academics','review_assessments','review_results','view_curriculum','view_reports'], 'active', current_date, v_manager_membership, 'CI fixture'),
     (v_school_id, v_middle_membership, 'middle_school_director', 'middle_school', array['view_students','view_staff','view_attendance','review_attendance','view_academics','review_assessments','review_results','view_curriculum','view_reports'], 'active', current_date, v_manager_membership, 'CI fixture'),
     (v_school_id, v_high_membership, 'high_school_director', 'high_school', array['view_students','view_staff','view_attendance','review_attendance','view_academics','review_assessments','review_results','view_curriculum','view_reports'], 'active', current_date, v_manager_membership, 'CI fixture'),
-    (v_school_id, v_finance_membership, 'hr_director', null, array['view_staff','view_staff_evaluations','manage_team_tasks','view_reports','view_finance_summary','manage_meetings'], 'active', current_date, v_manager_membership, 'CI fixture')
+    (v_school_id, v_finance_membership, 'hr_director', null, array['view_finance_summary','view_reports'], 'active', current_date, v_manager_membership, 'CI fixture')
   on conflict do nothing;
 
   insert into public.school_fee_structures(id, school_id, academic_year_id, grade_label, fee_name, amount, currency, due_date, is_mandatory, active, created_by)
