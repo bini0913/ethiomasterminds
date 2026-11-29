@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(41);
+SELECT plan(48);
 
 SELECT ok(to_regprocedure('public.super_admin_list_network_people(uuid,text,text,integer,integer)') IS NOT NULL, 'network people directory RPC exists');
 SELECT ok(to_regprocedure('public.super_admin_get_school_analytics(uuid)') IS NOT NULL, 'school analytics RPC exists');
@@ -58,6 +58,15 @@ SELECT ok(position('Legacy School Admin memberships are retired' IN pg_get_funct
 
 SELECT ok(position('A reason of at least 8 characters is required' IN pg_get_functiondef('public.super_admin_set_school_status(uuid,text,text)'::regprocedure)) > 0, 'school status changes require a reason server-side');
 SELECT ok(NOT has_function_privilege('authenticated', 'public.super_admin_set_school_status(uuid,text)', 'execute'), 'legacy reason-free school status RPC is unavailable to authenticated clients');
+
+
+SELECT ok(to_regprocedure('public.super_admin_get_school_onboarding_readiness(uuid)') IS NOT NULL, 'school onboarding readiness RPC exists');
+SELECT ok(has_function_privilege('authenticated', 'public.super_admin_get_school_onboarding_readiness(uuid)', 'execute'), 'authenticated role can reach the guarded school readiness contract');
+SELECT ok(NOT has_function_privilege('anon', 'public.super_admin_get_school_onboarding_readiness(uuid)', 'execute'), 'anonymous role cannot read school onboarding readiness');
+SELECT ok(position('_is_super_admin' IN pg_get_functiondef('public.super_admin_get_school_onboarding_readiness(uuid)'::regprocedure)) > 0, 'school onboarding readiness requires Super Admin');
+SELECT ok(position('network_id = public.school_network_id()' IN pg_get_functiondef('public.super_admin_get_school_onboarding_readiness(uuid)'::regprocedure)) > 0, 'school onboarding readiness rejects out-of-network schools');
+SELECT ok(position('current_academic_year_count' IN pg_get_functiondef('public.super_admin_get_school_onboarding_readiness(uuid)'::regprocedure)) > 0 AND position('active_subject_count' IN pg_get_functiondef('public.super_admin_get_school_onboarding_readiness(uuid)'::regprocedure)) > 0 AND position('active_teacher_count' IN pg_get_functiondef('public.super_admin_get_school_onboarding_readiness(uuid)'::regprocedure)) > 0, 'school readiness checks current-year curriculum and active teaching coverage');
+SELECT ok(position('student_name' IN pg_get_functiondef('public.super_admin_get_school_onboarding_readiness(uuid)'::regprocedure)) = 0 AND position('student_id' IN pg_get_functiondef('public.super_admin_get_school_onboarding_readiness(uuid)'::regprocedure)) = 0 AND position('marks' IN pg_get_functiondef('public.super_admin_get_school_onboarding_readiness(uuid)'::regprocedure)) = 0, 'school readiness exposes aggregate setup indicators without student records or marks');
 
 SELECT * FROM finish();
 ROLLBACK;
