@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(17);
+SELECT plan(19);
 SELECT has_table('public','school_hr_staff_documents','staff document metadata table exists');
 SELECT has_column('public','school_hr_staff_documents','storage_path','document metadata stores only a private storage path');
 SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.school_hr_staff_documents'::regclass),'document metadata has RLS enabled');
@@ -18,5 +18,7 @@ SELECT ok((SELECT NOT public FROM storage.buckets WHERE id='school-hr-documents'
 SELECT ok(EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='storage' AND tablename='objects' AND policyname='HR Directors read permitted staff documents' AND cmd='SELECT'),'private object reads are permission-gated');
 SELECT ok(EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='storage' AND tablename='objects' AND policyname='HR Directors upload permitted staff documents' AND cmd='INSERT'),'private uploads are permission-gated');
 SELECT ok(position('manage_staff_documents' in pg_get_constraintdef((SELECT oid FROM pg_constraint WHERE conname='school_leadership_appointments_permissions_check'))) > 0,'appointment permissions accept document management');
+SELECT ok(position('staff_document_uploaded' in pg_get_constraintdef((SELECT oid FROM pg_constraint WHERE conname='school_staff_hr_audit_events_event_type_check'))) > 0,'HR audit ledger accepts document upload events');
+SELECT ok(EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='school_staff_hr_audit_events' AND policyname='school_staff_hr_audit_read' AND position('school_hr_has_document_permission' in coalesce(qual,''))>0),'HR document permission can read its own audit events');
 SELECT * FROM finish();
 ROLLBACK;
