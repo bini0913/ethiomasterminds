@@ -20,7 +20,7 @@ BEGIN
   IF v_actor.id IS NULL OR NOT public.school_leadership_has_permission(v_request.school_id,'review_staff_leave') THEN
     RAISE EXCEPTION 'Active HR Director leave-review permission is required';
   END IF;
-  IF v_actor.id = v_request.staff_membership_id THEN
+  IF EXISTS (SELECT 1 FROM public.school_memberships own_membership WHERE own_membership.id=v_request.staff_membership_id AND own_membership.user_id=auth.uid()) THEN
     RAISE EXCEPTION 'HR Directors cannot review their own leave requests';
   END IF;
   IF length(coalesce(p_note,'')) > 1000 THEN RAISE EXCEPTION 'Review note is too long'; END IF;
