@@ -2,8 +2,9 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, Users, ClipboardList, Award, Wallet, RefreshCw, Search,
-  TrendingUp, UserCheck, Clock3,
+  TrendingUp, UserCheck, Clock3, FileText,
 } from "lucide-react";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useSchoolPortal } from "@/context/SchoolPortalContext";
 import { useSchoolLeadership } from "@/components/school/SchoolLeadershipGate";
@@ -13,13 +14,14 @@ import {
   SchoolPrimaryButton, SchoolSecondaryButton, SchoolField, schoolInputClass,
 } from "@/components/school/SchoolPortalPrimitives";
 
-type Page = "overview" | "staff" | "performance" | "finance";
+type Page = "overview" | "staff" | "performance" | "finance" | "invoices";
 const db = supabase as any;
 const navItems: SchoolNavItem[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "staff", label: "Staff Directory", icon: Users },
   { id: "performance", label: "Staff Performance", icon: Award },
   { id: "finance", label: "Finance Overview", icon: Wallet },
+  { id: "invoices", label: "Invoice Publication", icon: FileText },
 ];
 
 export default function HRDirectorPortal() {
@@ -140,7 +142,7 @@ export default function HRDirectorPortal() {
     const q = search.trim().toLowerCase();
     return !q || [name, member.school_username, member.school_role, member.grade_label].some((value) => String(value || "").toLowerCase().includes(q));
   });
-  const pendingTasks = tasks.filter((task) => ["open", "in_progress", "submitted", "returned"].includes(task.status));
+  const pendingTasks = tasks.filter((task) => ["open", "in_progress", "submitted", "returned"].includes(task.status));\n  const pendingInvoices = invoices.filter((invoice) => !invoice.published_at);\n  const publishedInvoices = invoices.filter((invoice) => Boolean(invoice.published_at));\n  const filteredInvoices = invoices.filter((invoice) => {\n    const student = invoiceStudents[invoice.student_membership_id];\n    const studentName = student ? profiles[student.user_id]?.name || student.school_username || "" : "";\n    const query = invoiceSearch.trim().toLowerCase();\n    return !query || [invoice.invoice_number, invoice.description, studentName, student?.grade_label].some((value) => String(value || "").toLowerCase().includes(query));\n  });\n\n  const publishInvoice = async (invoiceId: string) => {\n    setPublishingInvoiceId(invoiceId);\n    try {\n      const { data, error } = await db.rpc("school_hr_publish_student_invoice", { p_invoice_id: invoiceId });\n      if (error) throw error;\n      toast.success(data?.already_published ? "Invoice was already published." : "Invoice published and parent notifications sent.");\n      await load();\n    } catch (error: any) {\n      toast.error(error?.message || "Invoice could not be published.");\n    } finally {\n      setPublishingInvoiceId(null);\n    }\n  };
 
   const renderOverview = () => (
     <div className="space-y-5">
@@ -208,7 +210,7 @@ export default function HRDirectorPortal() {
     </div>
   );
 
-  const renderFinance = () => (
+  const renderInvoices = () => (\n    <div className="space-y-5">\n      <SchoolPageHeading title="Review and publish parent invoices" description="Finance prepares invoices. Review the invoice details here and publish them to make them visible to linked parents and send their notifications." action={<SchoolSecondaryButton onClick={() => void load()}><RefreshCw className="mr-2 h-4 w-4" />Refresh</SchoolSecondaryButton>} />\n      <div className="grid gap-3 sm:grid-cols-3">\n        <SchoolMetric label="Awaiting publication" value={pendingInvoices.length} detail="Prepared by Finance; not yet visible to parents" icon={FileText} />\n        <SchoolMetric label="Published invoices" value={publishedInvoices.length} detail="Available to active linked parent accounts" icon={UserCheck} />\n        <SchoolMetric label="Total invoices" value={invoices.length} detail="School-scoped invoice records" icon={Wallet} />\n      </div>\n      <SchoolField label="Search invoices">\n        <div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><input className={\`${schoolInputClass} pl-9\`} value={invoiceSearch} onChange={(event) => setInvoiceSearch(event.target.value)} placeholder="Search invoice number, student or grade" /></div>\n      </SchoolField>\n      <SchoolPanel title={\`Invoice review queue · ${filteredInvoices.length}\`} description="Publishing is audited. It does not change invoice amounts, payment balances or receipt records.">\n        {filteredInvoices.length ? <div className="divide-y divide-slate-100">\n          {filteredInvoices.map((invoice) => {\n            const student = invoiceStudents[invoice.student_membership_id];\n            const studentName = student ? profiles[student.user_id]?.name || student.school_username || "Student" : "Student record unavailable";\n            return <div key={invoice.id} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">\n              <div className="min-w-0">\n                <div className="flex flex-wrap items-center gap-2"><p className="text-sm font-semibold text-slate-900">{invoice.invoice_number}</p><SchoolStatus value={invoice.published_at ? "published" : "awaiting publication"} /><SchoolStatus value={invoice.status} /></div>\n                <p className="mt-1 text-sm text-slate-700">{studentName} · {student?.grade_label || "Grade not set"} · {invoice.description}</p>\n                <p className="mt-1 text-xs text-slate-500">Issued {new Date(invoice.created_at).toLocaleDateString()} · Due {invoice.due_date ? new Date(invoice.due_date).toLocaleDateString() : "No due date"} · Paid {invoice.currency} {Number(invoice.paid_amount || 0).toLocaleString()} · Balance {invoice.currency} {Number(invoice.balance || 0).toLocaleString()}</p>\n                <p className="mt-1 text-sm font-semibold tabular-nums text-slate-900">Invoice total: {invoice.currency} {Number(invoice.amount || 0).toLocaleString()}</p>\n              </div>\n              {!invoice.published_at && <SchoolPrimaryButton onClick={() => void publishInvoice(invoice.id)} disabled={publishingInvoiceId !== null}>\n                {publishingInvoiceId === invoice.id ? "Publishing…" : "Publish to parents"}\n              </SchoolPrimaryButton>}\n            </div>;\n          })}\n        </div> : <SchoolEmptyState title="No invoices found" description="Finance-prepared invoices will appear here when they are generated for this school." />}\n      </SchoolPanel>\n      <p className="text-xs leading-5 text-slate-500">Parents receive an in-app notification only after publication. Existing historical invoices remain available. Payment recording, reversals and receipt generation remain with Finance.</p>\n    </div>\n  );\n\n  const renderFinance = () => (
     <div className="space-y-5">
       <SchoolPageHeading title="Finance overview" description="Read-only school finance summary. Transaction entry, fee setup, receipts and reversals stay in the existing School Finance workspace." action={<SchoolSecondaryButton onClick={() => navigate("/school/finance")}>Open Finance Operations <TrendingUp className="ml-2 h-4 w-4" /></SchoolSecondaryButton>} />
       {can("view_finance_summary") ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -225,14 +227,14 @@ export default function HRDirectorPortal() {
   let content: React.ReactNode;
   if (page === "staff") content = renderStaff();
   else if (page === "performance") content = renderPerformance();
-  else if (page === "finance") content = renderFinance();
+  else if (page === "finance") content = renderFinance();\n  else if (page === "invoices") content = can("view_finance_summary") ? renderInvoices() : <SchoolEmptyState title="Invoice publication not granted" description="Ask the School Manager to grant finance oversight permission for this HR Director appointment." />;
   else content = renderOverview();
 
   return (
     <SchoolPortalShell
       role="finance"
       title="HR Director / Business Manager"
-      navItems={navItems.filter((item) => item.id !== "performance" || can("view_staff_evaluations") || can("manage_team_tasks")).filter((item) => item.id !== "finance" || can("view_finance_summary"))}
+      navItems={navItems.filter((item) => item.id !== "performance" || can("view_staff_evaluations") || can("manage_team_tasks")).filter((item) => !["finance", "invoices"].includes(item.id) || can("view_finance_summary"))}
       activeItem={page}
       onNavigate={(next) => setPage(next as Page)}
       headerActions={<SchoolSecondaryButton onClick={() => navigate("/school/finance")}>Finance operations</SchoolSecondaryButton>}
