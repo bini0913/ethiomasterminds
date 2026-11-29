@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, Users, ClipboardList, Award, Wallet, RefreshCw, Search,
-  TrendingUp, UserCheck, Clock3, FileText, Download,
+  TrendingUp, UserCheck, Clock3, FileText, Download, CalendarCheck, ClipboardCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -14,11 +14,13 @@ import {
   SchoolPrimaryButton, SchoolSecondaryButton, SchoolField, schoolInputClass,
 } from "@/components/school/SchoolPortalPrimitives";
 
-type Page = "overview" | "staff" | "performance" | "finance" | "invoices";
+type Page = "overview" | "staff" | "performance" | "finance" | "invoices" | "attendance" | "leave";
 const db = supabase as any;
 const navItems: SchoolNavItem[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "staff", label: "Staff Directory", icon: Users },
+  { id: "attendance", label: "Staff Attendance", icon: CalendarCheck },
+  { id: "leave", label: "Leave Requests", icon: ClipboardCheck },
   { id: "performance", label: "Staff Performance", icon: Award },
   { id: "finance", label: "Finance Overview", icon: Wallet },
   { id: "invoices", label: "Invoice Publication", icon: FileText },
@@ -57,6 +59,13 @@ export default function HRDirectorPortal() {
   const [taskStatusFilter, setTaskStatusFilter] = useState("all");
   const [taskPriorityFilter, setTaskPriorityFilter] = useState("all");
   const [taskTypeFilter, setTaskTypeFilter] = useState("all");
+  const [attendanceDate, setAttendanceDate] = useState(new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Addis_Ababa" }));
+  const [staffAttendance, setStaffAttendance] = useState<any[]>([]);
+  const [attendanceDrafts, setAttendanceDrafts] = useState<Record<string, { status: string; note: string }>>({});
+  const [savingAttendanceId, setSavingAttendanceId] = useState<string | null>(null);
+  const [leaveRequests, setLeaveRequests] = useState<any[]>([]);
+  const [leaveReviewNotes, setLeaveReviewNotes] = useState<Record<string, string>>({});
+  const [reviewingLeaveId, setReviewingLeaveId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!schoolId) return;
@@ -77,6 +86,20 @@ export default function HRDirectorPortal() {
         .eq("school_id", schoolId)
         .order("created_at", { ascending: false })
         .limit(200);
+    }
+    if (can("manage_staff_attendance")) {
+      requests.staffAttendance = db.from("school_staff_attendance")
+        .select("id,staff_membership_id,attendance_date,attendance_status,note,recorded_by_membership_id,updated_at")
+        .eq("school_id", schoolId)
+        .eq("attendance_date", attendanceDate)
+        .order("staff_membership_id");
+    }
+    if (can("review_staff_leave")) {
+      requests.leaveRequests = db.from("school_staff_leave_requests")
+        .select("id,staff_membership_id,leave_type,start_date,end_date,reason,status,submitted_at,reviewed_at,review_note")
+        .eq("school_id", schoolId)
+        .order("submitted_at", { ascending: false })
+        .limit(300);
     }
     if (can("view_staff")) {
       requests.evaluations = db.from("school_staff_evaluations")
@@ -118,6 +141,10 @@ export default function HRDirectorPortal() {
     setStaff(staffRows);
     setTasks(results.tasks?.data ?? []);
     setEvaluations(results.evaluations?.data ?? []);
+    const attendanceRows = results.staffAttendance?.data ?? [];
+    setStaffAttendance(attendanceRows);
+    setAttendanceDrafts(Object.fromEntries(attendanceRows.map((row: any) => [row.staff_membership_id, { status: row.attendance_status, note: row.note || "" }])));
+    setLeaveRequests(results.leaveRequests?.data ?? []);
     const invoiceRows = results.invoices?.data ?? [];
     setInvoices(invoiceRows);
     setPayments(results.payments?.data ?? []);
@@ -138,7 +165,7 @@ export default function HRDirectorPortal() {
     } finally {
       setLoading(false);
     }
-  }, [schoolId, appointment.permissions]);
+  }, [schoolId, appointment.permissions, attendanceDate]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -218,6 +245,81 @@ export default function HRDirectorPortal() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a"); link.href = url; link.download = "staff-evaluations.csv"; link.click(); URL.revokeObjectURL(url);
   };
+  const saveStaffAttendance = async (membershipId: string) => {
+    const draft = attendanceDrafts[membershipId];
+    if (!draft) return;
+    setSavingAttendanceId(membershipId);
+    try {
+      const { error } = await db.rpc("school_hr_record_staff_attendance", {
+        p_staff_membership_id: membershipId,
+        p_attendance_date: attendanceDate,
+        p_status: draft.status,
+        p_note: draft.note || null,
+      });
+      if (error) throw error;
+      toast.success("Staff attendance saved.");
+      await load();
+    } catch (error: any) {
+      toast.error(error?.message || "Staff attendance could not be saved.");
+    } finally {
+      setSavingAttendanceId(null);
+    }
+  };
+  const reviewStaffLeave = async (requestId: string, approve: boolean) => {
+    setReviewingLeaveId(requestId);
+    try {
+      const { error } = await db.rpc("school_hr_review_staff_leave", {
+        p_request_id: requestId,
+        p_approve: approve,
+        p_note: leaveReviewNotes[requestId] || null,
+      });
+      if (error) throw error;
+      toast.success(approve ? "Leave request approved." : "Leave request rejected.");
+      await load();
+    } catch (error: any) {
+      toast.error(error?.message || "Leave request could not be reviewed.");
+    } finally {
+      setReviewingLeaveId(null);
+    }
+  };
+  const renderAttendance = () => (
+    <div className="space-y-5">
+      <SchoolPageHeading title="Staff attendance" description="Record daily attendance for active school staff. These records are separate from student classroom attendance." action={<SchoolSecondaryButton onClick={() => void load()}><RefreshCw className="mr-2 h-4 w-4" />Refresh</SchoolSecondaryButton>} />
+      {can("manage_staff_attendance") ? <>
+        <SchoolField label="Attendance date"><input type="date" className={schoolInputClass} max={new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Addis_Ababa" })} value={attendanceDate} onChange={(event) => setAttendanceDate(event.target.value)} /></SchoolField>
+        <SchoolPanel title={`Daily staff register · ${activeStaff.length}`} description="Choose a status for each active staff member and save it. Existing records for the selected date are loaded automatically.">
+          {activeStaff.length ? <div className="divide-y divide-slate-100">{activeStaff.map((member) => {
+            const draft = attendanceDrafts[member.id] || { status: staffAttendance.find((row) => row.staff_membership_id === member.id)?.attendance_status || "present", note: staffAttendance.find((row) => row.staff_membership_id === member.id)?.note || "" };
+            return <div key={member.id} className="grid gap-3 py-3 first:pt-0 last:pb-0 md:grid-cols-[minmax(0,1fr)_160px_minmax(0,1fr)_auto] md:items-end">
+              <div><p className="text-sm font-semibold text-slate-900">{staffName(member.id)}</p><p className="mt-1 text-xs capitalize text-slate-500">{member.school_role} · {member.school_username || "No username"}</p></div>
+              <SchoolField label="Status"><select className={schoolInputClass} value={draft.status} onChange={(event) => setAttendanceDrafts((current) => ({ ...current, [member.id]: { ...draft, status: event.target.value } }))}>{["present","absent","late","excused"].map((status) => <option key={status} value={status}>{status.charAt(0).toUpperCase()+status.slice(1)}</option>)}</select></SchoolField>
+              <SchoolField label="Note (optional)"><input className={schoolInputClass} maxLength={1000} value={draft.note} onChange={(event) => setAttendanceDrafts((current) => ({ ...current, [member.id]: { ...draft, note: event.target.value } }))} placeholder="Brief attendance note" /></SchoolField>
+              <SchoolPrimaryButton disabled={savingAttendanceId !== null} onClick={() => void saveStaffAttendance(member.id)}>{savingAttendanceId === member.id ? "Saving…" : "Save"}</SchoolPrimaryButton>
+            </div>;
+          })}</div> : <SchoolEmptyState title="No active staff" description="Active staff memberships will appear here." />}
+        </SchoolPanel>
+      </> : <SchoolEmptyState title="Attendance permission not granted" description="Ask the School Manager to grant staff-attendance permission to this appointment." />}
+      {loadError && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{loadError}</div>}
+    </div>
+  );
+  const renderLeave = () => {
+    const pending = leaveRequests.filter((request) => request.status === "pending");
+    return <div className="space-y-5">
+      <SchoolPageHeading title="Staff leave requests" description="Review leave requests submitted by active staff members. Decisions are recorded with the reviewing HR Director and timestamp." action={<SchoolSecondaryButton onClick={() => void load()}><RefreshCw className="mr-2 h-4 w-4" />Refresh</SchoolSecondaryButton>} />
+      {can("review_staff_leave") ? <>
+        <div className="grid gap-3 sm:grid-cols-3"><SchoolMetric label="Pending requests" value={pending.length} detail="Awaiting HR review" icon={Clock3} /><SchoolMetric label="Approved" value={leaveRequests.filter((request) => request.status === "approved").length} detail="Recorded decisions" icon={UserCheck} /><SchoolMetric label="Rejected" value={leaveRequests.filter((request) => request.status === "rejected").length} detail="Recorded decisions" icon={ClipboardCheck} /></div>
+        <SchoolPanel title={`Leave register · ${leaveRequests.length}`} description="Review the requested leave type, date range and staff explanation. Approval does not modify staff accounts or payroll.">
+          {leaveRequests.length ? <div className="divide-y divide-slate-100">{leaveRequests.map((request) => <div key={request.id} className="space-y-3 py-4 first:pt-0 last:pb-0">
+            <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-sm font-semibold text-slate-900">{staffName(request.staff_membership_id)}</p><p className="mt-1 text-xs capitalize text-slate-500">{request.leave_type.replace(/_/g," ")} · {request.start_date} to {request.end_date}</p></div><SchoolStatus value={request.status} /></div>
+            <p className="whitespace-pre-wrap text-sm text-slate-700">{request.reason}</p>
+            {request.status === "pending" ? <div className="flex flex-col gap-2 sm:flex-row sm:items-end"><div className="min-w-0 flex-1"><SchoolField label="Review note (optional)"><input className={schoolInputClass} maxLength={1000} value={leaveReviewNotes[request.id] || ""} onChange={(event) => setLeaveReviewNotes((current) => ({ ...current, [request.id]: event.target.value }))} placeholder="Decision note" /></SchoolField></div><SchoolSecondaryButton disabled={reviewingLeaveId !== null} onClick={() => void reviewStaffLeave(request.id, false)}>Reject</SchoolSecondaryButton><SchoolPrimaryButton disabled={reviewingLeaveId !== null} onClick={() => void reviewStaffLeave(request.id, true)}>{reviewingLeaveId === request.id ? "Saving…" : "Approve"}</SchoolPrimaryButton></div> : request.review_note ? <p className="text-xs text-slate-500">Review note: {request.review_note}</p> : null}
+          </div>)}</div> : <SchoolEmptyState title="No leave requests" description="Staff leave requests will appear here when submitted through the staff leave workflow." />}
+        </SchoolPanel>
+      </> : <SchoolEmptyState title="Leave-review permission not granted" description="Ask the School Manager to grant staff-leave review permission to this appointment." />}
+      {loadError && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{loadError}</div>}
+    </div>;
+  };
+
   const publishInvoice = async (invoiceId: string) => {
     setPublishingInvoiceId(invoiceId);
     try {
@@ -413,7 +515,9 @@ export default function HRDirectorPortal() {
   );
 
   let content: React.ReactNode;
-  if (page === "staff") content = renderStaff();
+  if (page === "attendance") content = renderAttendance();
+  else if (page === "leave") content = renderLeave();
+  else if (page === "staff") content = renderStaff();
   else if (page === "performance") content = renderPerformance();
   else if (page === "finance") content = renderFinance();
   else if (page === "invoices") content = can("view_finance_summary") ? renderInvoices() : <SchoolEmptyState title="Invoice publication not granted" description="Ask the School Manager to grant finance oversight permission for this HR Director appointment." />;
@@ -423,7 +527,7 @@ export default function HRDirectorPortal() {
     <SchoolPortalShell
       role="finance"
       title="HR Director / Business Manager"
-      navItems={navItems.filter((item) => item.id !== "performance" || can("view_staff") || can("manage_team_tasks")).filter((item) => !["finance", "invoices"].includes(item.id) || can("view_finance_summary"))}
+      navItems={navItems.filter((item) => item.id !== "performance" || can("view_staff") || can("manage_team_tasks")).filter((item) => item.id !== "attendance" || can("manage_staff_attendance")).filter((item) => item.id !== "leave" || can("review_staff_leave")).filter((item) => !["finance", "invoices"].includes(item.id) || can("view_finance_summary"))}
       activeItem={page}
       onNavigate={(next) => setPage(next as Page)}
       headerActions={<SchoolSecondaryButton onClick={() => navigate("/school/finance")}>Finance operations</SchoolSecondaryButton>}
