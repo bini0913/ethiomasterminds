@@ -1,8 +1,9 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(19);
+SELECT plan(20);
 
 SELECT has_table('public','school_staff_attendance','staff attendance has a dedicated table');
+SELECT ok(position('manage_staff_attendance' in pg_get_constraintdef(oid)) > 0 AND position('review_staff_leave' in pg_get_constraintdef(oid)) > 0, 'appointment permission constraint accepts the two HR permissions') FROM pg_constraint WHERE conname='school_leadership_appointments_permissions_check';
 SELECT has_table('public','school_staff_leave_requests','staff leave has a dedicated table');
 SELECT has_table('public','school_staff_hr_audit_events','staff HR actions have an audit table');
 SELECT has_column('public','school_staff_attendance','recorded_by_membership_id','attendance records capture the recorder');
