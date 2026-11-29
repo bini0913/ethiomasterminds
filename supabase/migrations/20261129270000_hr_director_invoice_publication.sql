@@ -254,10 +254,71 @@ USING (
   OR public.school_leadership_has_permission(school_id, 'view_finance_summary')
 );
 
+CREATE OR REPLACE FUNCTION public.school_hr_get_invoice_publication_queue(p_school_id uuid)
+RETURNS TABLE (
+  id uuid,
+  student_membership_id uuid,
+  invoice_number text,
+  description text,
+  amount numeric,
+  paid_amount numeric,
+  balance numeric,
+  currency text,
+  due_date date,
+  status text,
+  published_at timestamptz,
+  published_by uuid,
+  created_at timestamptz,
+  student_display_name text,
+  grade_label text
+)
+LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $
+BEGIN
+  IF auth.uid() IS NULL OR NOT EXISTS (
+    SELECT 1
+    FROM public.school_leadership_appointments appointment
+    JOIN public.school_memberships leader
+      ON leader.id = appointment.membership_id
+     AND leader.school_id = appointment.school_id
+    WHERE appointment.school_id = p_school_id
+      AND appointment.position = 'hr_director'
+      AND appointment.status = 'active'
+      AND appointment.start_date <= CURRENT_DATE
+      AND (appointment.end_date IS NULL OR appointment.end_date >= CURRENT_DATE)
+      AND leader.user_id = auth.uid()
+      AND leader.school_role = 'finance'
+      AND leader.status = 'active'
+      AND 'view_finance_summary' = ANY(appointment.permissions)
+  ) THEN
+    RAISE EXCEPTION 'An active HR Director appointment with finance oversight permission is required';
+  END IF;
+
+  RETURN QUERY
+  SELECT invoice.id, invoice.student_membership_id, invoice.invoice_number,
+         invoice.description, invoice.amount, invoice.paid_amount, invoice.balance,
+         invoice.currency, invoice.due_date, invoice.status, invoice.published_at,
+         invoice.published_by, invoice.created_at,
+         COALESCE(NULLIF(profile.name, ''), student.school_username, 'Student') AS student_display_name,
+         student.grade_label
+  FROM public.school_student_invoices invoice
+  JOIN public.school_memberships student
+    ON student.id = invoice.student_membership_id
+   AND student.school_id = invoice.school_id
+  LEFT JOIN public.profiles profile ON profile.id = student.user_id
+  WHERE invoice.school_id = p_school_id
+  ORDER BY invoice.created_at DESC
+  LIMIT 1000;
+END;
+$;
+
 REVOKE ALL ON FUNCTION public.school_notify_parent_invoice_published() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.school_record_invoice_publication_audit() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.school_hr_publish_student_invoice(uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.school_hr_get_invoice_publication_queue(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.school_hr_publish_student_invoice(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.school_hr_get_invoice_publication_queue(uuid) TO authenticated;
 REVOKE ALL ON FUNCTION public.school_can_view_school_finance(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.school_can_view_invoice(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.school_can_view_payment(uuid) FROM PUBLIC, anon;
