@@ -4,8 +4,8 @@ SELECT plan(13);
 
 SELECT has_column('public', 'school_student_invoices', 'published_at', 'invoices track publication timestamp');
 SELECT has_column('public', 'school_student_invoices', 'published_by', 'invoices track publishing HR Director');
-SELECT has_function('public', 'school_hr_publish_student_invoice', ARRAY['uuid'], 'guarded HR invoice publication RPC exists');
-SELECT has_function('public', 'school_hr_get_invoice_publication_queue', ARRAY['uuid'], 'school-scoped HR invoice review queue exists');
+SELECT ok(to_regprocedure('public.school_hr_publish_student_invoice(uuid)') IS NOT NULL, 'guarded HR invoice publication RPC exists');
+SELECT ok(to_regprocedure('public.school_hr_get_invoice_publication_queue(uuid)') IS NOT NULL, 'school-scoped HR invoice review queue exists');
 SELECT ok(has_function_privilege('authenticated', 'public.school_hr_publish_student_invoice(uuid)', 'execute'), 'authenticated role can invoke guarded publication RPC');
 SELECT ok(has_function_privilege('authenticated', 'public.school_hr_get_invoice_publication_queue(uuid)', 'execute'), 'authenticated role can invoke guarded invoice queue RPC');
 SELECT ok(NOT has_function_privilege('anon', 'public.school_hr_publish_student_invoice(uuid)', 'execute'), 'anonymous role cannot publish invoices');
