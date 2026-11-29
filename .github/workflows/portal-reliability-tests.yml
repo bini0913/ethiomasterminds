@@ -86,6 +86,9 @@ jobs:
       - name: Verify Vice Director Part 2 permission boundaries
         run: npm run check:vice-director-part2
 
+      - name: Verify Vice Director Part 3 operational review queue
+        run: npm run check:vice-director-part3
+
       - name: Verify Academic Director Part 1 school-wide visibility contracts
         run: npm run check:academic-director-part1
 
