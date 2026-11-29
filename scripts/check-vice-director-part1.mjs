@@ -11,7 +11,7 @@ const checks = [
   ["The workspace documents the School Manager and Division Director authority boundaries", /Authority boundaries/],
   ["Class section administration remains restricted to Division Directors", /case "sections": content = isDivisionDirector \? renderClassSections\(\)/],
   ["Official result publication remains restricted to Division Directors", /case "results": content = isDivisionDirector && can\("review_results"\)/],
-  ["Team and teacher account provisioning remains restricted to Division Directors", /isDivisionDirector && <SchoolPanel title="Create a teacher or Team Leader account"/],
+  ["Team and teacher provisioning page remains restricted to Division Directors", /case "people": content = isDivisionDirector && can\("view_staff"\) \? renderDivisionPeople\(\)/],
 ];
 
 const failures = checks.filter(([name, pattern]) => {
