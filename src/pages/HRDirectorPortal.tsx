@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, Users, ClipboardList, Award, Wallet, RefreshCw, Search,
-  TrendingUp, UserCheck, Clock3, FileText, Download, CalendarCheck, ClipboardCheck, Bell, CheckCheck,
+  TrendingUp, UserCheck, Clock3, FileText, Download, CalendarCheck, ClipboardCheck, Bell, CheckCheck, FileUp, Eye, Archive,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -14,7 +14,7 @@ import {
   SchoolPrimaryButton, SchoolSecondaryButton, SchoolField, schoolInputClass,
 } from "@/components/school/SchoolPortalPrimitives";
 
-type Page = "overview" | "staff" | "performance" | "finance" | "invoices" | "attendance" | "leave" | "notifications";
+type Page = "overview" | "staff" | "performance" | "finance" | "invoices" | "attendance" | "leave" | "notifications" | "documents";
 const db = supabase as any;
 const navItems: SchoolNavItem[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
@@ -22,6 +22,7 @@ const navItems: SchoolNavItem[] = [
   { id: "attendance", label: "Staff Attendance", icon: CalendarCheck },
   { id: "leave", label: "Leave Requests", icon: ClipboardCheck },
   { id: "notifications", label: "HR Notifications", icon: Bell },
+  { id: "documents", label: "Staff Documents", icon: FileText },
   { id: "performance", label: "Staff Performance", icon: Award },
   { id: "finance", label: "Finance Overview", icon: Wallet },
   { id: "invoices", label: "Invoice Publication", icon: FileText },
@@ -70,6 +71,19 @@ export default function HRDirectorPortal() {
   const [notificationEvents, setNotificationEvents] = useState<any[]>([]);
   const [notificationUserId, setNotificationUserId] = useState<string | null>(null);
   const [markingNotificationId, setMarkingNotificationId] = useState<string | null>(null);
+  const [staffDocuments, setStaffDocuments] = useState<any[]>([]);
+  const [documentStaffId, setDocumentStaffId] = useState("");
+  const [documentType, setDocumentType] = useState("employment_contract");
+  const [documentTitle, setDocumentTitle] = useState("");
+  const [documentEffectiveDate, setDocumentEffectiveDate] = useState("");
+  const [documentExpiryDate, setDocumentExpiryDate] = useState("");
+  const [documentFile, setDocumentFile] = useState<File | null>(null);
+  const [documentSearch, setDocumentSearch] = useState("");
+  const [documentStatusFilter, setDocumentStatusFilter] = useState("active");
+  const [uploadingDocument, setUploadingDocument] = useState(false);
+  const [openingDocumentId, setOpeningDocumentId] = useState<string | null>(null);
+  const [archivingDocumentId, setArchivingDocumentId] = useState<string | null>(null);
+  const [documentArchiveReasons, setDocumentArchiveReasons] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     if (!schoolId) return;
@@ -108,6 +122,13 @@ export default function HRDirectorPortal() {
         .eq("school_id", schoolId)
         .order("submitted_at", { ascending: false })
         .limit(300);
+    }
+    if (can("manage_staff_documents")) {
+      requests.staffDocuments = db.from("school_hr_staff_documents")
+        .select("id,staff_membership_id,uploaded_by_membership_id,document_type,title,original_filename,storage_path,mime_type,file_size_bytes,effective_date,expiry_date,status,created_at,archived_at")
+        .eq("school_id", schoolId)
+        .order("created_at", { ascending: false })
+        .limit(500);
     }
     if (can("view_staff_evaluations")) {
       requests.evaluations = db.from("school_staff_evaluations")
@@ -163,6 +184,7 @@ export default function HRDirectorPortal() {
     setAttendanceDrafts(Object.fromEntries(attendanceRows.map((row: any) => [row.staff_membership_id, { status: row.attendance_status, note: row.note || "" }])));
     setLeaveRequests(results.leaveRequests?.data ?? []);
     setNotificationEvents(results.notifications?.data ?? []);
+    setStaffDocuments(results.staffDocuments?.data ?? []);
     const invoiceRows = results.invoices?.data ?? [];
     setInvoices(invoiceRows);
     setPayments(results.payments?.data ?? []);
@@ -334,6 +356,134 @@ export default function HRDirectorPortal() {
           </div>)}</div> : <SchoolEmptyState title="No leave requests" description="Staff leave requests will appear here when submitted through the staff leave workflow." />}
         </SchoolPanel>
       </> : <SchoolEmptyState title="Leave-review permission not granted" description="Ask the School Manager to grant staff-leave review permission to this appointment." />}
+      {loadError && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{loadError}</div>}
+    </div>;
+  };
+
+
+  const uploadStaffDocument = async () => {
+    if (!schoolId || !documentStaffId || !documentFile || !documentTitle.trim()) {
+      toast.error("Choose a staff member, enter a title and select a document.");
+      return;
+    }
+    if (!["application/pdf", "image/jpeg", "image/png"].includes(documentFile.type) || documentFile.size < 1 || documentFile.size > 20 * 1024 * 1024) {
+      toast.error("Choose a PDF, JPEG or PNG file up to 20 MB.");
+      return;
+    }
+    if (documentEffectiveDate && documentExpiryDate && documentExpiryDate < documentEffectiveDate) {
+      toast.error("Expiry date cannot be earlier than the effective date.");
+      return;
+    }
+    setUploadingDocument(true);
+    const documentId = crypto.randomUUID();
+    const safeFilename = documentFile.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-150) || "staff-document";
+    const storagePath = `${schoolId}/${documentStaffId}/${documentId}/${safeFilename}`;
+    try {
+      const { error: uploadError } = await supabase.storage.from("school-hr-documents").upload(storagePath, documentFile, {
+        contentType: documentFile.type, cacheControl: "3600", upsert: false,
+      });
+      if (uploadError) throw uploadError;
+      const { error: registerError } = await db.rpc("school_hr_register_staff_document", {
+        p_document_id: documentId, p_staff_membership_id: documentStaffId,
+        p_document_type: documentType, p_title: documentTitle.trim(),
+        p_original_filename: documentFile.name.slice(0, 180), p_storage_path: storagePath,
+        p_mime_type: documentFile.type, p_file_size_bytes: documentFile.size,
+        p_effective_date: documentEffectiveDate || null, p_expiry_date: documentExpiryDate || null,
+      });
+      if (registerError) {
+        await supabase.storage.from("school-hr-documents").remove([storagePath]);
+        throw registerError;
+      }
+      toast.success("Staff document uploaded and registered securely.");
+      setDocumentTitle(""); setDocumentFile(null); setDocumentEffectiveDate(""); setDocumentExpiryDate("");
+      const fileInput = document.getElementById("hr-staff-document-file") as HTMLInputElement | null;
+      if (fileInput) fileInput.value = "";
+      await load();
+    } catch (error: any) {
+      toast.error(error?.message || "Staff document could not be uploaded.");
+    } finally { setUploadingDocument(false); }
+  };
+
+  const openStaffDocument = async (document: any) => {
+    setOpeningDocumentId(document.id);
+    try {
+      const { data, error } = await supabase.storage.from("school-hr-documents").createSignedUrl(document.storage_path, 60);
+      if (error) throw error;
+      if (!data?.signedUrl) throw new Error("A secure document link could not be created.");
+      window.open(data.signedUrl, "_blank", "noopener,noreferrer");
+    } catch (error: any) {
+      toast.error(error?.message || "Document could not be opened. Check your HR document permission.");
+    } finally { setOpeningDocumentId(null); }
+  };
+
+  const archiveStaffDocument = async (documentId: string) => {
+    const reason = (documentArchiveReasons[documentId] || "").trim();
+    if (!reason) { toast.error("Enter a reason before archiving this document."); return; }
+    setArchivingDocumentId(documentId);
+    try {
+      const { error } = await db.rpc("school_hr_archive_staff_document", { p_document_id: documentId, p_reason: reason });
+      if (error) throw error;
+      toast.success("Document archived. The private file remains retained.");
+      setDocumentArchiveReasons((current) => ({ ...current, [documentId]: "" }));
+      await load();
+    } catch (error: any) {
+      toast.error(error?.message || "Document could not be archived.");
+    } finally { setArchivingDocumentId(null); }
+  };
+
+  const renderDocuments = () => {
+    const query = documentSearch.trim().toLowerCase();
+    const filtered = staffDocuments.filter((document) => {
+      const member = staff.find((item) => item.id === document.staff_membership_id);
+      return (documentStatusFilter === "all" || document.status === documentStatusFilter)
+        && (!query || [document.title, document.original_filename, document.document_type, member ? staffName(member.id) : "", member?.school_username].some((value) => String(value || "").toLowerCase().includes(query)));
+    });
+    const activeCount = staffDocuments.filter((document) => document.status === "active").length;
+    const archivedCount = staffDocuments.filter((document) => document.status === "archived").length;
+    return <div className="space-y-5">
+      <SchoolPageHeading title="Staff documents" description="Manage employment contracts, appointment letters, qualifications and other staff records in private school storage." action={<SchoolSecondaryButton onClick={() => void load()}><RefreshCw className="mr-2 h-4 w-4" />Refresh</SchoolSecondaryButton>} />
+      {can("manage_staff_documents") ? <>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <SchoolMetric label="Active documents" value={activeCount} detail="Available to authorized HR users" icon={FileText} />
+          <SchoolMetric label="Archived documents" value={archivedCount} detail="Retained in private storage" icon={Archive} />
+          <SchoolMetric label="Staff records" value={new Set(staffDocuments.map((item) => item.staff_membership_id)).size} detail="Staff with registered documents" icon={Users} />
+        </div>
+        <SchoolPanel title="Upload a staff document" description="PDF, JPEG or PNG only · maximum 20 MB. Files are uploaded to private storage and registered against one staff member.">
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            <SchoolField label="Staff member"><select className={schoolInputClass} value={documentStaffId} onChange={(event) => setDocumentStaffId(event.target.value)}>
+              <option value="">Select staff member</option>
+              {staff.filter((member) => ["active", "suspended"].includes(member.status)).map((member) => <option key={member.id} value={member.id}>{staffName(member.id)} · {member.school_role} · {member.school_username || "No username"}</option>)}
+            </select></SchoolField>
+            <SchoolField label="Document type"><select className={schoolInputClass} value={documentType} onChange={(event) => setDocumentType(event.target.value)}>
+              <option value="employment_contract">Employment contract</option><option value="appointment_letter">Appointment letter</option><option value="qualification">Qualification</option><option value="other">Other</option>
+            </select></SchoolField>
+            <SchoolField label="Document title"><input className={schoolInputClass} maxLength={120} value={documentTitle} onChange={(event) => setDocumentTitle(event.target.value)} placeholder="e.g. Employment contract 2026/27" /></SchoolField>
+            <SchoolField label="Effective date"><input type="date" className={schoolInputClass} value={documentEffectiveDate} onChange={(event) => setDocumentEffectiveDate(event.target.value)} /></SchoolField>
+            <SchoolField label="Expiry date (optional)"><input type="date" className={schoolInputClass} min={documentEffectiveDate || undefined} value={documentExpiryDate} onChange={(event) => setDocumentExpiryDate(event.target.value)} /></SchoolField>
+            <SchoolField label="File"><input id="hr-staff-document-file" type="file" accept="application/pdf,image/jpeg,image/png" className={schoolInputClass} onChange={(event) => setDocumentFile(event.target.files?.[0] || null)} /></SchoolField>
+          </div>
+          {documentFile && <p className="mt-2 text-xs text-slate-500">Selected: {documentFile.name} · {(documentFile.size / 1024 / 1024).toFixed(2)} MB</p>}
+          <div className="mt-4"><SchoolPrimaryButton disabled={uploadingDocument || !documentStaffId || !documentTitle.trim() || !documentFile} onClick={() => void uploadStaffDocument()}><FileUp className="mr-2 h-4 w-4" />{uploadingDocument ? "Uploading…" : "Upload document"}</SchoolPrimaryButton></div>
+        </SchoolPanel>
+        <SchoolPanel title={`Document register · ${filtered.length}`} description="Only registered documents in this school are listed. Opening a file requests a short-lived signed URL; archiving retains the file and audit history.">
+          <div className="mb-4 grid gap-3 sm:grid-cols-2">
+            <SchoolField label="Search documents"><input className={schoolInputClass} value={documentSearch} onChange={(event) => setDocumentSearch(event.target.value)} placeholder="Title, file name or staff member" /></SchoolField>
+            <SchoolField label="Status"><select className={schoolInputClass} value={documentStatusFilter} onChange={(event) => setDocumentStatusFilter(event.target.value)}><option value="active">Active documents</option><option value="archived">Archived documents</option><option value="all">All documents</option></select></SchoolField>
+          </div>
+          {filtered.length ? <div className="divide-y divide-slate-100">{filtered.map((document) => <div key={document.id} className="space-y-3 py-4 first:pt-0 last:pb-0">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><p className="text-sm font-semibold text-slate-900">{document.title}</p><SchoolStatus value={document.status} /></div>
+                <p className="mt-1 text-sm text-slate-600">{staffName(document.staff_membership_id)} · {document.document_type.replace(/_/g, " ")}</p>
+                <p className="mt-1 break-all text-xs text-slate-500">{document.original_filename} · {(Number(document.file_size_bytes) / 1024 / 1024).toFixed(2)} MB · {document.mime_type}</p>
+                <p className="mt-1 text-xs text-slate-400">Effective {document.effective_date || "not specified"} · Expires {document.expiry_date || "not specified"} · Uploaded {new Date(document.created_at).toLocaleDateString()}</p>
+              </div>
+              <SchoolSecondaryButton disabled={openingDocumentId !== null} onClick={() => void openStaffDocument(document)}><Eye className="mr-2 h-4 w-4" />{openingDocumentId === document.id ? "Opening…" : "Preview / download"}</SchoolSecondaryButton>
+            </div>
+            {document.status === "active" && <div className="flex flex-col gap-2 sm:flex-row sm:items-end"><div className="min-w-0 flex-1"><SchoolField label="Archive reason"><input className={schoolInputClass} maxLength={500} value={documentArchiveReasons[document.id] || ""} onChange={(event) => setDocumentArchiveReasons((current) => ({ ...current, [document.id]: event.target.value }))} placeholder="Required audit reason" /></SchoolField></div><SchoolSecondaryButton disabled={archivingDocumentId !== null} onClick={() => void archiveStaffDocument(document.id)}><Archive className="mr-2 h-4 w-4" />{archivingDocumentId === document.id ? "Archiving…" : "Archive"}</SchoolSecondaryButton></div>}
+          </div>)}</div> : <SchoolEmptyState title="No matching staff documents" description="Upload a document or adjust the search and status filters." />}
+        </SchoolPanel>
+        <p className="text-xs leading-5 text-slate-500">Document contents are not stored in public URLs. Signed links expire after 60 seconds. Archived files are retained and are not permanently deleted by this workspace.</p>
+      </> : <SchoolEmptyState title="Staff-document permission not granted" description="Ask the School Manager to grant manage staff documents to this HR Director appointment." />}
       {loadError && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{loadError}</div>}
     </div>;
   };
@@ -568,6 +718,7 @@ export default function HRDirectorPortal() {
   if (page === "attendance") content = renderAttendance();
   else if (page === "leave") content = renderLeave();
   else if (page === "notifications") content = renderNotifications();
+  else if (page === "documents") content = renderDocuments();
   else if (page === "staff") content = renderStaff();
   else if (page === "performance") content = renderPerformance();
   else if (page === "finance") content = renderFinance();
@@ -578,7 +729,7 @@ export default function HRDirectorPortal() {
     <SchoolPortalShell
       role="finance"
       title="HR Director / Business Manager"
-      navItems={navItems.filter((item) => item.id !== "performance" || can("view_staff_evaluations") || can("manage_team_tasks")).filter((item) => item.id !== "attendance" || can("manage_staff_attendance")).filter((item) => item.id !== "leave" || can("review_staff_leave")).filter((item) => item.id !== "notifications" || can("review_staff_leave") || can("view_staff_evaluations")).filter((item) => !["finance", "invoices"].includes(item.id) || can("view_finance_summary"))}
+      navItems={navItems.filter((item) => item.id !== "performance" || can("view_staff_evaluations") || can("manage_team_tasks")).filter((item) => item.id !== "attendance" || can("manage_staff_attendance")).filter((item) => item.id !== "leave" || can("review_staff_leave")).filter((item) => item.id !== "notifications" || can("review_staff_leave") || can("view_staff_evaluations")).filter((item) => item.id !== "documents" || can("manage_staff_documents")).filter((item) => !["finance", "invoices"].includes(item.id) || can("view_finance_summary"))}
       activeItem={page}
       onNavigate={(next) => setPage(next as Page)}
       headerActions={<SchoolSecondaryButton onClick={() => navigate("/school/finance")}>Finance operations</SchoolSecondaryButton>}
