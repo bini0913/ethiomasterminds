@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 const portal = readFileSync("src/pages/HRDirectorPortal.tsx", "utf8");
-const migration = readFileSync("supabase/migrations/20261129290000_hr_director_notifications.sql", "utf8");
+const migration = readFileSync("supabase/migrations/20261130000200_hr_director_notifications.sql", "utf8");
 const failures = [];
 const check = (label, ok) => { if (!ok) failures.push(label); };
 check("HR notification workspace is permission-gated", portal.includes('id: "notifications"') && portal.includes('can("review_staff_leave") || can("view_staff_evaluations")'));
