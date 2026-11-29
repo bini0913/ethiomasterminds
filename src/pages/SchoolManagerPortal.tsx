@@ -593,12 +593,13 @@ export default function SchoolManagerPortal() {
       const hrPermissions = ["view_staff", "view_staff_evaluations", "manage_team_tasks", "view_reports", "view_finance_summary", "manage_meetings", "manage_staff_attendance", "review_staff_leave", "manage_staff_documents"];
       const academicPermissions = ["view_students", "view_staff", "view_attendance", "view_academics", "review_assessments", "review_results", "view_curriculum", "view_reports", "publish_announcements", "manage_meetings"];
       const standardPermissions = ["view_students", "view_staff", "view_attendance", "review_attendance", "view_academics", "review_assessments", "review_results", "view_curriculum", "manage_team_tasks", "assign_team_tasks", "view_reports"];
+      const viceDirectorPermissions = ["view_students", "view_staff", "view_attendance", "review_attendance", "view_academics", "review_assessments", "view_curriculum", "manage_team_tasks", "view_reports"];
       const { error: appointmentError } = await db.rpc("school_appoint_leader", {
         p_target_membership_id: data.created[0].membership_id,
         p_position: position,
         p_division_scope: division,
         p_team_name: null,
-        p_permissions: position === "hr_director" ? hrPermissions : position === "academic_director" ? academicPermissions : standardPermissions,
+        p_permissions: position === "hr_director" ? hrPermissions : position === "academic_director" ? academicPermissions : position === "vice_director" ? viceDirectorPermissions : standardPermissions,
         p_start_date: new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Addis_Ababa" }),
         p_end_date: null,
       });
