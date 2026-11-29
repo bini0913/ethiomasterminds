@@ -21,7 +21,7 @@ select ok(has_function_privilege('authenticated', 'public.school_reverse_fee_pay
 
 select ok(exists (select 1 from pg_trigger where tgname = 'school_invoice_ledger_protect' and tgrelid = 'public.school_student_invoices'::regclass and not tgisinternal), 'invoice totals cannot be edited outside the payment ledger');
 select ok(exists (select 1 from pg_trigger where tgname = 'school_fee_payment_recalculate_invoice' and tgrelid = 'public.school_fee_payments'::regclass and not tgisinternal), 'confirmed and reversed payments recalculate invoice balances');
-select ok(exists (select 1 from pg_trigger where tgname = 'school_invoice_notify_parent' and tgrelid = 'public.school_student_invoices'::regclass and not tgisinternal), 'parents receive new fee invoice notifications');
+select ok(exists (select 1 from pg_trigger where tgname = 'school_invoice_notify_parent_published' and tgrelid = 'public.school_student_invoices'::regclass and not tgisinternal), 'parents receive fee invoice notifications after HR publication');
 select ok(exists (select 1 from pg_trigger where tgname = 'school_payment_notify_parent' and tgrelid = 'public.school_fee_payments'::regclass and not tgisinternal), 'parents receive payment receipt notifications');
 
 select * from finish();

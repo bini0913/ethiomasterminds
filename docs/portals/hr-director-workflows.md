@@ -100,3 +100,19 @@ Amounts in different currencies must never be combined. Reversed payments must b
 - The existing school finance ledger already stores fee structures, student invoices, payments, receipt numbers, and finance audit events.
 - The current invoice-created trigger sends parent notifications immediately when Finance generates an invoice. This must be changed in the invoice-publication part so parents are notified only after HR Director publication.
 - The existing Finance workflow remains the source of truth for fee preparation, payments, reversals, and receipts.
+
+
+## Part 2 implementation — invoice review and publication
+
+- Added `published_at` and `published_by` to school invoices. Existing invoices are grandfathered as published to preserve historical parent access.
+- Finance-generated invoices created after this migration remain unpublished and do not notify parents at insert time.
+- Added the school-scoped `school_hr_get_invoice_publication_queue(p_school_id)` RPC. It requires an active HR Director appointment, Finance membership, and `view_finance_summary`; it returns invoice fields plus only the billed student's display name and grade.
+- Added `school_hr_publish_student_invoice(p_invoice_id)`. It locks the invoice, verifies the active HR Director appointment and permission, requires at least one active linked parent account, and is idempotent for already-published invoices.
+- Publication updates only publication metadata. It does not modify invoice amount, paid amount, balance, status, fee structure, payments, or receipt numbers.
+- Parent notifications are now created only on the transition from unpublished to published. Notification insertion and publication occur in the same database transaction, so a notification error rolls back the publication rather than silently publishing without notifying.
+- Payment/receipt notifications are held until the related invoice is published. If Finance recorded a payment before publication, its confirmed receipt notification is sent together with the invoice publication; later confirmed payments notify parents through the existing ledger trigger.
+- Invoice publication is written to the existing school finance audit ledger.
+- Parent invoice and payment/receipt access now requires the invoice to be published. Finance, School Manager, authorized HR Director, and Extreme Admin visibility remains governed by their existing school permissions.
+- HR Director portal now has an Invoice Publication workspace with a searchable review queue, student/grade identity, invoice amount and balance, due date, publication status, and guarded Publish to parents action.
+- The School Manager remains responsible for granting the HR Director's existing `view_finance_summary` appointment permission. Finance remains responsible for preparing fee structures, recording/reversing payments, and issuing receipts.
+- Added database and portal reliability contract tests for role checks, school scope, idempotence, publication timing, parent visibility, audit events, and denial of direct invoice updates.

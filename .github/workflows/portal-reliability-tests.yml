@@ -125,6 +125,9 @@ jobs:
       - name: Verify HR Director Part 1 foundation and finance workflow contracts
         run: npm run check:hr-director-part1
 
+      - name: Verify HR Director Part 2 invoice publication contracts
+        run: npm run check:hr-director-part2
+
       - name: Install Supabase CLI
         uses: supabase/setup-cli@v1
         with:
