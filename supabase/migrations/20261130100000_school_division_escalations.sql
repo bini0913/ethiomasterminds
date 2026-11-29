@@ -45,7 +45,7 @@ DECLARE v_actor uuid; v_grade text; v_ok boolean; v_id uuid;
 BEGIN
  v_actor:=public.school_division_escalation_actor_scope(p_school_id,p_division_scope,false);
  IF v_actor IS NULL THEN RAISE EXCEPTION 'Active Vice Director appointment in this division required'; END IF;
- IF p_category NOT IN ('attendance','academic','student_support','stafffollowup','operations','other') OR p_urgency NOT IN ('normal','high') THEN RAISE EXCEPTION 'Invalid escalation category or urgency'; END IF;
+ IF p_category NOT IN ('attendance','academic','student_support','staff_followup','operations','other') OR p_urgency NOT IN ('normal','high') THEN RAISE EXCEPTION 'Invalid escalation category or urgency'; END IF;
  IF char_length(trim(p_subject)) NOT BETWEEN 4 AND 180 OR char_length(trim(p_summary)) NOT BETWEEN 10 AND 3000 OR char_length(trim(p_requested_action)) NOT BETWEEN 3 AND 1500 THEN RAISE EXCEPTION 'Escalation fields are outside allowed lengths'; END IF;
  IF p_target_membership_id IS NOT NULL THEN
   SELECT grade_label INTO v_grade FROM public.school_memberships WHERE id=p_target_membership_id AND school_id=p_school_id AND status='active';
