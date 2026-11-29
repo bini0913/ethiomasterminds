@@ -29,9 +29,7 @@ import {
   Star,
   Swords,
   RefreshCw,
-  Activity,
-  Target,
-  Flame,
+  Lock,
   Bell,
   X,
   CheckCircle2,
@@ -136,6 +134,7 @@ const Lobby: React.FC = () => {
   });
   const [joinByCode, setJoinByCode] = useState("");
   const [joinPasscode, setJoinPasscode] = useState("");
+  const [joiningByCode, setJoiningByCode] = useState(false);
   
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [onlinePlayers, setOnlinePlayers] = useState<OnlinePlayer[]>([]);
@@ -715,38 +714,40 @@ const Lobby: React.FC = () => {
   };
 
   const joinWithCode = async () => {
-    if (!joinByCode.trim() || !user) {
+    const normalizedCode = joinByCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+    if (normalizedCode.length !== 8 || !user) {
       toast.error("Enter a room code");
       return;
     }
+    if (joiningByCode) return;
 
-    const normalizedCode = joinByCode.trim().toUpperCase();
-    const { data: roomPool, error } = await supabase
-      .from("multiplayer_rooms")
-      .select("id, name, has_password, status")
-      .in("status", ["waiting", "countdown", "playing"]);
+    setJoiningByCode(true);
+    try {
+      const passcode = joinPasscode.trim() || undefined;
+      let resolvedRoomId: string | null = null;
+      const termsAccepted = await runWithCommunityTerms(async () => {
+        const { data, error } = await db.rpc("multiplayer_join_room_by_code" as any, {
+          p_room_code: normalizedCode,
+          p_password: passcode || null,
+        } as any);
+        if (error) throw error;
+        if (typeof data !== "string") throw new Error("The server did not return a room. Please try again.");
+        resolvedRoomId = data;
+      }, "multiplayer");
+      if (!termsAccepted || !resolvedRoomId) return;
 
-    if (error || !roomPool) {
-      toast.error("Unable to look up room code");
-      return;
-    }
-
-    const matchedRoom = roomPool.find((room) => room.id.slice(0, 8).toUpperCase() === normalizedCode);
-    if (!matchedRoom) {
-      toast.error("Room not found for this code");
-      return;
-    }
-
-    if (matchedRoom.has_password && !joinPasscode.trim()) {
-      toast.error("This room is private. Enter passcode.");
-      return;
-    }
-
-    const success = await contextJoinRoom(matchedRoom.id, user.name || "Player", joinPasscode.trim() || undefined);
-    if (success) {
+      // This second idempotent join loads the room into RoomContext for its
+      // existing UI contract; the code resolver already validated membership.
+      const success = await contextJoinRoom(resolvedRoomId, user.name || "Player", passcode);
+      if (!success) throw new Error("The room was found, but could not be opened.");
       setJoinByCode("");
       setJoinPasscode("");
-      navigate(`/multiplayer?room=${matchedRoom.id}`);
+      navigate(`/multiplayer?room=${resolvedRoomId}`);
+    } catch (error) {
+      console.error("Room-code join failed:", error);
+      toast.error(error instanceof Error ? error.message : "Could not join this room");
+    } finally {
+      setJoiningByCode(false);
     }
   };
 
@@ -1048,12 +1049,9 @@ const Lobby: React.FC = () => {
   };
 
   const canManageTournaments = user?.role === "admin" || user?.role === "manager";
-  const liveMatchCount = Math.max(0, rooms.filter((r) => r.status === "playing").length);
-  const balancedPlayers = onlinePlayers.filter((p) => Math.abs((p.level || 1) - (user?.level || 1)) <= 2).length;
-  const matchQualityScore = Math.min(
-    99,
-    Math.max(72, Math.round((balancedPlayers / Math.max(1, onlinePlayers.length)) * 100)),
-  );
+  const openRoomCount = rooms.filter(
+    (room) => !room.hasPassword && room.status === "waiting" && (room.players?.length || 0) < room.maxPlayers,
+  ).length;
   const formatLabel: Record<Tournament["format"], string> = {
     knockout: "Knockout",
     speed_knockout: "Speed Knockout",
@@ -1080,35 +1078,39 @@ const Lobby: React.FC = () => {
 
   const activeRooms: Room[] = rooms
     .filter((room) => room.status !== "finished")
-    .map(r => ({
-    id: r.id,
-    name: r.name,
-    players: r.players?.length || 0,
-    maxPlayers: r.maxPlayers,
-    status: ((r.status as string) === 'countdown' ? 'waiting' : r.status) as 'waiting' | 'in-progress' | 'finished',
-    subject: r.gameSettings?.subject || 'Mixed',
-    difficulty: r.gameSettings?.difficulty || 'Medium',
-    gameMode: '1v1',
-    createdBy: r.host
-  }));
+    .map((r) => {
+      const status = r.status as string;
+      return {
+        id: r.id,
+        name: r.name,
+        players: r.players?.length || 0,
+        maxPlayers: r.maxPlayers,
+        status: (status === "countdown" || status === "starting" ? "starting" : status === "playing" ? "in-progress" : "waiting") as Room["status"],
+        subject: r.gameSettings?.subject || "Mixed",
+        difficulty: r.gameSettings?.difficulty || "Medium",
+        gameMode: r.gameSettings?.gameMode === "speed" ? "1-minute speed" : "Accuracy",
+        createdBy: r.hostName || "Host",
+        hasPassword: r.hasPassword,
+      };
+    });
 
   const recentMatches = activeRooms.slice(0, 4);
   const recentActivities = activityFeed.slice(0, 6);
   const friendsOnline = onlineFriends;
 
   return (
-    <div className={upperStudent ? "tier-upper min-h-screen bg-background text-foreground relative pb-8" : "min-h-screen bg-background text-foreground relative pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-6"}>
-      <div className="absolute inset-0 bg-transparent" />
-      <header className="sticky top-0 z-50 border-b border-border bg-background/95 px-4 py-3 backdrop-blur-xl">
+    <div className={`multiplayer-arena relative min-h-screen overflow-hidden bg-background text-foreground ${upperStudent ? "tier-upper pb-8" : "pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-6"}`}>
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_12%_0%,rgba(52,211,153,.12),transparent_34rem),radial-gradient(ellipse_at_92%_15%,rgba(251,191,36,.08),transparent_28rem)]" />
+      <header className="sticky top-0 z-50 border-b border-border bg-background/90 px-4 py-3 backdrop-blur-xl">
         <div className="flex items-center justify-between gap-2 max-w-7xl mx-auto">
           <div className="flex items-center gap-3">
             <BackButton to="/" />
-            <div className="hidden sm:block bg-primary/10 rounded-xl p-2">
-              <Gamepad className="h-6 w-6 text-primary" />
+            <div className="hidden rounded-xl border border-emerald-300/15 bg-emerald-400/10 p-2 sm:block">
+              <Gamepad className="h-6 w-6 text-emerald-300" />
             </div>
             <div>
-              <h1 className="truncate text-lg sm:text-xl font-bold text-foreground">Lobby</h1>
-              <p className="truncate text-xs text-muted-foreground">{onlinePlayers.length.toLocaleString()} players online • {liveMatchCount} matches live</p>
+              <h1 className="truncate text-lg font-black tracking-tight text-foreground sm:text-xl">Match lobby</h1>
+              <p className="truncate text-xs text-muted-foreground">{onlinePlayers.length.toLocaleString()} online · {openRoomCount} public rooms open</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -1122,7 +1124,7 @@ const Lobby: React.FC = () => {
               </div>
               <Badge className="bg-primary/20 text-primary border-primary/40">Lv.{user.level || 1}</Badge>
             </div>
-            <Button variant="ghost" size="icon" onClick={loadLobbyData}>
+            <Button variant="ghost" size="icon" aria-label="Refresh matchmaking" onClick={() => void loadLobbyData()} disabled={loading}>
               <RefreshCw className={`h-4 w-4 text-foreground ${loading ? 'animate-spin' : ''}`} />
             </Button>
             <Button variant="secondary" size="sm" onClick={() => navigate("/")} className="gap-2 bg-card text-card-foreground hover:bg-muted border border-border">
@@ -1132,88 +1134,49 @@ const Lobby: React.FC = () => {
         </div>
       </header>
 
-      <div className="border-b border-border px-4 py-3 relative z-10">
-        <div className="max-w-7xl mx-auto flex flex-wrap gap-2 [&>button]:flex-1 sm:[&>button]:flex-none">
-          <Button onClick={() => setCreateRoomOpen(true)} className="gap-2 whitespace-nowrap ">
-            <Plus className="h-4 w-4" /> Create Room
-          </Button>
-          <Button variant="outline" className="gap-2 whitespace-nowrap " onClick={handleRandomMatch}>
-            <Zap className="h-4 w-4" /> Find Match
-          </Button>
-          <Button variant="outline" className="gap-2 whitespace-nowrap " onClick={handleRandomMatch}>
-            <Swords className="h-4 w-4" /> Ranked
-          </Button>
-          <Button variant="outline" className="gap-2 whitespace-nowrap " onClick={() => navigate("/tournaments")}>
-            <Crown className="h-4 w-4" /> Tournament
-          </Button>
-          <div className="flex items-center gap-2 w-full lg:w-auto lg:ml-auto">
-            <Input value={joinByCode} onChange={(e) => setJoinByCode(e.target.value)} className="h-10 flex-1 min-w-0" placeholder="Join by room code" />
-            <Input value={joinPasscode} onChange={(e) => setJoinPasscode(e.target.value)} className="h-10 flex-1 min-w-0" placeholder="Passcode" />
-            <Button onClick={joinWithCode} className="whitespace-nowrap" variant="secondary">Join</Button>
+      <main className="relative z-10 mx-auto max-w-7xl space-y-4 px-4 pt-5 sm:pt-7">
+        <section className="relative overflow-hidden rounded-3xl border border-emerald-200/15 bg-gradient-to-br from-[#10271d] via-[#0b1b14] to-[#172317] p-5 shadow-2xl shadow-black/25 sm:p-7">
+          <div className="pointer-events-none absolute -right-12 -top-20 h-64 w-64 rounded-full bg-emerald-400/10 blur-3xl" />
+          <div className="relative grid gap-6 lg:grid-cols-[1fr_auto] lg:items-end">
+            <div className="max-w-2xl">
+              <Badge className="mb-3 border-emerald-200/20 bg-emerald-300/10 text-emerald-100">MULTIPLAYER ARENA</Badge>
+              <h2 className="text-3xl font-black tracking-tight text-white sm:text-4xl">Choose your next challenge.</h2>
+              <p className="mt-2 max-w-xl text-sm leading-relaxed text-emerald-50/65">Find an open room, invite your friends, or build a private match around your favorite subject.</p>
+              <div className="mt-5 flex flex-wrap gap-2">
+                <Button onClick={() => void handleRandomMatch()} className="min-h-11 gap-2 bg-emerald-400 font-bold text-[#082016] hover:bg-emerald-300"><Zap className="h-4 w-4" /> Find a match</Button>
+                <Button variant="outline" onClick={() => setCreateRoomOpen(true)} className="min-h-11 gap-2 border-white/15 bg-white/5 text-white hover:bg-white/10"><Plus className="h-4 w-4" /> Create room</Button>
+                <Button variant="ghost" onClick={() => navigate("/tournaments")} className="min-h-11 gap-2 text-amber-100 hover:bg-amber-300/10"><Trophy className="h-4 w-4" /> Tournaments</Button>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2 sm:min-w-72">
+              <div className="rounded-2xl border border-white/10 bg-black/20 p-3"><p className="text-xs text-emerald-50/55">Players online</p><p className="mt-1 text-2xl font-black text-white">{onlinePlayers.length.toLocaleString()}</p></div>
+              <div className="rounded-2xl border border-white/10 bg-black/20 p-3"><p className="text-xs text-emerald-50/55">Public rooms open</p><p className="mt-1 text-2xl font-black text-amber-200">{openRoomCount}</p></div>
+            </div>
           </div>
-          {canManageTournaments && (
-            <Button variant="outline" className="gap-2 whitespace-nowrap" onClick={() => setCreateTournamentOpen(true)}>
-              <Trophy className="h-4 w-4" /> Create Tournament
+        </section>
+
+        <section className="grid gap-3 rounded-2xl border border-border bg-card/80 p-4 shadow-lg shadow-black/10 md:grid-cols-[auto_1fr] md:items-center">
+          <div className="flex items-center gap-2 text-sm font-semibold"><Lock className="h-4 w-4 text-amber-300" /><span>Join by room code</span></div>
+          <div className="flex min-w-0 flex-col gap-2 sm:flex-row">
+            <Input value={joinByCode} onChange={(e) => setJoinByCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8))} aria-label="Eight-character room code" maxLength={8} className="min-w-0 font-mono tracking-[0.18em]" placeholder="8-character code" />
+            <Input value={joinPasscode} onChange={(e) => setJoinPasscode(e.target.value)} aria-label="Private room passcode" className="min-w-0 sm:max-w-52" placeholder="Passcode (if private)" />
+            <Button onClick={() => void joinWithCode()} disabled={joiningByCode || joinByCode.length !== 8} className="min-w-28 bg-amber-300 font-bold text-[#201806] hover:bg-amber-200">
+              {joiningByCode ? <><RefreshCw className="mr-2 h-4 w-4 animate-spin" /> Joining…</> : "Join room"}
             </Button>
-          )}
-        </div>
-      </div>
+          </div>
+        </section>
+        {canManageTournaments && <div className="flex justify-end"><Button variant="outline" onClick={() => setCreateTournamentOpen(true)} className="gap-2 border-border text-foreground"><Trophy className="h-4 w-4" /> Create tournament</Button></div>}
+      </main>
 
-      <div className="max-w-7xl mx-auto px-4 pt-4 relative z-10">
-        <div className="hidden md:grid md:grid-cols-2 xl:grid-cols-4 gap-3 mb-4">
-          {[
-            { title: "⚔️ Quick Match", desc: "Fast balanced duel queue", onClick: handleRandomMatch, style: "from-cyan-500/40 to-blue-500/30 border-cyan-300/30" },
-            { title: "👥 Team Up", desc: "Invite friends and squad", onClick: () => setCreateRoomOpen(true), style: "from-primary/40 to-accent/30 border-primary/30" },
-            { title: "🏆 Tournaments", desc: "Join live competitive cups", onClick: () => navigate("/tournaments"), style: "from-amber-500/40 to-orange-500/30 border-amber-300/30" },
-            { title: "🔐 Private Room", desc: "Code + pass protected lobby", onClick: () => setCreateRoomOpen(true), style: "from-emerald-500/40 to-teal-500/30 border-emerald-300/30" },
-          ].map((card) => (
-            <button
-              key={card.title}
-              onClick={card.onClick}
-              className="mm-option text-left p-4"
-            >
-              <p className="font-semibold text-foreground">{card.title}</p>
-              <p className="text-xs text-muted-foreground mt-1">{card.desc}</p>
-            </button>
-          ))}
-        </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-3">
-          <Card className="border-border bg-card">
-            <CardContent className="p-3 text-sm">
-              <div className="flex items-center gap-2 text-xs text-muted-foreground"><Users className="h-4 w-4" /> Players online now</div>
-              <p className="text-xl sm:text-2xl font-bold mt-1 text-foreground">{onlinePlayers.length.toLocaleString()}</p>
-            </CardContent>
-          </Card>
-          <Card className="border-border bg-card">
-            <CardContent className="p-3 text-sm">
-              <div className="flex items-center gap-2 text-primary"><Activity className="h-4 w-4" /> Matches in progress</div>
-              <p className="text-xl sm:text-2xl font-bold mt-1 text-foreground">{liveMatchCount}</p>
-            </CardContent>
-          </Card>
-          <Card className="border-border bg-card">
-            <CardContent className="p-3 text-sm">
-              <div className="flex items-center gap-2 text-xs text-muted-foreground"><Target className="h-4 w-4" /> Match Quality</div>
-              <p className="text-xl sm:text-2xl font-bold mt-1 text-foreground">{matchQualityScore}% Balanced</p>
-            </CardContent>
-          </Card>
-          <Card className="border-border bg-card">
-            <CardContent className="p-3 text-sm">
-              <div className="flex items-center gap-2 text-xs text-muted-foreground"><Flame className="h-4 w-4" /> Win Streak Aura</div>
-              <p className="text-xl sm:text-2xl font-bold mt-1 text-foreground">🔥 {Math.max(1, Math.floor((user?.xp || 0) / 1200))}</p>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-
-      <div className="max-w-7xl mx-auto py-4 px-4 relative z-10">
+      <div className="relative z-10 mx-auto max-w-7xl px-4 py-4">
         <div className="lg:hidden mb-3 grid grid-cols-3 gap-1 rounded-xl border border-border bg-muted p-1" role="tablist">
           {([["rooms","Rooms"],["players","Players"],["chat","Chat"]] as const).map(([k,l]) => (
             <button key={k} type="button" role="tab" aria-selected={mobilePanel===k} onClick={() => setMobilePanel(k)}
               className={`h-10 rounded-lg text-sm font-semibold transition-colors ${mobilePanel===k ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"}`}>{l}</button>
           ))}
         </div>
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          <Card className={`bg-card border-border text-card-foreground ${mobilePanel==="players" ? "" : "hidden lg:block"}`}>
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <Card className={`bg-card text-card-foreground lg:col-span-3 ${mobilePanel==="players" ? "" : "hidden lg:block"}`}>
             <CardHeader className="border-b py-3">
               <CardTitle className="flex items-center gap-2 text-base">
                 <Users className="h-5 w-5" /> Online Players ({onlinePlayers.length})
@@ -1256,7 +1219,7 @@ const Lobby: React.FC = () => {
             </CardContent>
           </Card>
           
-          <Card className={`bg-card border-border text-card-foreground ${mobilePanel==="rooms" ? "" : "hidden lg:block"}`}>
+          <Card className={`bg-card text-card-foreground lg:col-span-5 ${mobilePanel==="rooms" ? "" : "hidden lg:block"}`}>
             <CardHeader className="border-b py-3">
               <CardTitle className="text-base">Play & Compete</CardTitle>
             </CardHeader>
@@ -1324,7 +1287,7 @@ const Lobby: React.FC = () => {
             </CardContent>
           </Card>
           
-          <Card className={`bg-card border-border text-card-foreground ${mobilePanel==="chat" ? "" : "hidden lg:block"}`}>
+          <Card className={`bg-card text-card-foreground lg:col-span-4 ${mobilePanel==="chat" ? "" : "hidden lg:block"}`}>
             <CardHeader className="border-b py-3">
               <CardTitle className="flex items-center gap-2 text-base">
                 <MessageSquare className="h-5 w-5" /> Lobby Chat
@@ -1378,7 +1341,7 @@ const Lobby: React.FC = () => {
             </CardContent>
           </Card>
 
-          <Card className="bg-card backdrop-blur-sm border-border text-card-foreground">
+          <Card className="bg-card text-card-foreground lg:col-span-6">
             <CardHeader className="bg-gradient-to-r from-emerald-500 to-teal-600 text-white rounded-t-xl py-3">
               <CardTitle className="flex items-center gap-2 text-base"><Bell className="h-5 w-5" /> Live Activity Feed</CardTitle>
             </CardHeader>
@@ -1398,7 +1361,7 @@ const Lobby: React.FC = () => {
             </CardContent>
           </Card>
 
-          <Card className="bg-card border-border text-card-foreground">
+          <Card className="bg-card text-card-foreground lg:col-span-6">
             <CardHeader className="py-3 border-b border-border">
               <CardTitle className="text-base">Friends + Recent Matches</CardTitle>
             </CardHeader>
@@ -1457,8 +1420,8 @@ const Lobby: React.FC = () => {
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="1v1">1v1 Duel</SelectItem>
-                    <SelectItem value="2v2">2v2 Team</SelectItem>
-                    <SelectItem value="Battle Royale">Battle Royale</SelectItem>
+                    <SelectItem value="2v2">4-player Arena</SelectItem>
+                    <SelectItem value="Battle Royale">8-player Arena</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
