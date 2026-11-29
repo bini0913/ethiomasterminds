@@ -87,6 +87,7 @@ export default function HRDirectorPortal() {
             .eq("school_id", schoolId)
             .eq("status", "confirmed")
             .order("received_at", { ascending: false })
+            .order("id", { ascending: false })
             .range(from, from + pageSize - 1);
           if (error) return { data: null, error };
           const page = data ?? [];
