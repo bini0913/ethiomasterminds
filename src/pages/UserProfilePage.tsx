@@ -69,7 +69,6 @@ const UserProfilePage = () => {
   const navigate = useNavigate();
   const { userId } = useParams();
   const { user: authUser, session } = useUser();
-  const upperStudent = getUserTier(authUser?.grade) === "upper";
   const privacyManagedByGuardian = getUserTier(authUser?.grade) === "early" || (authUser?.age != null && authUser.age < 18);
   const { coins, transferCoins, refreshCurrency } = useCurrency();
 
@@ -389,16 +388,11 @@ const UserProfilePage = () => {
       setInsights({ strong: strong.slice(0, 3), weak: weak.slice(0, 3), recommended: [...new Set(weak)].slice(0, 3) });
 
       setActivities(
-        (recentResultsRes.data ?? []).map((row, index) => ({
+        (recentResultsRes.data ?? []).map((row) => ({
           id: row.id,
-          text: [
-            `Won a match with ${Math.round(row.score)}% accuracy`,
-            `Reached a new momentum spike (+${row.xp_earned ?? 0} XP)`,
-            "Unlocked a sharp-focus study streak",
-            "Completed a precision challenge",
-          ][index % 4],
+          text: `Quiz completed · ${Number.isFinite(Number(row.score)) ? `${Math.round(Number(row.score))}% score` : "score recorded"}${Number(row.xp_earned ?? 0) > 0 ? ` · +${Number(row.xp_earned)} XP` : ""}`,
           time: row.completed_at ? new Date(row.completed_at).toISOString() : new Date().toISOString(),
-          icon: (["trophy", "zap", "spark", "spark"] as const)[index % 4],
+          icon: "zap",
         })),
       );
 
@@ -568,6 +562,7 @@ const UserProfilePage = () => {
   }, [fallbackProfile, ranked]);
   const profile = useMemo(() => rankedWithFallback.find((u) => u.id === userId) ?? fallbackProfile, [fallbackProfile, rankedWithFallback, userId]);
   const profileRank = useMemo(() => rankedWithFallback.findIndex((u) => u.id === userId) + 1, [rankedWithFallback, userId]);
+  const upperStudent = getUserTier(String(profile?.grade ?? authUser?.grade ?? "")) === "upper";
 
   const currentViewerId = session?.user?.id ?? authUser?.id ?? "";
   const isSelf = currentViewerId === (profile?.id ?? "");
@@ -581,7 +576,10 @@ const UserProfilePage = () => {
 
   const wins = Number(statsJson.total_wins ?? profile?.wins ?? 0);
   const streak = Number(statsJson.current_streak ?? profile?.streak ?? 0);
-  const weeklyXp = statsJson.weekly_xp !== null && statsJson.weekly_xp !== undefined && Number.isFinite(Number(statsJson.weekly_xp)) ? Number(statsJson.weekly_xp) : null;
+  const profileWeeklyXp = Number(profile?.weeklyScore);
+  const weeklyXp = statsJson.weekly_xp !== null && statsJson.weekly_xp !== undefined && Number.isFinite(Number(statsJson.weekly_xp))
+    ? Number(statsJson.weekly_xp)
+    : Number.isFinite(profileWeeklyXp) ? profileWeeklyXp : null;
 
   const collectionCatalog = useMemo(() => {
     const categorize = (section: string, name: string) => {
@@ -807,83 +805,40 @@ const UserProfilePage = () => {
   if (profileMissing || !profile) return <div className="p-8">Profile not found.</div>;
 
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className={upperStudent ? "mm-upper-profile min-h-screen bg-background px-3 pb-16 pt-3 text-foreground md:px-8" : "min-h-screen bg-[radial-gradient(circle_at_top_right,hsl(var(--primary)/0.12),transparent_34rem),hsl(var(--background))] px-3 pb-16 pt-3 text-foreground md:px-8"}>
-      <div className="mx-auto max-w-7xl space-y-6">
-        <header className="sticky top-0 z-20 -mx-3 flex items-center justify-between border-b border-border/60 bg-background/85 px-3 py-3 backdrop-blur-xl md:-mx-8 md:px-8">
-          <Button variant="ghost" onClick={() => navigate(-1)} className="gap-2 rounded-xl px-2 text-muted-foreground hover:bg-card hover:text-foreground">
-            <ArrowLeft className="h-4 w-4" /> <span className="hidden sm:inline">Back</span>
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      className={upperStudent
+        ? "mm-upper-profile min-h-screen bg-[radial-gradient(ellipse_at_top_right,hsl(var(--primary)/0.12),transparent_38rem),hsl(var(--background))] px-3 pb-10 pt-3 text-foreground md:px-8"
+        : "min-h-screen bg-[radial-gradient(circle_at_top_right,hsl(var(--primary)/0.12),transparent_34rem),hsl(var(--background))] px-3 pb-10 pt-3 text-foreground md:px-8"}
+    >
+      <div className="mx-auto max-w-5xl space-y-4 sm:space-y-5">
+        <header className="sticky top-0 z-20 -mx-3 flex items-center justify-between border-b border-border/60 bg-background/85 px-3 py-2.5 backdrop-blur-xl md:-mx-8 md:px-8">
+          <Button variant="ghost" onClick={() => navigate(-1)} className="h-10 gap-2 rounded-xl px-2.5 text-muted-foreground hover:bg-card hover:text-foreground">
+            <ArrowLeft className="h-4 w-4" /> <span>Back</span>
           </Button>
-          <div className="flex items-center gap-3 text-right">
-            <div className="hidden text-xs text-muted-foreground sm:block">{isSelf ? "Your learning identity" : "Learner profile"}</div>
-            <div className="h-1 w-1 rounded-full bg-primary" />
-            <p className="text-xs text-muted-foreground">Joined {joinedAt ? new Date(joinedAt).toLocaleDateString() : "Date unavailable"}</p>
+          <div className="flex items-center gap-2 text-right">
+            <span className="hidden text-xs font-medium text-muted-foreground sm:inline">{isSelf ? "Your learning profile" : "Learner profile"}</span>
+            <span className="hidden h-1 w-1 rounded-full bg-primary sm:block" />
+            <p className="text-[11px] text-muted-foreground sm:text-xs">Joined {joinedAt ? new Date(joinedAt).toLocaleDateString() : "Date unavailable"}</p>
           </div>
         </header>
 
-        <section className={upperStudent ? "relative overflow-hidden rounded-[2rem] border border-border bg-card shadow-sm" : "relative overflow-hidden rounded-[2.25rem] border border-white/10 bg-[linear-gradient(120deg,#101a33_0%,#182b52_48%,#0d5264_100%)] shadow-2xl shadow-primary/10"}>
-          {!upperStudent && <motion.div
-            aria-hidden
-            className="absolute inset-0"
-            animate={{ backgroundPosition: ["0% 50%", "100% 50%", "0% 50%"] }}
-            transition={{ duration: 14, repeat: Infinity, ease: "linear" }}
-            style={{ backgroundImage: "radial-gradient(circle at 20% 20%, rgba(255,255,255,0.1), transparent 40%), radial-gradient(circle at 80% 0%, rgba(34,211,238,0.25), transparent 35%)" }}
-          />}
-          <div className="pointer-events-none absolute -left-20 top-10 h-64 w-64 rounded-full bg-primary/20 hidden" />
-          <div className="pointer-events-none absolute -right-20 bottom-10 h-64 w-64 rounded-full bg-cyan-500/20 hidden" />
-
-          <div className="pointer-events-none absolute inset-0 opacity-30 [background-image:linear-gradient(rgba(255,255,255,.08)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.08)_1px,transparent_1px)] [background-size:42px_42px] [mask-image:linear-gradient(to_bottom,black,transparent)]" />
-          <div className="relative flex flex-col gap-6 p-5 sm:p-7 md:p-9">
+        <section className={upperStudent
+          ? "relative overflow-hidden rounded-[1.75rem] border border-primary/15 bg-card shadow-lg shadow-primary/5"
+          : "relative overflow-hidden rounded-[1.75rem] border border-white/10 bg-[linear-gradient(120deg,#101a33_0%,#182b52_48%,#0d5264_100%)] shadow-xl shadow-primary/10"}
+        >
+          {!upperStudent && <div aria-hidden className="pointer-events-none absolute inset-0 opacity-30 [background-image:linear-gradient(rgba(255,255,255,.08)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.08)_1px,transparent_1px)] [background-size:42px_42px] [mask-image:linear-gradient(to_bottom,black,transparent)]" />}
+          <div className="relative space-y-4 p-4 sm:p-6 md:p-7">
             <div className="flex items-center justify-between gap-3">
-              <div className={upperStudent ? "inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-primary" : "inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-white/80"}>
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,.9)]" /> Learning identity
+              <div className={upperStudent
+                ? "inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-primary"
+                : "inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-white/80"}
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Learner profile
               </div>
-              <span className={upperStudent ? "text-xs text-muted-foreground" : "text-xs text-white/60"}>Ranked learner</span>
-            </div>
-            <motion.button
-              type="button"
-              onClick={() => {
-                setAvatarReacting(true);
-                setTimeout(() => setAvatarReacting(false), 420);
-              }}
-              whileTap={{ scale: 0.96 }}
-              animate={avatarReacting ? { scale: [1, 1.04, 1], y: [0, -4, 0] } : upperStudent ? { y: 0 } : { y: [0, -6, 0] }}
-              transition={avatarReacting ? { duration: 0.42 } : upperStudent ? { duration: 0.15 } : { duration: 3.8, repeat: Infinity, ease: "easeInOut" }}
-              className="relative mx-auto shrink-0 md:mx-0"
-            >
-              <div className={`absolute inset-0 rounded-full blur-xl ${tierStyle(profile.level)} opacity-30`} />
-              {profile.avatar && /^https?:\/\//i.test(profile.avatar) ? (
-                <img
-                  src={profile.avatar}
-                  alt={`${profile.name || profile.username}'s profile`}
-                  className="relative h-32 w-32 rounded-full border-4 border-white/20 object-cover shadow-2xl sm:h-36 sm:w-36"
-                />
-              ) : (
-                <AvatarShowcase3D avatar={profile.avatar ?? undefined} avatarConfig={profile.avatarConfig as any} size={116} autoRotate={false} className="[&>p]:hidden" />
-              )}
-              {isSelf ? (
-                <>
-                  <input
-                    ref={photoInputRef}
-                    type="file"
-                    accept="image/*"
-                    capture="user"
-                    className="hidden"
-                    onChange={(event) => void handleProfilePhoto(event.target.files?.[0])}
-                    aria-label="Choose or take a profile photo"
-                  />
-                  <span className="absolute bottom-0 right-0 flex h-9 w-9 items-center justify-center rounded-full border-2 border-background bg-primary text-primary-foreground shadow-md">
-                    {photoUploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
-                  </span>
-                </>
-              ) : null}
-            </motion.button>
-
-            <div className="min-w-0 flex-1 space-y-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className={upperStudent ? "text-3xl font-black tracking-tight sm:text-4xl" : "text-3xl font-black tracking-tight text-white sm:text-5xl"}>{profile.name || profile.username}</h1>
-                <Badge className={upperStudent ? "border border-primary/20 bg-primary/10 px-3 py-1 text-xs text-primary" : `bg-gradient-to-r ${tierStyle(profile.level)} px-3 py-1 text-xs shadow-sm`}>
-                  {currentTier.icon} {currentTier.name}
-                </Badge>
+              <div className="flex items-center gap-2">
+                <span className={upperStudent ? "hidden text-xs text-muted-foreground sm:inline" : "hidden text-xs text-white/60 sm:inline"}>Rank #{profileRank > 0 ? profileRank : "—"}</span>
                 {!isSelf && !isBlocked && (
                   <BlockUserButton
                     userId={profile.id}
@@ -892,255 +847,319 @@ const UserProfilePage = () => {
                   />
                 )}
               </div>
-              <p className={upperStudent ? "text-sm text-muted-foreground" : "text-sm text-white/65"}>@{profile.username} <span className="mx-1">·</span> Grade {profile.grade ?? "Not set"}</p>
-
-              <div className="max-w-2xl space-y-1">
-                <div className={upperStudent ? "flex items-center justify-between text-xs text-muted-foreground" : "flex items-center justify-between text-xs text-white/75"}>
-                  <span>Level {profile.level}</span>
-                  <span>{xpProgress.current}/220 XP</span>
-                </div>
-                <Progress value={progress} className={upperStudent ? "h-2 bg-muted" : "h-2 bg-white/20"} />
-                <p className="text-[11px] text-muted-foreground">Next tier: {nextTier ? nextTier.name : "MAX RANK"}</p>
-              </div>
-
-              <p className={upperStudent ? "text-sm text-muted-foreground" : "text-sm text-white/75"}>
-                Level {profile.level} <span className="mx-1 text-primary">•</span> {(profile.xp ?? 0).toLocaleString()} XP <span className="mx-1 text-primary">•</span> #{profileRank > 0 ? profileRank : "-"} overall
-              </p>
-
-              {isSelf ? (
-                <div className="pt-1">
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    <Button onClick={() => navigate("/avatar-creator")} size="sm" className="gap-2 rounded-xl">
-                      <Pencil className="h-4 w-4" /> Customize avatar
-                    </Button>
-                    <Button type="button" size="sm" variant="outline" disabled={photoUploading} onClick={() => photoInputRef.current?.click()} className={upperStudent ? "gap-2 rounded-xl" : "gap-2 rounded-xl border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white"}>
-                      {photoUploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
-                      {photoUploading ? "Uploading…" : "Add profile photo"}
-                    </Button>
-                  </div>
-                  <p className={upperStudent ? "text-xs text-muted-foreground" : "text-xs text-white/65"}>Upload a photo or take one with your camera. JPG, PNG or WebP · up to 5 MB.</p>
-                </div>
-              ) : null}
             </div>
-          </div>
-        </section>
 
-        {canViewPublicSections && <nav aria-label="Profile sections" className="flex snap-x gap-2 overflow-x-auto border-b border-border/70 pb-2 text-sm">
-          {[{ href: "#overview", label: "Overview" }, { href: "#achievements", label: "Achievements" }, { href: "#collection", label: "Collection" }, { href: "#activity", label: "Activity" }].map((item) => <a key={item.href} href={item.href} className="shrink-0 rounded-full border border-border bg-card px-4 py-2 font-semibold text-muted-foreground transition hover:border-primary/40 hover:text-foreground">{item.label}</a>)}
-        </nav>}
-        {!canViewPublicSections && (
-          <Card className="border-border/70 bg-card/70 shadow-sm">
-            <CardContent className="flex items-center gap-3 p-5 text-sm text-muted-foreground">
-              <Lock className="h-4 w-4" /> This learner has a private profile.
-            </CardContent>
-          </Card>
-        )}
-        {canViewPublicSections && <Card id="overview" className="border-border/70 bg-card/65 shadow-sm backdrop-blur">
-          <CardContent className="flex flex-wrap items-center justify-between gap-2 p-4">
-            <div className="flex flex-wrap gap-2">
-              {!isSelf ? (
-                isBlocked ? (
-                  <p className="text-sm text-muted-foreground">Interactions are unavailable because one of you has blocked the other.</p>
+            <div className="grid grid-cols-[76px_minmax(0,1fr)] items-center gap-3 sm:grid-cols-[104px_minmax(0,1fr)] sm:gap-5">
+              <motion.button
+                type="button"
+                onClick={() => {
+                  setAvatarReacting(true);
+                  setTimeout(() => setAvatarReacting(false), 420);
+                }}
+                whileTap={{ scale: 0.96 }}
+                animate={avatarReacting ? { scale: [1, 1.04, 1], y: [0, -4, 0] } : { y: 0 }}
+                transition={{ duration: 0.2 }}
+                aria-label={`${profile.name || profile.username}'s avatar`}
+                className="relative mx-auto flex h-[76px] w-[76px] items-center justify-center rounded-full bg-primary/10 ring-2 ring-primary/25 sm:h-[104px] sm:w-[104px]"
+              >
+                {profile.avatar && /^https?:\/\//i.test(profile.avatar) ? (
+                  <img src={profile.avatar} alt={`${profile.name || profile.username}'s profile`} className="h-full w-full rounded-full border-2 border-background object-cover" />
+                ) : (
+                  <AvatarShowcase3D avatar={profile.avatar ?? undefined} avatarConfig={profile.avatarConfig as any} size={92} autoRotate={false} className="scale-[0.72] sm:scale-90 [&>p]:hidden" />
+                )}
+                {isSelf && (
+                  <>
+                    <input
+                      ref={photoInputRef}
+                      type="file"
+                      accept="image/*"
+                      capture="user"
+                      className="hidden"
+                      onChange={(event) => void handleProfilePhoto(event.target.files?.[0])}
+                      aria-label="Choose or take a profile photo"
+                    />
+                    <span className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-background bg-primary text-primary-foreground shadow-sm">
+                      {photoUploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}
+                    </span>
+                  </>
+                )}
+              </motion.button>
+
+              <div className="min-w-0 space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className={upperStudent ? "break-words text-2xl font-black tracking-tight sm:text-3xl" : "break-words text-2xl font-black tracking-tight text-white sm:text-3xl"}>{profile.name || profile.username}</h1>
+                  <Badge className={upperStudent ? "border border-primary/20 bg-primary/10 px-2.5 py-1 text-[11px] text-primary" : `bg-gradient-to-r ${tierStyle(profile.level)} px-2.5 py-1 text-[11px] shadow-sm`}>
+                    {currentTier.icon} {currentTier.name}
+                  </Badge>
+                </div>
+                <p className={upperStudent ? "text-xs text-muted-foreground sm:text-sm" : "text-xs text-white/65 sm:text-sm"}>@{profile.username} <span className="mx-1">·</span> Grade {profile.grade ?? "Not set"}</p>
+                <div className="max-w-2xl space-y-1.5 pt-1">
+                  <div className={upperStudent ? "flex items-center justify-between text-[11px] text-muted-foreground sm:text-xs" : "flex items-center justify-between text-[11px] text-white/75 sm:text-xs"}>
+                    <span>Level {profile.level} <span className="mx-1">·</span> {(profile.xp ?? 0).toLocaleString()} XP</span>
+                    <span>{xpProgress.current}/220 XP</span>
+                  </div>
+                  <Progress value={progress} className={upperStudent ? "h-2 bg-muted" : "h-2 bg-white/20"} />
+                  <p className={upperStudent ? "text-[10px] text-muted-foreground sm:text-[11px]" : "text-[10px] text-white/65 sm:text-[11px]"}>Next tier: {nextTier ? nextTier.name : "MAX RANK"} <span className="mx-1">·</span> Overall rank #{profileRank > 0 ? profileRank : "—"}</p>
+                </div>
+              </div>
+            </div>
+
+            {canViewPublicSections && (
+              <div className={upperStudent ? "flex flex-wrap gap-2 border-t border-border/70 pt-3" : "flex flex-wrap gap-2 border-t border-white/15 pt-3"}>
+                {!isSelf ? (
+                  isBlocked ? (
+                    <p className={upperStudent ? "w-full text-xs text-muted-foreground" : "w-full text-xs text-white/70"}>Interactions are unavailable because one of you has blocked the other.</p>
+                  ) : (
+                    <>
+                      <Button size="sm" variant={isFollowing ? "secondary" : "default"} onClick={onFollowToggle} className="h-9 rounded-xl px-3">
+                        <UserRoundPlus className="mr-1.5 h-4 w-4" /> {isFollowing ? "Following" : "Follow"}
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={onChallenge} className={upperStudent ? "h-9 rounded-xl border-border bg-background/70 px-3" : "h-9 rounded-xl border-white/20 bg-white/10 px-3 text-white hover:bg-white/20 hover:text-white"}>
+                        <Sword className="mr-1.5 h-4 w-4" /> Challenge
+                      </Button>
+                      <Button size="sm" variant="outline" disabled={!isFriend} onClick={() => setTransferOpen(true)} className={upperStudent ? "h-9 rounded-xl border-border bg-background/70 px-3" : "h-9 rounded-xl border-white/20 bg-white/10 px-3 text-white hover:bg-white/20 hover:text-white"}>
+                        <Send className="mr-1.5 h-4 w-4" /> Send coins
+                      </Button>
+                    </>
+                  )
                 ) : (
                   <>
-                    <Button variant={isFollowing ? "secondary" : "default"} className="gap-2" onClick={onFollowToggle}>
-                      <UserRoundPlus className="h-4 w-4" /> {isFollowing ? "Unfollow" : "Follow"}
+                    <Button size="sm" onClick={() => navigate("/avatar-creator")} className="h-9 rounded-xl px-3">
+                      <Pencil className="mr-1.5 h-4 w-4" /> Customize avatar
                     </Button>
-                    <Button variant="outline" className="gap-2" onClick={onChallenge}>
-                      <Sword className="h-4 w-4" /> Invite to battle
+                    <Button type="button" size="sm" variant="outline" disabled={photoUploading} onClick={() => photoInputRef.current?.click()} className={upperStudent ? "h-9 rounded-xl border-border bg-background/70 px-3" : "h-9 rounded-xl border-white/20 bg-white/10 px-3 text-white hover:bg-white/20 hover:text-white"}>
+                      {photoUploading ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <ImagePlus className="mr-1.5 h-4 w-4" />}
+                      {photoUploading ? "Uploading…" : "Add photo"}
                     </Button>
-                    <Button variant="outline" className="gap-2" disabled={!isFriend} onClick={() => setTransferOpen(true)}>
-                      <Send className="h-4 w-4" /> Send coins
-                    </Button>
+                    <p className={upperStudent ? "basis-full text-[11px] text-muted-foreground" : "basis-full text-[11px] text-white/65"}>JPG, PNG or WebP · up to 5 MB</p>
                   </>
-                )
-              ) : (
-                <Button variant="outline" onClick={onChallenge} className="gap-2">
-                  <Sword className="h-4 w-4" /> Challenge
-                </Button>
-              )}
-            </div>
-            <p className="text-xs text-muted-foreground">Student profile</p>
-          </CardContent>
-        </Card>}
-
-        {canViewStats && <Card className="border-border/70 bg-card/65 shadow-sm backdrop-blur">
-          <CardContent className="grid grid-cols-2 gap-3 p-4 md:grid-cols-4">
-            {[{ label: "Followers", value: followersCount, icon: Users }, { label: "Following", value: followingCount, icon: UserRoundPlus }, { label: "Streak", value: streak, icon: Flame }, { label: "Wins", value: wins, icon: Trophy }].map((stat) => (
-                <motion.div key={stat.label} whileHover={{ y: -4 }} className="rounded-2xl border border-border/70 bg-background/60 p-4 text-center transition-shadow hover:shadow-lg hover:shadow-primary/5">
-                <stat.icon className="mx-auto mb-1 h-4 w-4 text-primary" />
-                <p className="text-xs text-muted-foreground">{stat.label}</p>
-                <p className="text-xl font-extrabold">{stat.value.toLocaleString()}</p>
-              </motion.div>
-            ))}
-          </CardContent>
-        </Card>}
-
-        {canViewStats && <Card className="border-border bg-card/80">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2"><Target className="h-5 w-5 text-primary" />Learning Progress</CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-3 md:grid-cols-3">
-            <div className="rounded-2xl border border-cyan-500/30 bg-cyan-500/10 p-4">
-              <p className={upperStudent ? "text-xs text-muted-foreground" : "text-xs text-cyan-100"}>XP this week</p>
-              <p className="text-xl font-bold">{weeklyXp === null ? "—" : `+${weeklyXp}`}</p>
-            </div>
-            <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/10 p-4">
-              <p className={upperStudent ? "text-xs text-muted-foreground" : "text-xs text-emerald-100"}>Strong subjects</p>
-              <p className="mt-1 text-sm font-semibold">{insights.strong.length ? insights.strong.join(" • ") : "Not enough recorded data yet."}</p>
-            </div>
-            <div className="rounded-2xl border border-amber-500/20 bg-amber-500/10 p-4">
-              <p className={upperStudent ? "text-xs text-muted-foreground" : "text-xs text-amber-100"}>Weak subjects</p>
-              <p className="mt-1 text-sm font-semibold">{insights.weak.length ? insights.weak.join(" • ") : "Not enough recorded data yet."}</p>
-            </div>
-          </CardContent>
-        </Card>}
-
-        {canViewStats && <section id="achievements" className="scroll-mt-24 space-y-3 rounded-3xl border border-border/70 bg-card/65 p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <h2 className="inline-flex items-center gap-2 text-lg font-semibold"><BadgeCheck className="h-5 w-5 text-primary" />Achievements</h2>
-            <p className="text-xs text-muted-foreground">Tap a badge for details</p>
-          </div>
-          <div className="flex snap-x gap-3 overflow-x-auto pb-2">
-            {displayedAchievements.length === 0 ? (
-              <p className="w-full rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">No achievements have been recorded for this profile yet.</p>
-            ) : displayedAchievements.map((achievement) => (
-              <motion.button
-                key={achievement.id}
-                type="button"
-                whileHover={{ y: -4 }}
-                whileTap={{ scale: 0.96 }}
-                onClick={() => setSelectedAchievement(achievement)}
-                className={`min-w-40 snap-start rounded-2xl border p-4 text-left transition ${
-                  achievement.locked
-                    ? "border-border bg-card opacity-55 blur-[0.4px]"
-                    : "border-primary/25 bg-primary/5 shadow-sm"
-                }`}
-              >
-                <p className="text-4xl">{achievement.icon}</p>
-                <p className="mt-2 text-sm font-semibold">{achievement.name}</p>
-                <p className="text-xs text-muted-foreground">{achievement.locked ? "Locked" : `Unlocked ${achievement.date || "Date unavailable"}`}</p>
-              </motion.button>
-            ))}
-          </div>
-        </section>}
-
-        {canViewStats && <section id="collection" className="scroll-mt-24 space-y-4 rounded-3xl border border-border/70 bg-card/65 p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <h2 className="inline-flex items-center gap-2 text-lg font-semibold"><Sparkles className="h-5 w-5 text-primary" />Collection Showroom</h2>
-            <Badge variant="secondary">{collections.length}/{totalCollectionItems || 0} owned</Badge>
-          </div>
-
-          <div className="rounded-2xl border border-primary/25 bg-gradient-to-r from-primary/20 via-cyan-500/10 to-transparent p-4">
-            <p className="mb-2 text-xs uppercase tracking-wide text-primary/80">Featured Loadout</p>
-            <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-              {featuredItems.length ? featuredItems.map((item) => (
-                <motion.div key={item.item_id} whileHover={{ scale: 1.04 }} className="rounded-xl border border-border bg-card p-3 text-center">
-                  <p className="text-3xl">{item.preview}</p>
-                  <p className="truncate text-xs font-semibold">{item.name}</p>
-                  <p className="text-[10px] uppercase text-muted-foreground">{item.section}</p>
-                </motion.div>
-              )) : <p className="col-span-full text-sm text-muted-foreground">No featured items yet.</p>}
-            </div>
-          </div>
-
-          <Tabs defaultValue="outfit" className="space-y-4">
-            <TabsList className="grid grid-cols-2 gap-2 bg-transparent md:grid-cols-4">
-              <TabsTrigger value="outfit" className="gap-1 data-[state=active]:border-b-2 data-[state=active]:border-primary"><Shirt className="h-4 w-4" />Clothes</TabsTrigger>
-              <TabsTrigger value="garage" className="gap-1 data-[state=active]:border-b-2 data-[state=active]:border-cyan-300"><Car className="h-4 w-4" />Cars</TabsTrigger>
-              <TabsTrigger value="lifestyle" className="gap-1 data-[state=active]:border-b-2 data-[state=active]:border-cyan-300"><Home className="h-4 w-4" />Houses</TabsTrigger>
-              <TabsTrigger value="titles" className="gap-1 data-[state=active]:border-b-2 data-[state=active]:border-cyan-300"><Trophy className="h-4 w-4" />Titles</TabsTrigger>
-            </TabsList>
-
-            {(Object.keys(collectionCatalog) as Array<keyof typeof collectionCatalog>).map((category) => (
-              <TabsContent key={category} value={category}>
-                <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
-                  {collectionCatalog[category].map((item) => (
-                    <motion.div
-                      key={item.item_id}
-                      whileHover={{ scale: 1.03 }}
-                      className={`rounded-2xl border p-3 text-center transition ${item.owned ? "bg-card" : "opacity-45 grayscale"} ${item.rarity === "legendary" ? "border-amber-400/60 shadow-sm" : "border-border"}`}
-                    >
-                      <p className="text-4xl">{item.preview}</p>
-                      <p className="mt-2 truncate text-sm font-semibold">{item.name}</p>
-                      <p className="text-xs text-muted-foreground">{item.owned ? "Owned" : `Locked • ${item.price} coins`}</p>
-                      {item.owned && item.equipped ? <Badge className="mt-2">Equipped</Badge> : null}
-                      {item.owned && isSelf && !item.equipped ? (
-                        <Button size="sm" variant="outline" className="mt-2 w-full" onClick={() => onEquipCollectionItem(item.item_id, item.sourceSection)}>
-                          Equip
-                        </Button>
-                      ) : null}
-                    </motion.div>
-                  ))}
-                </div>
-              </TabsContent>
-            ))}
-          </Tabs>
-        </section>}
-
-        {canViewStats && <section id="activity" className="scroll-mt-24 space-y-3 rounded-3xl border border-border/70 bg-card/65 p-5 shadow-sm">
-          <h2 className="inline-flex items-center gap-2 text-lg font-semibold"><Rocket className="h-5 w-5 text-primary" />Activity Feed</h2>
-          {activities.length ? activities.map((activity, index) => (
-            <motion.div key={activity.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * 0.08 }} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4">
-              <span className="rounded-full border border-border bg-card p-2">
-                {activity.icon === "trophy" ? <Trophy className="h-4 w-4 text-amber-500" /> : activity.icon === "zap" ? <Zap className="h-4 w-4 text-primary" /> : <Sparkles className="h-4 w-4 text-primary" />}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="font-semibold leading-tight">{activity.text}</p>
-                <p className="text-xs text-muted-foreground">{relativeTime(activity.time)}</p>
+                )}
               </div>
-              <Clock3 className="h-4 w-4 text-muted-foreground" />
-            </motion.div>
-          )) : <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">No recent activity has been recorded yet.</p>}
-        </section>}
-
-        <section className="rounded-3xl border border-border bg-card p-5 backdrop-blur">
-          <div className="mb-2 flex items-center justify-between">
-            <h2 className="text-lg font-semibold">About</h2>
-            {isSelf ? <span className="text-xs text-muted-foreground">Auto-saves</span> : null}
+            )}
           </div>
-          {isSelf ? (
-            <textarea
-              value={aboutText}
-              onChange={(event) => setAboutText(event.target.value)}
-              placeholder="Tell others about yourself..."
-              className="min-h-16 w-full resize-none rounded-2xl border border-border bg-card p-3 text-sm leading-relaxed text-foreground/80 outline-none focus:border-primary"
-            />
-          ) : (
-            <p className="text-sm leading-relaxed text-muted-foreground">{aboutText || "This learner hasn't added an about section yet."}</p>
-          )}
-          {equippedAvatar ? <p className="mt-3 text-xs text-primary">Equipped avatar item: {equippedAvatar}</p> : null}
         </section>
 
-        {isSelf && (
-          <Card className="border-border bg-card/80">
-            <CardHeader>
-              <CardTitle>Profile Privacy</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {privacyManagedByGuardian ? (
-                <p role="status" className="text-sm text-muted-foreground">
-                  Profile visibility and social privacy are managed through the parent or guardian controls for this account.
-                </p>
+        <Tabs defaultValue="overview" className="space-y-4">
+          <TabsList aria-label="Profile sections" className={upperStudent ? "flex h-12 w-full justify-start gap-1 overflow-x-auto rounded-2xl border border-border/70 bg-card/80 p-1.5 shadow-sm" : "hidden"}>
+            <TabsTrigger value="overview" className="h-full shrink-0 gap-2 rounded-xl px-3 text-xs sm:px-4 sm:text-sm"><Zap className="h-4 w-4" />Overview</TabsTrigger>
+            {canViewStats && <TabsTrigger value="achievements" className="h-full shrink-0 gap-2 rounded-xl px-3 text-xs sm:px-4 sm:text-sm"><BadgeCheck className="h-4 w-4" />Achievements</TabsTrigger>}
+            {canViewStats && <TabsTrigger value="collection" className="h-full shrink-0 gap-2 rounded-xl px-3 text-xs sm:px-4 sm:text-sm"><Sparkles className="h-4 w-4" />Collection</TabsTrigger>}
+            {canViewStats && <TabsTrigger value="activity" className="h-full shrink-0 gap-2 rounded-xl px-3 text-xs sm:px-4 sm:text-sm"><Rocket className="h-4 w-4" />Activity</TabsTrigger>}
+            {canViewPublicSections && <TabsTrigger value="about" className="h-full shrink-0 gap-2 rounded-xl px-3 text-xs sm:px-4 sm:text-sm"><Pencil className="h-4 w-4" />About</TabsTrigger>}
+          </TabsList>
+
+          <TabsContent forceMount={upperStudent ? undefined : true} value="overview" id="overview" role={upperStudent ? undefined : "region"} aria-label={upperStudent ? undefined : "Profile overview"} className="space-y-4 focus-visible:outline-none">
+            {!canViewPublicSections ? (
+              <Card className="overflow-hidden rounded-3xl border-border/70 bg-card/80 shadow-sm">
+                <CardContent className="flex items-center gap-3 p-5 text-sm text-muted-foreground">
+                  <Lock className="h-4 w-4 text-primary" /> This learner has a private profile.
+                </CardContent>
+              </Card>
+            ) : canViewStats ? (
+              <>
+                <Card className="overflow-hidden rounded-3xl border-border/70 bg-card/80 shadow-sm">
+                  <CardContent className="grid grid-cols-2 gap-2 p-3 sm:gap-3 sm:p-4 md:grid-cols-4">
+                    {[{ label: "Followers", value: followersCount, icon: Users }, { label: "Following", value: followingCount, icon: UserRoundPlus }, { label: "Streak", value: streak, icon: Flame }, { label: "Wins", value: wins, icon: Trophy }].map((stat) => (
+                      <div key={stat.label} className="rounded-2xl border border-border/70 bg-background/70 p-3 text-center sm:p-4">
+                        <stat.icon className="mx-auto mb-1 h-4 w-4 text-primary" />
+                        <p className="text-[11px] text-muted-foreground sm:text-xs">{stat.label}</p>
+                        <p className="text-lg font-extrabold tabular-nums sm:text-xl">{stat.value.toLocaleString()}</p>
+                      </div>
+                    ))}
+                  </CardContent>
+                </Card>
+
+                <section className="rounded-3xl border border-border/70 bg-card/80 p-4 shadow-sm sm:p-5">
+                  <div className="mb-4 flex items-center justify-between gap-3">
+                    <div>
+                      <h2 className="flex items-center gap-2 text-base font-bold sm:text-lg"><Target className="h-5 w-5 text-primary" />Learning progress</h2>
+                      <p className="mt-0.5 text-xs text-muted-foreground">A quick read on this week and your strongest topics.</p>
+                    </div>
+                    <span className="hidden rounded-full bg-primary/10 px-3 py-1 text-[11px] font-semibold text-primary sm:inline-flex">Your learning snapshot</span>
+                  </div>
+                  <div className="grid gap-2.5 sm:grid-cols-3">
+                    <div className="rounded-2xl border border-primary/20 bg-primary/5 p-3.5">
+                      <p className="text-xs text-muted-foreground">XP this week</p>
+                      <p className="mt-1 text-2xl font-black tabular-nums">{weeklyXp === null ? "—" : `+${weeklyXp.toLocaleString()}`}</p>
+                    </div>
+                    <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-3.5">
+                      <p className="text-xs text-muted-foreground">Strong subjects</p>
+                      <p className="mt-1 text-sm font-semibold">{insights.strong.length ? insights.strong.join(" · ") : "Not enough recorded data yet."}</p>
+                    </div>
+                    <div className="rounded-2xl border border-amber-500/20 bg-amber-500/5 p-3.5">
+                      <p className="text-xs text-muted-foreground">Room to grow</p>
+                      <p className="mt-1 text-sm font-semibold">{insights.weak.length ? insights.weak.join(" · ") : "Not enough recorded data yet."}</p>
+                    </div>
+                  </div>
+                </section>
+              </>
+            ) : (
+              <Card className="rounded-3xl border-border/70 bg-card/80 shadow-sm">
+                <CardContent className="flex items-center gap-3 p-5 text-sm text-muted-foreground">
+                  <Lock className="h-4 w-4 text-primary" /> Learning stats are hidden for this profile.
+                </CardContent>
+              </Card>
+            )}
+          </TabsContent>
+
+          {canViewStats && (
+            <TabsContent forceMount={upperStudent ? undefined : true} value="achievements" id="achievements" role={upperStudent ? undefined : "region"} aria-label={upperStudent ? undefined : "Profile achievements"} className="focus-visible:outline-none">
+              <section className="space-y-3 rounded-3xl border border-border/70 bg-card/80 p-4 shadow-sm sm:p-5">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h2 className="inline-flex items-center gap-2 text-base font-bold sm:text-lg"><BadgeCheck className="h-5 w-5 text-primary" />Achievements</h2>
+                    <p className="mt-0.5 text-xs text-muted-foreground">Milestones earned through learning and competition.</p>
+                  </div>
+                  <p className="hidden text-xs text-muted-foreground sm:block">Tap a badge for details</p>
+                </div>
+                <div className="flex snap-x gap-3 overflow-x-auto pb-2">
+                  {displayedAchievements.length === 0 ? (
+                    <p className="w-full rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">No achievements have been recorded for this profile yet.</p>
+                  ) : displayedAchievements.map((achievement) => (
+                    <motion.button
+                      key={achievement.id}
+                      type="button"
+                      whileHover={{ y: -3 }}
+                      whileTap={{ scale: 0.97 }}
+                      onClick={() => setSelectedAchievement(achievement)}
+                      className={`min-w-40 snap-start rounded-2xl border p-4 text-left transition ${achievement.locked ? "border-border bg-card opacity-55" : "border-primary/25 bg-primary/5 shadow-sm"}`}
+                    >
+                      <p className="text-4xl">{achievement.icon}</p>
+                      <p className="mt-2 text-sm font-semibold">{achievement.name}</p>
+                      <p className="text-xs text-muted-foreground">{achievement.locked ? "Locked" : `Unlocked ${achievement.date || "Date unavailable"}`}</p>
+                    </motion.button>
+                  ))}
+                </div>
+              </section>
+            </TabsContent>
+          )}
+
+          {canViewStats && (
+            <TabsContent forceMount={upperStudent ? undefined : true} value="collection" id="collection" role={upperStudent ? undefined : "region"} aria-label={upperStudent ? undefined : "Profile collection"} className="focus-visible:outline-none">
+              <section className="space-y-4 rounded-3xl border border-border/70 bg-card/80 p-4 shadow-sm sm:p-5">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h2 className="inline-flex items-center gap-2 text-base font-bold sm:text-lg"><Sparkles className="h-5 w-5 text-primary" />Collection showroom</h2>
+                    <p className="mt-0.5 text-xs text-muted-foreground">A few things you’ve earned and made your own.</p>
+                  </div>
+                  <Badge variant="secondary" className="shrink-0">{collections.length}/{totalCollectionItems || 0} owned</Badge>
+                </div>
+
+                <div className="rounded-2xl border border-primary/20 bg-gradient-to-r from-primary/10 via-cyan-500/5 to-transparent p-3.5 sm:p-4">
+                  <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-primary/80">Featured loadout</p>
+                  <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+                    {featuredItems.length ? featuredItems.map((item) => (
+                      <div key={item.item_id} className="rounded-xl border border-border/70 bg-card/90 p-3 text-center">
+                        <p className="text-3xl">{item.preview}</p>
+                        <p className="truncate text-xs font-semibold">{item.name}</p>
+                        <p className="text-[10px] uppercase text-muted-foreground">{item.section}</p>
+                      </div>
+                    )) : <p className="col-span-full text-sm text-muted-foreground">No featured items yet.</p>}
+                  </div>
+                </div>
+
+                <Tabs defaultValue="outfit" className="space-y-4">
+                  <TabsList className="grid h-auto grid-cols-2 gap-1.5 bg-transparent sm:grid-cols-4">
+                    <TabsTrigger value="outfit" className="gap-1.5 rounded-xl border border-border/70 bg-background/60 py-2.5 text-xs data-[state=active]:border-primary/40 data-[state=active]:bg-primary/10"><Shirt className="h-4 w-4" />Clothes</TabsTrigger>
+                    <TabsTrigger value="garage" className="gap-1.5 rounded-xl border border-border/70 bg-background/60 py-2.5 text-xs data-[state=active]:border-primary/40 data-[state=active]:bg-primary/10"><Car className="h-4 w-4" />Cars</TabsTrigger>
+                    <TabsTrigger value="lifestyle" className="gap-1.5 rounded-xl border border-border/70 bg-background/60 py-2.5 text-xs data-[state=active]:border-primary/40 data-[state=active]:bg-primary/10"><Home className="h-4 w-4" />Houses</TabsTrigger>
+                    <TabsTrigger value="titles" className="gap-1.5 rounded-xl border border-border/70 bg-background/60 py-2.5 text-xs data-[state=active]:border-primary/40 data-[state=active]:bg-primary/10"><Trophy className="h-4 w-4" />Titles</TabsTrigger>
+                  </TabsList>
+
+                  {(Object.keys(collectionCatalog) as Array<keyof typeof collectionCatalog>).map((category) => (
+                    <TabsContent key={category} value={category}>
+                      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 lg:grid-cols-4">
+                        {collectionCatalog[category].map((item) => (
+                          <div key={item.item_id} className={`rounded-2xl border p-3 text-center transition ${item.owned ? "border-border/70 bg-card" : "border-border/50 opacity-45 grayscale"} ${item.rarity === "legendary" ? "border-amber-400/60 shadow-sm" : ""}`}>
+                            <p className="text-3xl sm:text-4xl">{item.preview}</p>
+                            <p className="mt-2 truncate text-xs font-semibold sm:text-sm">{item.name}</p>
+                            <p className="text-[11px] text-muted-foreground">{item.owned ? "Owned" : `Locked · ${item.price} coins`}</p>
+                            {item.owned && item.equipped ? <Badge className="mt-2">Equipped</Badge> : null}
+                            {item.owned && isSelf && !item.equipped ? (
+                              <Button size="sm" variant="outline" className="mt-2 h-8 w-full rounded-lg text-xs" onClick={() => onEquipCollectionItem(item.item_id, item.sourceSection)}>Equip</Button>
+                            ) : null}
+                          </div>
+                        ))}
+                      </div>
+                    </TabsContent>
+                  ))}
+                </Tabs>
+              </section>
+            </TabsContent>
+          )}
+
+          {canViewStats && (
+            <TabsContent forceMount={upperStudent ? undefined : true} value="activity" id="activity" role={upperStudent ? undefined : "region"} aria-label={upperStudent ? undefined : "Profile activity"} className="focus-visible:outline-none">
+              <section className="space-y-3 rounded-3xl border border-border/70 bg-card/80 p-4 shadow-sm sm:p-5">
+                <div>
+                  <h2 className="inline-flex items-center gap-2 text-base font-bold sm:text-lg"><Rocket className="h-5 w-5 text-primary" />Learning activity</h2>
+                  <p className="mt-0.5 text-xs text-muted-foreground">Recent quiz results, shown as recorded.</p>
+                </div>
+                {activities.length ? activities.map((activity, index) => (
+                  <motion.div key={activity.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(index * 0.04, 0.24) }} className="flex items-center gap-3 rounded-2xl border border-border/70 bg-background/70 p-3.5 sm:p-4">
+                    <span className="rounded-xl border border-primary/15 bg-primary/5 p-2"><Zap className="h-4 w-4 text-primary" /></span>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold leading-tight">{activity.text}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">{relativeTime(activity.time)}</p>
+                    </div>
+                    <Clock3 className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  </motion.div>
+                )) : <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">No recent activity has been recorded yet.</p>}
+              </section>
+            </TabsContent>
+          )}
+
+          {canViewPublicSections && <TabsContent forceMount={upperStudent ? undefined : true} value="about" id="about" role={upperStudent ? undefined : "region"} aria-label={upperStudent ? undefined : "About this learner"} className="space-y-4 focus-visible:outline-none">
+            <section className="rounded-3xl border border-border/70 bg-card/80 p-4 shadow-sm sm:p-5">
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-base font-bold sm:text-lg">About</h2>
+                  <p className="mt-0.5 text-xs text-muted-foreground">A little more about this learner.</p>
+                </div>
+                {isSelf ? <span className="shrink-0 text-[11px] text-muted-foreground">Saved on this device</span> : null}
+              </div>
+              {isSelf ? (
+                <textarea
+                  value={aboutText}
+                  onChange={(event) => setAboutText(event.target.value)}
+                  placeholder="What are you learning or working toward?"
+                  className="min-h-24 w-full resize-y rounded-2xl border border-border bg-background/70 p-3.5 text-sm leading-relaxed text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
+                />
               ) : (
-                <>
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm">Public profile</span>
-                    <Switch checked={privacy.isPublic} onCheckedChange={(value) => void updatePrivacy({ ...privacy, isPublic: value })} />
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm">Hide stats</span>
-                    <Switch checked={privacy.hideStats} onCheckedChange={(value) => void updatePrivacy({ ...privacy, hideStats: value })} />
-                  </div>
-                </>
+                <p className="text-sm leading-relaxed text-muted-foreground">{aboutText || "This learner hasn’t added an about section yet."}</p>
               )}
-            </CardContent>
-          </Card>
-        )}
+              {equippedAvatar ? <p className="mt-3 text-xs text-primary">Equipped avatar item: {equippedAvatar}</p> : null}
+            </section>
+
+            {isSelf && (
+              <Card className="rounded-3xl border-border/70 bg-card/80 shadow-sm">
+                <CardHeader className="pb-2">
+                  <CardTitle className="flex items-center gap-2 text-base"><Lock className="h-4 w-4 text-primary" />Profile privacy</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {privacyManagedByGuardian ? (
+                    <p role="status" className="text-sm text-muted-foreground">Profile visibility and social privacy are managed through the parent or guardian controls for this account.</p>
+                  ) : (
+                    <>
+                      <div className="flex items-center justify-between gap-4 rounded-xl border border-border/70 bg-background/60 px-3.5 py-3">
+                        <span className="text-sm">Public profile</span>
+                        <Switch checked={privacy.isPublic} onCheckedChange={(value) => void updatePrivacy({ ...privacy, isPublic: value })} />
+                      </div>
+                      <div className="flex items-center justify-between gap-4 rounded-xl border border-border/70 bg-background/60 px-3.5 py-3">
+                        <span className="text-sm">Hide learning stats</span>
+                        <Switch checked={privacy.hideStats} onCheckedChange={(value) => void updatePrivacy({ ...privacy, hideStats: value })} />
+                      </div>
+                    </>
+                  )}
+                </CardContent>
+              </Card>
+            )}
+          </TabsContent>}
+        </Tabs>
       </div>
 
       <Dialog open={Boolean(selectedAchievement)} onOpenChange={(open) => !open && setSelectedAchievement(null)}>
-        <DialogContent className="border-border bg-[#0b1020]">
+        <DialogContent className="border-border bg-card">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-xl">
               <span className="text-2xl">{selectedAchievement?.icon}</span>
@@ -1148,9 +1167,9 @@ const UserProfilePage = () => {
             </DialogTitle>
             <DialogDescription>{selectedAchievement?.description}</DialogDescription>
           </DialogHeader>
-          <div className="space-y-2 rounded-xl border border-border bg-card p-3 text-sm">
-            <p className="inline-flex items-center gap-2"><Star className="h-4 w-4 text-cyan-300" />Status: {selectedAchievement?.locked ? "Locked" : "Unlocked"}</p>
-            <p className="inline-flex items-center gap-2"><Crown className="h-4 w-4 text-amber-300" />Earn date: {selectedAchievement?.date || "Not yet earned"}</p>
+          <div className="space-y-2 rounded-xl border border-border bg-background/70 p-3 text-sm">
+            <p className="inline-flex items-center gap-2"><Star className="h-4 w-4 text-cyan-500" />Status: {selectedAchievement?.locked ? "Locked" : "Unlocked"}</p>
+            <p className="inline-flex items-center gap-2"><Crown className="h-4 w-4 text-amber-500" />Earn date: {selectedAchievement?.date || "Not yet earned"}</p>
             <p className="inline-flex items-center gap-2"><Lock className="h-4 w-4 text-primary" />Rarity: {selectedAchievement?.locked ? "Hidden" : "Profile highlight"}</p>
           </div>
         </DialogContent>
@@ -1159,16 +1178,16 @@ const UserProfilePage = () => {
       <Dialog open={transferOpen} onOpenChange={setTransferOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Send Coins</DialogTitle>
+            <DialogTitle>Send coins</DialogTitle>
             <DialogDescription>Transfer coins to {profile.name || profile.username}. Minimum 10 coins, max 500/day, friends only.</DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
             <p className="text-sm text-muted-foreground">Your balance: <strong>{coins.toLocaleString()}</strong> coins</p>
-            <Input type="number" min={10} step={10} value={transferAmount} onChange={(e) => setTransferAmount(e.target.value)} placeholder="Enter amount" />
+            <Input type="number" min={10} step={10} value={transferAmount} onChange={(event) => setTransferAmount(event.target.value)} placeholder="Enter amount" />
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setTransferOpen(false)}>Cancel</Button>
-            <Button onClick={onTransferCoins}>Confirm Transfer</Button>
+            <Button onClick={onTransferCoins}>Confirm transfer</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
