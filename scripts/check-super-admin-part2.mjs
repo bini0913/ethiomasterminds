@@ -4,7 +4,7 @@ import path from "node:path";
 const root = process.cwd();
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 const portal = read("src/pages/NetworkSuperAdminPortal.tsx");
-const migration = read("supabase/migrations/20261129090000_super_admin_school_onboarding_readiness.sql");
+const migration = read("supabase/migrations/20261129250000_super_admin_school_onboarding_readiness.sql");
 const tests = read("supabase/tests/super_admin_network_operations.test.sql");
 const docs = read("docs/portals/super-admin-workflows.md");
 const failures = [];
