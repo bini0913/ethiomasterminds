@@ -39,3 +39,15 @@ Not granted by default:
 - Division structure, class-section, teacher assignment, student/staff provisioning, leadership appointment or school-wide authority.
 
 The School Manager may explicitly grant additional supported permissions through the existing Leadership Team permission editor. Granting a permission does not bypass database RLS or RPC authorization. Result publication remains protected by the Division Director-only route and backend workflow. Existing appointments are not silently changed by this default-profile update.
+
+## Part 3 — daily operational review and escalation
+
+The Division Coordination workspace includes a live operational review queue built from existing school records visible to the appointment:
+
+- Attendance sessions that remain open for the current school-local date.
+- Assessment submissions awaiting review.
+- Student-support records visible through the appointment's discipline permissions.
+- Open team tasks visible through the appointment's task permissions.
+- Direct navigation into the existing attendance, academic, student-support and task workspaces.
+
+The queue is a read-only coordination summary. It does not mark records complete, alter attendance, approve assessments, change student-support outcomes, assign tasks or publish results. The Vice Director reviews records through the existing guarded workflows and escalates unresolved matters to the Division Director. Counts are not presented as performance judgments and are never expanded beyond the records returned by the existing permission and row-level-security scope.
