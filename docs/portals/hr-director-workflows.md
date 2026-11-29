@@ -198,3 +198,40 @@ The HR Director Finance Overview now provides a permission-gated, read-only repo
 - The workspace shows request status, submission time, review time and any HR review note. Existing notification triggers continue to inform staff when a request is decided.
 - Added a separation-of-duties guard: an HR Director cannot approve or reject a leave request submitted under their own membership. The HR interface also hides decision controls for that request; another authorized reviewer must decide it.
 - Leave decisions do not alter payroll, attendance or employment status.
+
+
+## HR Director Part 12 — Workforce insights and analytics
+
+- Added a Workforce Insights workspace combining the active school's recorded staff membership, staff attendance, leave requests, staff evaluations and employment-document metadata.
+- Attendance summaries use recorded entries from the most recent 30 calendar days and distinguish present, absent, late and excused records. They do not infer expected shifts or calculate unsupported attendance percentages.
+- Leave summaries show the existing pending, approved and rejected request counts.
+- Evaluation insights calculate the average of recorded ratings and identify entries rated 2/5 or below for human follow-up. They do not make employment decisions or modify evaluations.
+- Document expiry signals are derived from active registered document metadata. No sample figures or cross-school data are introduced.
+
+## HR Director Part 13 — Performance review and development follow-up
+
+- The performance workspace now has a consolidated view of existing evaluation ratings and periods, plus an explicit follow-up signal for low-rated records.
+- HR Directors can continue to filter and export evaluation records and monitor the existing staff-task register.
+- This increment does not invent training enrollment or coaching-plan records: no authoritative school-wide development data model or corresponding appointment permission currently exists. A future development module must be approved and implemented with its own school-scoped records and audited permissions before HR can manage it.
+- The HR insights view is read-only and never changes staff status or appointment permissions.
+
+## HR Director Part 14 — Employment and contract lifecycle visibility
+
+- The Employment & Compliance workspace uses the existing private staff-document register to track employment contracts, appointment letters and qualification documents.
+- Active documents are ordered by expiry date; expired and next-30-day records are highlighted for human renewal review.
+- Active staff with no active contract or appointment-letter file are identified as record-coverage gaps, not automatically treated as noncompliant or ineligible for work.
+- The workspace does not create duplicate employee records or change staff membership, transfers, role assignments, appointments, suspension or termination. Those actions remain in the School Manager's audited workflows.
+
+## HR Director Part 15 — HR compliance and audit oversight
+
+- The HR Director can review the latest school-scoped HR audit events for attendance, leave and staff-document activity when the appointment has at least one matching HR permission.
+- The audit timeline displays actor, staff subject, event type and timestamp only. It does not expose document contents, leave reasons, review notes or raw audit JSON.
+- The audit read policy already supports the HR document permission in addition to attendance and leave permissions; the UI uses that existing policy and does not add direct table writes.
+- Record-coverage and expiry indicators are informational review prompts, not legal determinations or automatic employment actions.
+
+## HR Director Part 16 — Final integration and security completion
+
+- Added the final Workforce Insights and Employment & Compliance workspaces to the HR Director navigation.
+- Attendance history is queried only for the active school and only when staff-attendance permission is granted. HR audit history is queried only when the appointment has attendance, leave-review or staff-document permission.
+- The final workspaces are read-only and reuse the existing school records, RLS policies and audit events. No mock data, parallel ledger, new backend service, staff-account mutation or permission bypass is introduced.
+- The signed-in portal CI now includes a dedicated static contract audit for these integrations. Existing clean-database migrations, pgTAP tests, desktop/mobile signed-in tests, TypeScript, lint, web build, Android and Windows checks remain required before merge.

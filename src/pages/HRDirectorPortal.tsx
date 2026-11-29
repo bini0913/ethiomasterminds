@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, Users, ClipboardList, Award, Wallet, RefreshCw, Search,
-  TrendingUp, UserCheck, Clock3, FileText, Download, CalendarCheck, ClipboardCheck, Bell, CheckCheck, FileUp, Eye, Archive,
+  TrendingUp, UserCheck, Clock3, FileText, Download, CalendarCheck, ClipboardCheck, Bell, CheckCheck, FileUp, Eye, Archive, BarChart3, ShieldCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -10,15 +10,18 @@ import { useSchoolPortal } from "@/context/SchoolPortalContext";
 import { useSchoolLeadership } from "@/components/school/SchoolLeadershipGate";
 import SchoolPortalShell, { SchoolNavItem } from "@/components/school/SchoolPortalShell";
 import SchoolStaffLeaveWorkspace from "@/components/school/SchoolStaffLeaveWorkspace";
+import HRDirectorCompletionWorkspace from "@/components/school/HRDirectorCompletionWorkspace";
 import {
   SchoolPageHeading, SchoolMetric, SchoolPanel, SchoolStatus, SchoolEmptyState,
   SchoolPrimaryButton, SchoolSecondaryButton, SchoolField, schoolInputClass,
 } from "@/components/school/SchoolPortalPrimitives";
 
-type Page = "overview" | "staff" | "performance" | "finance" | "invoices" | "attendance" | "leave" | "notifications" | "documents";
+type Page = "overview" | "staff" | "performance" | "finance" | "invoices" | "attendance" | "leave" | "notifications" | "documents" | "insights" | "compliance";
 const db = supabase as any;
 const navItems: SchoolNavItem[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
+  { id: "insights", label: "Workforce Insights", icon: BarChart3 },
+  { id: "compliance", label: "Employment & Compliance", icon: ShieldCheck },
   { id: "staff", label: "Staff Directory", icon: Users },
   { id: "attendance", label: "Staff Attendance", icon: CalendarCheck },
   { id: "leave", label: "Leave Requests", icon: ClipboardCheck },
@@ -64,6 +67,8 @@ export default function HRDirectorPortal() {
   const [taskTypeFilter, setTaskTypeFilter] = useState("all");
   const [attendanceDate, setAttendanceDate] = useState(new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Addis_Ababa" }));
   const [staffAttendance, setStaffAttendance] = useState<any[]>([]);
+  const [attendanceHistory, setAttendanceHistory] = useState<any[]>([]);
+  const [hrAuditEvents, setHrAuditEvents] = useState<any[]>([]);
   const [attendanceDrafts, setAttendanceDrafts] = useState<Record<string, { status: string; note: string }>>({});
   const [savingAttendanceId, setSavingAttendanceId] = useState<string | null>(null);
   const [leaveRequests, setLeaveRequests] = useState<any[]>([]);
@@ -95,6 +100,9 @@ export default function HRDirectorPortal() {
     if (authError) throw authError;
     const currentUserId = authResult.user?.id ?? null;
     setNotificationUserId(currentUserId);
+    const attendanceHistoryDate = new Date();
+    attendanceHistoryDate.setDate(attendanceHistoryDate.getDate() - 90);
+    const attendanceHistoryFrom = attendanceHistoryDate.toLocaleDateString("en-CA", { timeZone: "Africa/Addis_Ababa" });
     const requests: Record<string, Promise<any>> = {
       staff: db.from("school_memberships")
         .select("id,user_id,school_role,status,school_username,grade_label,section_id,created_at")
@@ -111,6 +119,24 @@ export default function HRDirectorPortal() {
         .limit(200);
     }
     if (can("manage_staff_attendance")) {
+      requests.attendanceHistory = (async () => {
+        const pageSize = 1000;
+        const allRows: any[] = [];
+        for (let from = 0; ; from += pageSize) {
+          const { data, error } = await db.from("school_staff_attendance")
+            .select("id,staff_membership_id,attendance_date,attendance_status")
+            .eq("school_id", schoolId)
+            .gte("attendance_date", attendanceHistoryFrom)
+            .order("attendance_date", { ascending: false })
+            .order("id", { ascending: false })
+            .range(from, from + pageSize - 1);
+          if (error) return { data: null, error };
+          const page = data ?? [];
+          allRows.push(...page);
+          if (page.length < pageSize) break;
+        }
+        return { data: allRows, error: null };
+      })();
       requests.staffAttendance = db.from("school_staff_attendance")
         .select("id,staff_membership_id,attendance_date,attendance_status,note,recorded_by_membership_id,updated_at")
         .eq("school_id", schoolId)
@@ -123,6 +149,13 @@ export default function HRDirectorPortal() {
         .eq("school_id", schoolId)
         .order("submitted_at", { ascending: false })
         .limit(300);
+    }
+    if (can("manage_staff_attendance") || can("review_staff_leave") || can("manage_staff_documents")) {
+      requests.hrAuditEvents = db.from("school_staff_hr_audit_events")
+        .select("id,actor_membership_id,subject_membership_id,event_type,record_id,created_at")
+        .eq("school_id", schoolId)
+        .order("created_at", { ascending: false })
+        .limit(500);
     }
     if (can("manage_staff_documents")) {
       requests.staffDocuments = db.from("school_hr_staff_documents")
@@ -182,6 +215,8 @@ export default function HRDirectorPortal() {
     setEvaluations(results.evaluations?.data ?? []);
     const attendanceRows = results.staffAttendance?.data ?? [];
     setStaffAttendance(attendanceRows);
+    setAttendanceHistory(results.attendanceHistory?.data ?? []);
+    setHrAuditEvents(results.hrAuditEvents?.data ?? []);
     setAttendanceDrafts(Object.fromEntries(attendanceRows.map((row: any) => [row.staff_membership_id, { status: row.attendance_status, note: row.note || "" }])));
     setLeaveRequests(results.leaveRequests?.data ?? []);
     setNotificationEvents(results.notifications?.data ?? []);
@@ -738,6 +773,8 @@ export default function HRDirectorPortal() {
   else if (page === "leave") content = renderLeave();
   else if (page === "notifications") content = renderNotifications();
   else if (page === "documents") content = renderDocuments();
+  else if (page === "insights") content = <HRDirectorCompletionWorkspace mode="insights" staff={staff} staffName={staffName} attendance={attendanceHistory} leaveRequests={leaveRequests} documents={staffDocuments} auditEvents={hrAuditEvents} evaluations={evaluations} canAttendance={can("manage_staff_attendance")} canLeave={can("review_staff_leave")} canDocuments={can("manage_staff_documents")} canEvaluations={can("view_staff_evaluations")} />;
+  else if (page === "compliance") content = <HRDirectorCompletionWorkspace mode="compliance" staff={staff} staffName={staffName} attendance={attendanceHistory} leaveRequests={leaveRequests} documents={staffDocuments} auditEvents={hrAuditEvents} evaluations={evaluations} canAttendance={can("manage_staff_attendance")} canLeave={can("review_staff_leave")} canDocuments={can("manage_staff_documents")} canEvaluations={can("view_staff_evaluations")} />;
   else if (page === "staff") content = renderStaff();
   else if (page === "performance") content = renderPerformance();
   else if (page === "finance") content = renderFinance();
