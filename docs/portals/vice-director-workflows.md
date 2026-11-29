@@ -57,3 +57,13 @@ The queue is a read-only coordination summary. It does not mark records complete
 The Vice Director can export a CSV handoff brief from the Division Coordination workspace for review with the Division Director. It contains school/division scope, generation timestamp and permission-gated operational indicator counts for attendance follow-up, assessment review, student-support records and open tasks.
 
 The export deliberately contains no student names, usernames, case notes, reasons or record-level details. Unauthorized categories are labeled as not authorized rather than reported as zero. The CSV is an indicator summary only; it is not an official result report, does not change any workflow state and does not replace the guarded source workspaces.
+
+
+## Part 5 — structured escalation and director handoff
+
+- Vice Directors can create division-scoped escalation requests for attendance, academic, student-support, staff follow-up, operations or other matters.
+- Escalation targets (when supplied) must be within the assigned division: students via configured grade mapping and staff via active division teacher assignments. The target field is optional to support operational issues.
+- The Division Director can acknowledge, return for clarification or resolve the escalation. Resolved items are closed against further review actions.
+- The workflow is backed by dedicated RPCs and row-level security; direct table access is revoked. Active appointments and exact division scope are checked at action time.
+- Escalation text is intended for concise operational summaries and requested actions. Avoid unnecessary sensitive details; this feature is not a substitute for confidential source records.
+- This increment adds the secure backend contract; workspace UI and notifications follow in Part 6.
