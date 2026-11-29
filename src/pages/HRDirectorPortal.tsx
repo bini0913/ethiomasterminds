@@ -48,6 +48,11 @@ export default function HRDirectorPortal() {
   const [reportCurrency, setReportCurrency] = useState("all");
   const [reportStatus, setReportStatus] = useState("all");
   const [search, setSearch] = useState("");
+  const [staffRoleFilter, setStaffRoleFilter] = useState("all");
+  const [staffStatusFilter, setStaffStatusFilter] = useState("all");
+  const [evaluationSearch, setEvaluationSearch] = useState("");
+  const [evaluationTypeFilter, setEvaluationTypeFilter] = useState("all");
+  const [evaluationRatingFilter, setEvaluationRatingFilter] = useState("all");
 
   const load = useCallback(async () => {
     if (!schoolId) return;
@@ -156,7 +161,15 @@ export default function HRDirectorPortal() {
   const filteredStaff = staff.filter((member) => {
     const name = staffName(member.id).toLowerCase();
     const q = search.trim().toLowerCase();
-    return !q || [name, member.school_username, member.school_role, member.grade_label].some((value) => String(value || "").toLowerCase().includes(q));
+    return (!q || [name, member.school_username, member.school_role, member.grade_label].some((value) => String(value || "").toLowerCase().includes(q)))
+      && (staffRoleFilter === "all" || member.school_role === staffRoleFilter)
+      && (staffStatusFilter === "all" || member.status === staffStatusFilter);
+  });
+  const filteredEvaluations = evaluations.filter((item) => {
+    const q = evaluationSearch.trim().toLowerCase();
+    return (!q || [staffName(item.target_membership_id), item.evaluation_type, item.notes, item.period_start, item.period_end].some((value) => String(value || "").toLowerCase().includes(q)))
+      && (evaluationTypeFilter === "all" || item.evaluation_type === evaluationTypeFilter)
+      && (evaluationRatingFilter === "all" || String(item.rating) === evaluationRatingFilter);
   });
   const pendingTasks = tasks.filter((task) => ["open", "in_progress", "submitted", "returned"].includes(task.status));
   const pendingInvoices = invoices.filter((invoice) => !invoice.published_at);
@@ -166,6 +179,24 @@ export default function HRDirectorPortal() {
     return !query || [invoice.invoice_number, invoice.description, invoice.student_display_name, invoice.grade_label].some((value) => String(value || "").toLowerCase().includes(query));
   });
 
+  const exportStaffDirectory = () => {
+    const header = ["Name", "School Username", "Role", "Status", "Grade", "Membership Created"];
+    const rows = filteredStaff.map((member) => [staffName(member.id), member.school_username || "", member.school_role, member.status, member.grade_label || "", member.created_at || ""]);
+    const cell = (value: string) => '"' + value.replace(/"/g, '""') + '"';
+    const csv = [header, ...rows].map((row) => row.map(cell).join(",")).join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a"); link.href = url; link.download = "school-staff-directory.csv"; link.click(); URL.revokeObjectURL(url);
+  };
+  const exportEvaluations = () => {
+    const header = ["Staff Name", "Evaluation Type", "Rating", "Period Start", "Period End", "Notes", "Recorded At"];
+    const rows = filteredEvaluations.map((item) => [staffName(item.target_membership_id), item.evaluation_type, String(item.rating), item.period_start || "", item.period_end || "", item.notes || "", item.created_at || ""]);
+    const cell = (value: string) => '"' + value.replace(/"/g, '""') + '"';
+    const csv = [header, ...rows].map((row) => row.map(cell).join(",")).join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a"); link.href = url; link.download = "staff-evaluations.csv"; link.click(); URL.revokeObjectURL(url);
+  };
   const publishInvoice = async (invoiceId: string) => {
     setPublishingInvoiceId(invoiceId);
     try {
@@ -219,9 +250,7 @@ export default function HRDirectorPortal() {
   const renderStaff = () => (
     <div className="space-y-5">
       <SchoolPageHeading title="Staff directory" description="School staff memberships, account status and profile details." action={<SchoolSecondaryButton onClick={() => void load()}><RefreshCw className="mr-2 h-4 w-4" />Refresh</SchoolSecondaryButton>} />
-      <SchoolField label="Search staff">
-        <div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><input className={`${schoolInputClass} pl-9`} value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search name, username, role or grade" /></div>
-      </SchoolField>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><SchoolField label="Search staff"><div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><input className={`${schoolInputClass} pl-9`} value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search name, username, role or grade" /></div></SchoolField><SchoolField label="Role"><select className={schoolInputClass} value={staffRoleFilter} onChange={(event) => setStaffRoleFilter(event.target.value)}><option value="all">All roles</option><option value="admin">Director account</option><option value="teacher">Teacher</option><option value="finance">Finance</option></select></SchoolField><SchoolField label="Membership status"><select className={schoolInputClass} value={staffStatusFilter} onChange={(event) => setStaffStatusFilter(event.target.value)}><option value="all">All statuses</option><option value="active">Active</option><option value="suspended">Suspended</option></select></SchoolField><div className="flex items-end"><SchoolSecondaryButton onClick={exportStaffDirectory}><Download className="mr-2 h-4 w-4" />Export filtered CSV</SchoolSecondaryButton></div></div>
       <SchoolPanel title={`Staff members · ${filteredStaff.length}`} description="Only staff memberships in the active school are shown">
         {filteredStaff.length ? <div className="divide-y divide-slate-100">
           {filteredStaff.map((member) => <div key={member.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
@@ -235,9 +264,10 @@ export default function HRDirectorPortal() {
 
   const renderPerformance = () => (
     <div className="space-y-5">
-      <SchoolPageHeading title="Staff performance & tasks" description="Review existing evaluations and monitor assigned staff tasks. This workspace does not change staff roles or appointments." action={<SchoolSecondaryButton onClick={() => void load()}><RefreshCw className="mr-2 h-4 w-4" />Refresh</SchoolSecondaryButton>} />
-      <SchoolPanel title="Staff evaluations" description="Recorded ratings and reviewer notes">
-        {can("view_staff_evaluations") && evaluations.length ? <div className="divide-y divide-slate-100">{evaluations.map((item) => <div key={item.id} className="py-3 first:pt-0 last:pb-0"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-semibold text-slate-900">{staffName(item.target_membership_id)}</p><p className="mt-1 text-xs capitalize text-slate-500">{item.evaluation_type.replace(/_/g, " ")} · {item.period_start || "Period not specified"} to {item.period_end || "present"}</p></div><span className="rounded-md bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-800">{item.rating}/5</span></div><p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">{item.notes}</p></div>)}</div> : <SchoolEmptyState title="No staff evaluations" description="Evaluation records will appear here when they exist in the school's staff evaluation workflow." />}
+      <SchoolPageHeading title="Staff performance & tasks" description="Filter and export recorded evaluations, and monitor staff task status. This workspace does not change staff roles or appointments." action={<SchoolSecondaryButton onClick={() => void load()}><RefreshCw className="mr-2 h-4 w-4" />Refresh</SchoolSecondaryButton>} />
+      <SchoolPanel title="Staff evaluations" description="Recorded ratings and reviewer notes. Evaluation records are read-only in this portal; entry remains in the authorized School Manager workflow.">
+        {can("view_staff_evaluations") && <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><SchoolField label="Search evaluations"><input className={schoolInputClass} value={evaluationSearch} onChange={(event) => setEvaluationSearch(event.target.value)} placeholder="Staff name or notes" /></SchoolField><SchoolField label="Evaluation type"><select className={schoolInputClass} value={evaluationTypeFilter} onChange={(event) => setEvaluationTypeFilter(event.target.value)}><option value="all">All types</option><option value="staff_performance">Staff performance</option><option value="academic_work">Academic work</option></select></SchoolField><SchoolField label="Rating"><select className={schoolInputClass} value={evaluationRatingFilter} onChange={(event) => setEvaluationRatingFilter(event.target.value)}><option value="all">All ratings</option>{[1,2,3,4,5].map((rating) => <option key={rating} value={String(rating)}>{rating}/5</option>)}</select></SchoolField><div className="flex items-end"><SchoolSecondaryButton onClick={exportEvaluations}><Download className="mr-2 h-4 w-4" />Export filtered CSV</SchoolSecondaryButton></div></div>}
+        {can("view_staff_evaluations") && filteredEvaluations.length ? <div className="divide-y divide-slate-100">{filteredEvaluations.map((item) => <div key={item.id} className="py-3 first:pt-0 last:pb-0"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-semibold text-slate-900">{staffName(item.target_membership_id)}</p><p className="mt-1 text-xs capitalize text-slate-500">{item.evaluation_type.replace(/_/g, " ")} · {item.period_start || "Period not specified"} to {item.period_end || "present"}</p></div><span className="rounded-md bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-800">{item.rating}/5</span></div><p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">{item.notes}</p></div>)}</div> : <SchoolEmptyState title="No staff evaluations" description="Evaluation records will appear here when they exist in the school's staff evaluation workflow." />}
       </SchoolPanel>
       <SchoolPanel title="Staff tasks" description="Existing task assignments and completion status">
         {can("manage_team_tasks") && tasks.length ? <div className="divide-y divide-slate-100">{tasks.map((task) => <div key={task.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"><div><p className="text-sm font-semibold text-slate-900">{task.title}</p><p className="mt-1 text-xs text-slate-500">{staffName(task.assigned_to_membership_id)} · {task.task_type} · {task.due_date || "No due date"}</p></div><div className="flex items-center gap-2"><SchoolStatus value={task.priority} /><SchoolStatus value={task.status} /></div></div>)}</div> : <SchoolEmptyState title="No staff tasks" description="Staff task assignments will appear here when the school uses the existing task workflow." />}
