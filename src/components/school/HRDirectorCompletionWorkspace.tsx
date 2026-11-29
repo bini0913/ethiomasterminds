@@ -24,9 +24,9 @@ type Props = {
 
 const localDate = () => new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Addis_Ababa" });
 const dateDaysAgo = (days: number) => {
-  const date = new Date(`${localDate()}T00:00:00`);
-  date.setDate(date.getDate() - days);
-  return date.toLocaleDateString("en-CA", { timeZone: "Africa/Addis_Ababa" });
+  const date = new Date(`${localDate()}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - days);
+  return date.toISOString().slice(0, 10);
 };
 
 export default function HRDirectorCompletionWorkspace(props: Props) {
@@ -37,9 +37,9 @@ export default function HRDirectorCompletionWorkspace(props: Props) {
   const activeStaff = staff.filter((member) => member.status === "active");
   const today = localDate();
   const soonDate = useMemo(() => {
-    const date = new Date(`${today}T00:00:00`);
-    date.setDate(date.getDate() + 30);
-    return date.toLocaleDateString("en-CA", { timeZone: "Africa/Addis_Ababa" });
+    const date = new Date(`${today}T00:00:00Z`);
+    date.setUTCDate(date.getUTCDate() + 30);
+    return date.toISOString().slice(0, 10);
   }, [today]);
   const activeDocuments = documents.filter((item) => item.status === "active");
   const expiredDocuments = activeDocuments.filter((item) => item.expiry_date && item.expiry_date < today);
