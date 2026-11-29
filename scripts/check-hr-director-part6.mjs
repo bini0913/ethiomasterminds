@@ -14,6 +14,7 @@ check("attendance writes use the guarded RPC", portal.includes('rpc("school_hr_r
 check("leave decisions use the guarded review RPC", portal.includes('rpc("school_hr_review_staff_leave"'));
 check("staff attendance is explicitly separate from student attendance", portal.includes("separate from student classroom attendance"));
 check("new HR Director appointments receive both explicit permissions", manager.includes('"manage_staff_attendance", "review_staff_leave"'));
+check("database appointment permission constraint accepts the new HR capabilities", migration.includes("DROP CONSTRAINT IF EXISTS school_leadership_appointments_permissions_check") && migration.includes("ADD CONSTRAINT school_leadership_appointments_permissions_check"));
 check("database defines separate staff attendance and leave tables", migration.includes("CREATE TABLE IF NOT EXISTS public.school_staff_attendance") && migration.includes("CREATE TABLE IF NOT EXISTS public.school_staff_leave_requests"));
 check("attendance RPC validates HR Director appointment permission", migration.includes("school_hr_record_staff_attendance") && migration.includes("'manage_staff_attendance'"));
 check("leave review RPC validates HR Director appointment permission", migration.includes("school_hr_review_staff_leave") && migration.includes("'review_staff_leave'"));
