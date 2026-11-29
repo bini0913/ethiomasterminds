@@ -33,7 +33,7 @@ type HubMode = {
 
 const MODES: HubMode[] = [
   { id: "duel", title: "1v1 Duel", subtitle: "Speed & accuracy showdown", description: "Face another student in a live, head-to-head quiz battle.", badge: "Quick match", icon: Swords, targetPath: "/lobby?mode=1v1" },
-  { id: "2v2", title: "2v2 Team Battle", subtitle: "Play together", description: "Team up with a classmate and compete as a pair.", badge: "Team play", icon: Users, targetPath: "/lobby?mode=2v2" },
+  { id: "2v2", title: "4-player Arena", subtitle: "Free-for-all quiz battle", description: "Compete individually with up to three other students in one live room.", badge: "Group play", icon: Users, targetPath: "/lobby?mode=2v2" },
   { id: "private", title: "Private Arena", subtitle: "Challenge your friends", description: "Create or join a private room using its room code.", badge: "Invite only", icon: Lock, targetPath: "/lobby?mode=private" },
   { id: "tournament", title: "Tournaments", subtitle: "Compete for the title", description: "Explore available tournaments and competitive brackets.", badge: "Competition", icon: Trophy, targetPath: "/tournaments" },
 ];
@@ -184,7 +184,7 @@ const Multiplayer: React.FC = () => {
   if (roomId && user && matchSummary) {
     const didWin = matchSummary.playerRank === 1;
     return (
-      <div className={`min-h-screen bg-background text-foreground ${upperStudent ? "tier-upper pb-[calc(6rem+env(safe-area-inset-bottom))]" : "pb-10"}`}>
+      <div className={`multiplayer-arena min-h-screen bg-background text-foreground ${upperStudent ? "tier-upper pb-[calc(6rem+env(safe-area-inset-bottom))]" : "pb-10"}`}>
         {didWin && <Confetti />}
         <main className="mx-auto max-w-5xl space-y-6 px-4 py-8">
           <Card>
@@ -229,8 +229,8 @@ const Multiplayer: React.FC = () => {
                 ))}
               </section>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                <Button onClick={() => { setMatchSummary(null); navigate(`/multiplayer?room=${encodeURIComponent(roomId)}`); }}>
-                  <RefreshCw className="mr-2 h-4 w-4" /> Rematch
+                <Button onClick={() => { setMatchSummary(null); navigate("/lobby?mode=1v1"); }}>
+                  <Swords className="mr-2 h-4 w-4" /> Set up another match
                 </Button>
                 <Button variant="outline" onClick={() => navigate("/leaderboard")}>
                   <BarChart3 className="mr-2 h-4 w-4" /> Statistics
@@ -331,7 +331,7 @@ const Multiplayer: React.FC = () => {
   );
 
   return (
-    <div className={`min-h-screen bg-background text-foreground ${upperStudent ? "tier-upper pb-[calc(6rem+env(safe-area-inset-bottom))]" : "pb-10"}`}>
+    <div className={`multiplayer-arena min-h-screen bg-background text-foreground ${upperStudent ? "tier-upper pb-[calc(6rem+env(safe-area-inset-bottom))]" : "pb-10"}`}>
       <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
@@ -351,11 +351,12 @@ const Multiplayer: React.FC = () => {
       <main className="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6 sm:py-7">
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
           <section className="min-w-0 space-y-5 lg:col-span-8">
-            <div className="relative overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-card via-card to-primary/10 p-5 shadow-sm sm:p-7">
-              <Badge variant="secondary" className="mb-3">MULTIPLAYER SEASON</Badge>
-              <h2 className="max-w-2xl text-2xl font-black tracking-tight sm:text-3xl">Ready for your next challenge?</h2>
-              <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">Jump into a quick duel, team up with a friend, or create a private room. Your next match starts here.</p>
-              <Button size="lg" className="mt-5 w-full font-bold sm:w-auto" onClick={() => navigate("/lobby?mode=1v1")}>
+            <div className="relative overflow-hidden rounded-3xl border border-emerald-200/15 bg-gradient-to-br from-[#10271d] via-[#0b1b14] to-[#182519] p-5 shadow-xl shadow-black/20 sm:p-7">
+              <div className="pointer-events-none absolute -right-12 -top-16 h-56 w-56 rounded-full bg-emerald-300/10 blur-3xl" />
+              <Badge className="relative mb-3 border-emerald-200/20 bg-emerald-300/10 text-emerald-100">MULTIPLAYER ARENA</Badge>
+              <h2 className="relative max-w-2xl text-2xl font-black tracking-tight text-white sm:text-3xl">Ready for your next challenge?</h2>
+              <p className="relative mt-2 max-w-xl text-sm leading-relaxed text-emerald-50/65">Jump into a quick duel, bring your friends into a group arena, or make a private room for your crew.</p>
+              <Button size="lg" className="relative mt-5 w-full bg-emerald-400 font-bold text-[#082016] hover:bg-emerald-300 sm:w-auto" onClick={() => navigate("/lobby?mode=1v1")}>
                 <Swords className="mr-2 h-4 w-4" /> Quick 1v1 Duel <Zap className="ml-2 h-4 w-4" />
               </Button>
             </div>
@@ -365,7 +366,7 @@ const Multiplayer: React.FC = () => {
                 const Icon = mode.icon;
                 return (
                   <button key={mode.id} type="button" onClick={() => navigate(mode.targetPath)}
-                    className="group flex min-h-36 flex-col items-start rounded-xl border border-border border-b-4 bg-card p-3 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/50 hover:bg-accent/40 active:translate-y-1 active:border-b-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-40 sm:p-4">
+                    className="group flex min-h-36 flex-col items-start rounded-2xl border border-border border-b-4 bg-card p-3 text-left shadow-lg shadow-black/15 transition hover:-translate-y-0.5 hover:border-amber-300/50 hover:bg-card-hover active:translate-y-1 active:border-b-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-40 sm:p-4">
                     <div className="mb-3 flex w-full items-center justify-between gap-2">
                       <span className="grid h-9 w-9 place-items-center rounded-lg bg-primary/10 text-primary transition group-hover:bg-primary group-hover:text-primary-foreground"><Icon className="h-4 w-4" /></span>
                       <Badge variant="secondary" className="text-[10px]">{mode.badge}</Badge>

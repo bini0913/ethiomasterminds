@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(38);
+select plan(46);
 
 -- Isolated fixtures; the test transaction rolls back all inserted rows.
 -- Room and player foreign keys point at auth.users. Create deterministic users
@@ -100,6 +100,8 @@ select ok(has_table_privilege('authenticated', 'public.multiplayer_rooms', 'sele
 select ok(not has_table_privilege('authenticated', 'public.multiplayer_room_secrets', 'select'), 'authenticated cannot read room password hashes');
 select ok(not has_function_privilege('anon', 'public.multiplayer_join_room(uuid,text)', 'execute'), 'anon cannot invoke room join RPC');
 select ok(has_function_privilege('authenticated', 'public.multiplayer_join_room(uuid,text)', 'execute'), 'authenticated can use validated room join RPC');
+select ok(not has_function_privilege('anon', 'public.multiplayer_join_room_by_code(text,text)', 'execute'), 'anonymous users cannot resolve room codes');
+select ok(has_function_privilege('authenticated', 'public.multiplayer_join_room_by_code(text,text)', 'execute'), 'authenticated users can resolve room codes through the validated RPC');
 select ok(not exists (
   select 1 from information_schema.columns
   where table_schema = 'public'
@@ -124,6 +126,30 @@ select throws_ok(
   'incorrect private-room password is rejected'
 );
 select is(public.multiplayer_join_room('a1000000-0000-4000-8000-000000000003', null), true, 'authenticated player can join a public waiting room');
+select throws_ok(
+  'select public.multiplayer_join_room_by_code(''A1000000'', ''wrong-pass'')',
+  'P0001',
+  'Incorrect password',
+  'private room code resolution still requires the correct passcode'
+);
+select is(
+  public.multiplayer_join_room_by_code('A1000000', 'private-pass'),
+  'a1000000-0000-4000-8000-000000000002'::uuid,
+  'authenticated player can join a private room by code and passcode'
+);
+select is(
+  (select count(*)::integer from public.room_players where room_id = 'a1000000-0000-4000-8000-000000000002' and user_id = 'a2000000-0000-4000-8000-000000000001'),
+  1,
+  'code-based room join records membership through the existing join RPC'
+);
+select is(public.multiplayer_toggle_ready('a1000000-0000-4000-8000-000000000001'), false, 'host can mark themselves not ready before start');
+select throws_ok(
+  'select public.multiplayer_set_countdown(''a1000000-0000-4000-8000-000000000001'')',
+  'P0001',
+  'Host must be ready before starting',
+  'host cannot bypass the ready check by invoking the countdown RPC directly'
+);
+select is(public.multiplayer_toggle_ready('a1000000-0000-4000-8000-000000000001'), true, 'host can mark themselves ready before start');
 select throws_ok(
   'select public.multiplayer_advance_player(''a1000000-0000-4000-8000-000000000001'')',
   'P0001',

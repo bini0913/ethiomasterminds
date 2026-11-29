@@ -131,6 +131,8 @@ const RealTimeRoom: React.FC<RealTimeRoomProps> = ({
     question_started_at: null,
     question_ends_at: null,
   });
+  const [readyActionPending, setReadyActionPending] = useState(false);
+  const [startActionPending, setStartActionPending] = useState(false);
   const [currentQuestion, setCurrentQuestion] = useState<Question | null>(null);
   const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
   const [answerResult, setAnswerResult] = useState<{ correct: boolean; points: number } | null>(null);
@@ -168,7 +170,8 @@ const RealTimeRoom: React.FC<RealTimeRoomProps> = ({
 
   const advancingQuestionRef = useRef(false);
   const prevPlayersRef = useRef<Player[]>([]);
-  const autoStartTriggeredRef = useRef(false);
+  const readyToggleInFlightRef = useRef(false);
+  const startRequestInFlightRef = useRef(false);
   const finishRequestedRef = useRef(false);
   const resultsHandledRef = useRef(false);
   const roomLoadInFlightRef = useRef(false);
@@ -227,26 +230,7 @@ const RealTimeRoom: React.FC<RealTimeRoomProps> = ({
   }, [roomState.status, countdownEndsAt, countdownValue, isHost]);
 
   const readyCount = players.filter((p) => p.isReady).length;
-  const nonHostPlayers = players.filter((p) => !p.isHost);
-  const autoStartReady =
-    players.length >= 2 &&
-    nonHostPlayers.length > 0 &&
-    nonHostPlayers.every((p) => p.isReady);
-  useEffect(() => {
-    if (roomState.status !== 'waiting') {
-      autoStartTriggeredRef.current = false;
-      return;
-    }
-
-    if (!autoStartReady) {
-      autoStartTriggeredRef.current = false;
-      return;
-    }
-
-    if (!isHost || autoStartTriggeredRef.current) return;
-    autoStartTriggeredRef.current = true;
-    void triggerCountdown();
-  }, [autoStartReady, isHost, roomState.status]);
+  const everyoneReady = players.length >= 2 && players.every((player) => player.isReady);
 
   useEffect(() => {
     const handleOffline = () => {
@@ -690,15 +674,21 @@ const RealTimeRoom: React.FC<RealTimeRoomProps> = ({
 
   const toggleReady = async () => {
     const currentPlayer = players.find((p) => p.id === currentUserId);
-    if (!currentPlayer) return;
+    if (!currentPlayer || readyToggleInFlightRef.current || roomState.status !== 'waiting') return;
 
+    readyToggleInFlightRef.current = true;
+    setReadyActionPending(true);
     try {
       const { error } = await db.rpc('multiplayer_toggle_ready', { p_room_id: roomId });
       if (error) throw error;
       playTone(520, 0.08);
+      await fetchPlayers();
     } catch (error) {
       console.error('Could not update ready state:', error);
       toast.error(error instanceof Error ? error.message : 'Could not update ready state');
+    } finally {
+      readyToggleInFlightRef.current = false;
+      setReadyActionPending(false);
     }
   };
 
@@ -868,16 +858,29 @@ const RealTimeRoom: React.FC<RealTimeRoomProps> = ({
   };
 
   const triggerCountdown = async () => {
-    if (!isHost || players.length < 2) return;
-    const endTime = new Date(Date.now() + 5000).toISOString();
+    if (!isHost || startRequestInFlightRef.current || roomState.status !== 'waiting') return;
+    if (players.length < 2) {
+      toast.error('Invite at least one player before starting');
+      return;
+    }
+    if (!everyoneReady) {
+      toast.error('Every player must be ready before you start');
+      return;
+    }
 
+    startRequestInFlightRef.current = true;
+    setStartActionPending(true);
     try {
       const { data, error } = await db.rpc('multiplayer_set_countdown', { p_room_id: roomId });
       if (error) throw error;
-      setCountdownEndsAt(data ? new Date(data).toISOString() : endTime);
+      if (data) setCountdownEndsAt(new Date(data).toISOString());
+      await loadRoomData();
     } catch (error) {
       console.error('Could not start multiplayer countdown:', error);
       toast.error(error instanceof Error ? error.message : 'Could not start the countdown');
+    } finally {
+      startRequestInFlightRef.current = false;
+      setStartActionPending(false);
     }
   };
 
@@ -935,7 +938,7 @@ const RealTimeRoom: React.FC<RealTimeRoomProps> = ({
     .sort((a, b) => b.level - a.level)[0];
 
   const readyPlayers = players.filter((p) => p.isReady).length;
-  const canAutoStart = players.length >= 2 && readyPlayers === players.length;
+  const canHostStart = players.length >= 2 && readyPlayers === players.length;
   const modeLabel = roomConfig.gameMode === 'speed' ? '1 Minute Speed' : 'Accuracy';
   const roomPhaseLabel =
     roomState.status === 'countdown' || roomState.status === 'starting'
@@ -944,7 +947,7 @@ const RealTimeRoom: React.FC<RealTimeRoomProps> = ({
       ? 'playing'
       : roomState.status === 'finished'
       ? 'finished'
-      : canAutoStart
+      : canHostStart
       ? 'ready'
       : 'waiting';
 
@@ -954,7 +957,7 @@ const RealTimeRoom: React.FC<RealTimeRoomProps> = ({
       const cleaned = word.toLowerCase().replace(/[^a-z]/g, '');
       const isKeyword = ['most', 'least', 'not', 'always', 'first', 'best', 'main'].includes(cleaned);
       return (
-        <span key={`${word}-${index}`} className={isKeyword ? 'text-cyan-300 font-semibold' : ''}>
+        <span key={`${word}-${index}`} className={isKeyword ? 'text-emerald-300 font-semibold' : ''}>
           {word}{' '}
         </span>
       );
@@ -963,7 +966,7 @@ const RealTimeRoom: React.FC<RealTimeRoomProps> = ({
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center gap-3 text-foreground" role="status" aria-live="polite">
+      <div className="multiplayer-arena min-h-screen bg-background flex items-center justify-center gap-3 text-foreground" role="status" aria-live="polite">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
         <span>Connecting to multiplayer room…</span>
       </div>
@@ -972,7 +975,7 @@ const RealTimeRoom: React.FC<RealTimeRoomProps> = ({
 
   if (loadError) {
     return (
-      <div className="min-h-screen bg-background text-foreground flex items-center justify-center p-4">
+      <div className="multiplayer-arena min-h-screen bg-background text-foreground flex items-center justify-center p-4">
         <Card className="w-full max-w-md p-6 space-y-4">
           <h2 className="text-xl font-semibold">Could not connect to this room</h2>
           <p className="text-sm text-muted-foreground">Your match has not been removed. Check your connection and try again.</p>
@@ -990,8 +993,8 @@ const RealTimeRoom: React.FC<RealTimeRoomProps> = ({
   }
 
   return (
-    <div className="min-h-[100dvh] w-full min-w-0 bg-[#070b18] overflow-x-hidden p-2 pb-[calc(1rem+env(safe-area-inset-bottom))] text-white relative sm:p-4">
-      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_15%_0%,rgba(34,211,238,.16),transparent_32rem),radial-gradient(circle_at_90%_12%,rgba(124,58,237,.18),transparent_30rem)]" />
+    <div className="multiplayer-arena min-h-[100dvh] w-full min-w-0 bg-[#06140f] overflow-x-hidden p-2 pb-[calc(1rem+env(safe-area-inset-bottom))] text-white relative sm:p-4">
+      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_15%_0%,rgba(52,211,153,.16),transparent_32rem),radial-gradient(circle_at_90%_12%,rgba(251,191,36,.18),transparent_30rem)]" />
 
       <div className="relative z-10 mx-auto w-full min-w-0 max-w-[1500px]">
         {isOffline && (
@@ -1000,7 +1003,7 @@ const RealTimeRoom: React.FC<RealTimeRoomProps> = ({
           </Card>
         )}
 
-        <div className="sticky top-0 z-30 -mx-2 mb-5 flex min-w-0 flex-col gap-3 border-b border-white/10 bg-[#070b18]/90 px-2 py-3 backdrop-blur-xl sm:-mx-4 sm:px-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="sticky top-0 z-30 -mx-2 mb-5 flex min-w-0 flex-col gap-3 border-b border-white/10 bg-[#06140f]/90 px-2 py-3 backdrop-blur-xl sm:-mx-4 sm:px-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="truncate text-xl font-black tracking-tight sm:text-2xl">{roomName}</h1>
             <p className="truncate text-[11px] uppercase tracking-[0.12em] text-white/45">Room ID: {roomId.slice(0, 8)}... · Subject: {roomConfig.subject} · Mode: {modeLabel}</p>
@@ -1017,7 +1020,16 @@ const RealTimeRoom: React.FC<RealTimeRoomProps> = ({
               <UserPlus className="h-4 w-4 mr-2" />
               Invite Friend
             </Button>
-            <Button className="min-h-10" variant="outline" size="sm" onClick={() => { navigator.clipboard?.writeText(roomId); toast.success('Room code copied'); }}>
+            <Button className="min-h-10" variant="outline" size="sm" onClick={async () => {
+              const roomCode = roomId.slice(0, 8).toUpperCase();
+              try {
+                if (!navigator.clipboard?.writeText) throw new Error('Clipboard access is unavailable');
+                await navigator.clipboard.writeText(roomCode);
+                toast.success('Room code copied');
+              } catch {
+                toast.error('Could not copy the room code. Share it manually: ' + roomCode);
+              }
+            }}>
               <Link className="h-4 w-4 mr-2" /> Join via Code
             </Button>
             <Button className="min-h-10" variant="destructive" size="sm" onClick={onLeave}>
@@ -1030,26 +1042,36 @@ const RealTimeRoom: React.FC<RealTimeRoomProps> = ({
         <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-3">
           <div className="min-w-0 space-y-4 lg:col-span-2">
             {roomState.status === 'waiting' && (
-              <Card className="overflow-hidden border-white/10 bg-white/[0.045] p-4 shadow-2xl shadow-cyan-950/20 backdrop-blur-sm sm:p-6">
+              <Card className="overflow-hidden border-white/10 bg-white/[0.045] p-4 shadow-2xl shadow-emerald-950/20 backdrop-blur-sm sm:p-6">
                 <div className="text-center space-y-4">
-                  <h2 className="text-xl font-bold">Lobby Ready Check</h2>
-                  <p className="text-blue-100/80">{players.length}/{roomMaxPlayers} players connected</p>
+                  <div className="mx-auto max-w-2xl space-y-2">
+                    <p className="text-xs font-bold uppercase tracking-[0.22em] text-emerald-300">Pre-match</p>
+                    <h2 className="text-2xl font-black tracking-tight sm:text-3xl">Ready check</h2>
+                    <p className="text-sm text-emerald-50/70">The host starts the countdown after every player is ready.</p>
+                  </div>
+                  <p className="text-emerald-50/80">{players.length}/{roomMaxPlayers} players in the arena</p>
                   <Progress value={(players.length / roomMaxPlayers) * 100} className="h-2" />
 
-                  <div className="rounded-lg border border-cyan-300/35 bg-cyan-500/10 px-3 py-2 text-sm">
-                    Room State: <span className="font-semibold uppercase">{roomPhaseLabel}</span>
+                  <div className="rounded-xl border border-emerald-300/20 bg-emerald-500/10 px-4 py-3 text-sm">
+                    {players.length < 2
+                      ? 'Waiting for one more player to join.'
+                      : everyoneReady
+                      ? 'Everyone is ready. The host can start the match.'
+                      : `${readyCount}/${players.length} players ready. Waiting for everyone to check in.`}
                   </div>
 
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
                     <div className="rounded-lg border border-white/15 p-2">Questions: {roomConfig.questionCount}</div>
                     <div className="rounded-lg border border-white/15 p-2">Topic: {roomConfig.subject}</div>
                     <div className="rounded-lg border border-white/15 p-2">Ready: {readyPlayers}/{players.length || 1}</div>
-                    <div className="rounded-lg border border-white/15 p-2">Mode: {roomConfig.gameMode}</div>
+                    <div className="rounded-lg border border-white/15 p-2">Mode: {roomConfig.gameMode === 'speed' ? 'Speed run' : 'Accuracy'}</div>
                     <div className="rounded-lg border border-white/15 p-2">Players: {roomMaxPlayers}</div>
                   </div>
 
                   {isHost && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-2">
+                    <details className="rounded-xl border border-white/10 bg-black/15 p-3 text-left">
+                      <summary className="cursor-pointer text-sm font-semibold text-emerald-50">Host controls <span className="ml-1 text-xs font-normal text-emerald-50/55">· match settings</span></summary>
+                      <div className="mt-3 grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-5">
                       <Select value={roomConfig.subject} onValueChange={(value) => void updateRoomConfig({ subject: value })}>
                         <SelectTrigger><SelectValue placeholder="Subject" /></SelectTrigger>
                         <SelectContent>
@@ -1092,13 +1114,23 @@ const RealTimeRoom: React.FC<RealTimeRoomProps> = ({
                           <SelectItem value="speed">⚡ 1 Minute Speed — most questions</SelectItem>
                         </SelectContent>
                       </Select>
-                    </div>
+                      </div>
+                    </details>
                   )}
 
-                  <div className="flex justify-center gap-2 flex-wrap">
-                    <Button size="lg" className="min-h-11 px-6" variant={currentPlayer?.isReady ? 'default' : 'outline'} onClick={toggleReady}>
-                      {currentPlayer?.isReady ? 'READY ✅' : 'READY'}
+                  <div className="flex flex-col items-center justify-center gap-3 sm:flex-row sm:flex-wrap">
+                    <Button size="lg" className="min-h-12 px-6" variant={currentPlayer?.isReady ? 'default' : 'outline'} onClick={toggleReady} disabled={readyActionPending || !currentPlayer}>
+                      {readyActionPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : currentPlayer?.isReady ? <CheckCircle className="mr-2 h-4 w-4" /> : null}
+                      {readyActionPending ? 'Updating…' : currentPlayer?.isReady ? 'You’re ready · Change' : 'Mark me ready'}
                     </Button>
+                    {isHost ? (
+                      <Button size="lg" className="min-h-12 min-w-52 bg-amber-400 px-6 font-bold text-[#172016] hover:bg-amber-300" onClick={() => void triggerCountdown()} disabled={!canHostStart || startActionPending}>
+                        {startActionPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Crown className="mr-2 h-4 w-4" />}
+                        {startActionPending ? 'Preparing match…' : canHostStart ? 'Start match' : players.length < 2 ? 'Waiting for players' : 'Waiting for readiness'}
+                      </Button>
+                    ) : (
+                      <p className="text-center text-sm text-emerald-50/60">The host will start when everyone is ready.</p>
+                    )}
                   </div>
 
                   <div className="flex justify-center gap-2">
@@ -1117,11 +1149,11 @@ const RealTimeRoom: React.FC<RealTimeRoomProps> = ({
             )}
 
             {(roomState.status === 'countdown' || roomState.status === 'starting') && (
-              <Card className="overflow-hidden border-cyan-300/15 bg-gradient-to-br from-cyan-500/10 via-white/[0.04] to-violet-500/10 p-6 text-center shadow-2xl shadow-cyan-950/20 sm:p-12">
-                <motion.div key={countdownValue} initial={{ scale: 1.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="text-7xl font-display font-bold text-cyan-300 sm:text-8xl">
+              <Card className="overflow-hidden border-emerald-300/15 bg-gradient-to-br from-emerald-500/10 via-white/[0.04] to-amber-500/10 p-6 text-center shadow-2xl shadow-emerald-950/20 sm:p-12">
+                <motion.div key={countdownValue} initial={{ scale: 1.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="text-7xl font-display font-bold text-emerald-300 sm:text-8xl">
                   {countdownValue}
                 </motion.div>
-                <p className="mt-4 text-base text-blue-100/80 sm:text-xl">Get ready — your match is about to begin.</p>
+                <p className="mt-4 text-base text-emerald-50/80 sm:text-xl">Get ready — your match is about to begin.</p>
               </Card>
             )}
 
@@ -1156,7 +1188,7 @@ const RealTimeRoom: React.FC<RealTimeRoomProps> = ({
             )}
 
             {roomState.status === 'playing' && currentQuestion && (
-              <Card className={cn('overflow-hidden border-white/10 bg-white/[0.055] p-3 shadow-2xl shadow-cyan-950/25 backdrop-blur-sm transition-all duration-200 sm:p-6', answerShake && 'animate-pulse')}>
+              <Card className={cn('overflow-hidden border-white/10 bg-white/[0.055] p-3 shadow-2xl shadow-emerald-950/25 backdrop-blur-sm transition-all duration-200 sm:p-6', answerShake && 'animate-pulse')}>
                 <div className="space-y-4">
                   <div className="flex justify-between items-center gap-2 flex-wrap">
                     <Badge variant="secondary">{roomConfig.gameMode === 'accuracy' ? `Question ${playerQuestionNumber}/${totalQuestions}` : `Question ${playerQuestionNumber} • as many as possible`}</Badge>
@@ -1176,8 +1208,8 @@ const RealTimeRoom: React.FC<RealTimeRoomProps> = ({
 
                   <Progress value={(timeRemaining / (roomConfig.gameMode === 'speed' ? 60 : 30)) * 100} className="h-2" />
 
-                  <div className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-center text-sm text-blue-100/75">
-                    <span className="font-semibold text-cyan-200">Points decide the match.</span> XP is a reward after the battle.
+                  <div className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-center text-sm text-emerald-50/75">
+                    <span className="font-semibold text-emerald-200">Points decide the match.</span> XP is a reward after the battle.
                   </div>
 
                   {strongestOpponent && strongestOpponent.level >= (currentPlayer?.level || 1) + 3 && (
@@ -1192,7 +1224,7 @@ const RealTimeRoom: React.FC<RealTimeRoomProps> = ({
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {currentQuestion.options.map((option, index) => {
-                      let buttonClass = 'border-white/15 hover:border-cyan-300/70 bg-white/5';
+                      let buttonClass = 'border-white/15 hover:border-emerald-300/70 bg-white/5';
 
                       if (selectedAnswer !== null) {
                         if (selectedAnswer === index && answerResult?.correct) {
@@ -1237,7 +1269,7 @@ const RealTimeRoom: React.FC<RealTimeRoomProps> = ({
                   )}
 
                   {selectedAnswer !== null && roomConfig.gameMode === 'accuracy' && timeRemaining > 0 && (
-                    <div className="p-3 rounded-lg text-center bg-white/5 text-blue-100/80">
+                    <div className="p-3 rounded-lg text-center bg-white/5 text-emerald-50/80">
                       Answer locked. Continue when you're ready.
                     </div>
                   )}
@@ -1255,13 +1287,13 @@ const RealTimeRoom: React.FC<RealTimeRoomProps> = ({
                           Could not advance to the next question: {questionAdvanceError}
                         </p>
                       )}
-                      <Button onClick={nextQuestion} className="bg-cyan-500 hover:bg-cyan-600 min-h-11 px-6" disabled={advancingQuestionRef.current}>
+                      <Button onClick={nextQuestion} className="bg-emerald-500 hover:bg-emerald-600 min-h-11 px-6" disabled={advancingQuestionRef.current}>
                         {questionAdvanceError ? 'Retry Next Question' : 'Next Question →'}
                       </Button>
                     </div>
                   )}
                   {roomConfig.gameMode === 'speed' && (
-                    <div className="text-center text-sm text-blue-100/70">
+                    <div className="text-center text-sm text-emerald-50/70">
                       Answer as many as you can before the 1:00 timer ends.
                     </div>
                   )}
@@ -1270,14 +1302,14 @@ const RealTimeRoom: React.FC<RealTimeRoomProps> = ({
             )}
 
             {roomState.status === 'playing' && playerFinished && (
-              <Card className="p-6 bg-white/5 border-cyan-300/20 text-center">
+              <Card className="p-6 bg-white/5 border-emerald-300/20 text-center">
                 <div className="space-y-3">
                   <CheckCircle className="h-10 w-10 mx-auto text-emerald-400" />
                   <h2 className="text-2xl font-bold">You finished!</h2>
-                  <p className="text-blue-100/80">
+                  <p className="text-emerald-50/80">
                     Your final score is locked in. Waiting briefly for the other players to finish so we can calculate the final standings.
                   </p>
-                  <div className="text-3xl font-black text-cyan-300">{currentPlayer?.score ?? 0} POINTS</div>
+                  <div className="text-3xl font-black text-emerald-300">{currentPlayer?.score ?? 0} POINTS</div>
                   <Button variant="outline" onClick={() => void db.rpc('multiplayer_finish_game', { p_room_id: roomId })}>
                     Refresh Result
                   </Button>
@@ -1293,7 +1325,7 @@ const RealTimeRoom: React.FC<RealTimeRoomProps> = ({
                 {players.map((player) => (
                   <motion.div key={player.id} initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className={cn('rounded-2xl border p-3 text-center transition-colors', player.isReady ? 'border-green-400/50 bg-green-500/10' : 'border-white/15 bg-white/5')}>
                     <AvatarRenderer avatar={player.avatar} size="md" className="mx-auto mb-1" />
-                    <div className="text-[11px] uppercase tracking-wide text-blue-100/70">Player {players.findIndex((p) => p.id === player.id) + 1}</div>
+                    <div className="text-[11px] uppercase tracking-wide text-emerald-50/70">Player {players.findIndex((p) => p.id === player.id) + 1}</div>
                     <div className="text-sm font-medium truncate">{player.name}</div>
                     <div className="flex items-center justify-center gap-1 mt-1 text-xs">
                       <span className={cn('h-2 w-2 rounded-full', player.isOnline ? 'bg-emerald-400' : 'bg-slate-500')} />
@@ -1301,11 +1333,11 @@ const RealTimeRoom: React.FC<RealTimeRoomProps> = ({
                         {player.isOnline ? 'Online' : 'Offline'}
                       </span>
                     </div>
-                    <div className="flex items-center justify-center gap-1 mt-1 text-xs text-blue-100/75">
+                    <div className="flex items-center justify-center gap-1 mt-1 text-xs text-emerald-50/75">
                       {player.isHost && <Crown className="h-3 w-3 text-yellow-400" />} Lv.{player.level}
                     </div>
                     <div className="mt-1 text-xs">{player.isReady ? 'Ready ✅' : 'Waiting ⏳'}</div>
-                    <div className="text-sm font-bold text-cyan-300 mt-1">{player.score} pts</div>
+                    <div className="text-sm font-bold text-emerald-300 mt-1">{player.score} pts</div>
                     {isHost && player.id !== currentUserId && roomState.status === 'waiting' && (
                       <Button size="sm" variant="outline" className="mt-2 h-7 text-xs" onClick={() => void kickPlayer(player.id, player.name)}>
                         Kick
@@ -1320,7 +1352,7 @@ const RealTimeRoom: React.FC<RealTimeRoomProps> = ({
           <AnimatePresence>
             {showChat && (
               <motion.div initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 30 }}>
-                <Card className="flex h-[min(72dvh,620px)] min-h-[360px] flex-col border-white/10 bg-white/[0.045] shadow-2xl shadow-violet-950/20 backdrop-blur-sm">
+                <Card className="flex h-[min(72dvh,620px)] min-h-[360px] flex-col border-white/10 bg-white/[0.045] shadow-2xl shadow-amber-950/20 backdrop-blur-sm">
                   <div className="p-3 border-b border-white/10">
                     <h3 className="font-bold flex items-center gap-2">
                       <MessageCircle className="h-4 w-4" />
@@ -1339,7 +1371,7 @@ const RealTimeRoom: React.FC<RealTimeRoomProps> = ({
                   <ScrollArea className="flex-1 p-3">
                     <div className="space-y-2">
                       {messages.map((msg) => (
-                        <div key={msg.id} className={cn('p-2 rounded-lg text-sm', msg.senderId === currentUserId ? 'bg-cyan-500/15' : 'bg-white/10')}>
+                        <div key={msg.id} className={cn('p-2 rounded-lg text-sm', msg.senderId === currentUserId ? 'bg-emerald-500/15' : 'bg-white/10')}>
                           <div className="flex items-center gap-1 mb-1">
                             <span className="font-medium text-xs">{msg.sender}</span>
                             {msg.senderId !== currentUserId && (
@@ -1377,7 +1409,7 @@ const RealTimeRoom: React.FC<RealTimeRoomProps> = ({
                         <Send className="h-4 w-4" />
                       </Button>
                     </div>
-                    <div className="text-xs text-blue-100/70 mt-2 flex items-center gap-1"><Wifi className="h-3 w-3" /> Instant lobby updates enabled</div>
+                    <div className="text-xs text-emerald-50/70 mt-2 flex items-center gap-1"><Wifi className="h-3 w-3" /> Instant lobby updates enabled</div>
                   </div>
                 </Card>
               </motion.div>

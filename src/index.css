@@ -2,6 +2,38 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Arena-only palette: deep forest surfaces, live emerald, and saffron-gold cues. */
+.multiplayer-arena {
+  color-scheme: dark;
+  --background: 158 38% 6%;
+  --foreground: 150 20% 96%;
+  --surface: 158 38% 6%;
+  --surface-elevated: 155 34% 10%;
+  --card: 155 34% 10%;
+  --card-hover: 154 32% 14%;
+  --card-foreground: 150 20% 96%;
+  --popover: 155 34% 10%;
+  --popover-foreground: 150 20% 96%;
+  --primary: 158 74% 47%;
+  --primary-hover: 158 80% 53%;
+  --primary-foreground: 160 52% 7%;
+  --secondary: 154 25% 18%;
+  --secondary-foreground: 150 20% 96%;
+  --accent: 43 91% 58%;
+  --accent-foreground: 160 50% 8%;
+  --muted: 155 24% 15%;
+  --muted-foreground: 149 10% 68%;
+  --border: 154 20% 23%;
+  --border-subtle: 154 20% 18%;
+  --input: 154 20% 23%;
+  --ring: 43 91% 58%;
+  --focus-ring: 43 91% 58%;
+  --success: 158 74% 47%;
+  --success-foreground: 160 52% 7%;
+  --warning: 43 91% 58%;
+  --warning-foreground: 160 50% 8%;
+}
+
 /*
  * Master Minds design tokens. Components consume semantic roles, never a tier
  * palette directly; tier classes only change the values behind those roles.
