@@ -358,6 +358,8 @@ export default function HRDirectorPortal() {
         </SchoolPanel>
       </> : <SchoolEmptyState title="Leave-review permission not granted" description="Ask the School Manager to grant staff-leave review permission to this appointment." />}
       {loadError && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{loadError}</div>}
+      <SchoolPageHeading title="My leave requests" description="Submit and track your own leave separately from the staff requests you review." />
+      {schoolId ? <SchoolStaffLeaveWorkspace schoolId={schoolId} membershipId={appointment.membership_id} /> : <SchoolEmptyState title="School unavailable" description="Select your active school to manage your own leave requests." />}
     </div>;
   };
 
