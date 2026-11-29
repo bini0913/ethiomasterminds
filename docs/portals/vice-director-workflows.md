@@ -22,3 +22,20 @@ The portal must use the active leadership appointment, its assigned division, ex
 The Vice Director coordinates operational follow-up delegated by the Division Director, monitors visible teacher assignment coverage, follows attendance and academic-review queues where permitted, supports student-support follow-up, and escalates decisions outside the appointment's permissions.
 
 The Division Director retains division-wide accountability and controls division structure, student and staff provisioning, class sections, teacher assignments, result verification/publication and Team Leader management. The School Manager appoints, suspends, replaces and changes permissions for leadership appointments. The Academic Director retains cross-division academic oversight and policy.
+
+## Part 2 — least-privilege appointment defaults
+
+New Vice Director appointments receive a dedicated default permission profile instead of inheriting the Division Director's standard permission list.
+
+Default capabilities:
+- View students and staff within the appointment's authorized division scope.
+- View and correct attendance through the existing audited attendance-review workflow.
+- View academic progress and review assessments through existing guarded workflows.
+- View curriculum coverage, manage visible team follow-up, and view scoped reports.
+
+Not granted by default:
+- Examination-result review/publication permission (`review_results`).
+- Team-task assignment permission (`assign_team_tasks`).
+- Division structure, class-section, teacher assignment, student/staff provisioning, leadership appointment or school-wide authority.
+
+The School Manager may explicitly grant additional supported permissions through the existing Leadership Team permission editor. Granting a permission does not bypass database RLS or RPC authorization. Result publication remains protected by the Division Director-only route and backend workflow. Existing appointments are not silently changed by this default-profile update.
