@@ -51,3 +51,9 @@ The Division Coordination workspace includes a live operational review queue bui
 - Direct navigation into the existing attendance, academic, student-support and task workspaces.
 
 The queue is a read-only coordination summary. It does not mark records complete, alter attendance, approve assessments, change student-support outcomes, assign tasks or publish results. The Vice Director reviews records through the existing guarded workflows and escalates unresolved matters to the Division Director. Counts are not presented as performance judgments and are never expanded beyond the records returned by the existing permission and row-level-security scope.
+
+## Part 4 — handoff summary export
+
+The Vice Director can export a CSV handoff brief from the Division Coordination workspace for review with the Division Director. It contains school/division scope, generation timestamp and permission-gated operational indicator counts for attendance follow-up, assessment review, student-support records and open tasks.
+
+The export deliberately contains no student names, usernames, case notes, reasons or record-level details. Unauthorized categories are labeled as not authorized rather than reported as zero. The CSV is an indicator summary only; it is not an official result report, does not change any workflow state and does not replace the guarded source workspaces.
