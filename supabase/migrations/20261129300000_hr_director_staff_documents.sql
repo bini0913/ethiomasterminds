@@ -234,7 +234,24 @@ AS $document_access$
   );
 $document_access$;
 REVOKE ALL ON FUNCTION public.school_hr_has_document_permission(text,text) FROM PUBLIC, anon;
+
 GRANT EXECUTE ON FUNCTION public.school_hr_has_document_permission(text,text) TO authenticated;
+
+ALTER TABLE public.school_staff_hr_audit_events
+  DROP CONSTRAINT IF EXISTS school_staff_hr_audit_events_event_type_check;
+ALTER TABLE public.school_staff_hr_audit_events
+  ADD CONSTRAINT school_staff_hr_audit_events_event_type_check
+  CHECK (event_type IN (
+    'attendance_recorded','attendance_updated','leave_submitted','leave_approved','leave_rejected',
+    'staff_document_uploaded','staff_document_archived'
+  ));
+DROP POLICY IF EXISTS school_staff_hr_audit_read ON public.school_staff_hr_audit_events;
+CREATE POLICY school_staff_hr_audit_read ON public.school_staff_hr_audit_events
+FOR SELECT TO authenticated USING (
+  public.school_leadership_has_permission(school_id,'manage_staff_attendance')
+  OR public.school_leadership_has_permission(school_id,'review_staff_leave')
+  OR public.school_hr_has_document_permission(school_id::text,subject_membership_id::text)
+);
 
 CREATE TABLE IF NOT EXISTS public.school_hr_staff_documents (
   id uuid PRIMARY KEY,
