@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useSchoolPortal } from "@/context/SchoolPortalContext";
 import { useSchoolLeadership } from "@/components/school/SchoolLeadershipGate";
 import SchoolPortalShell, { SchoolNavItem } from "@/components/school/SchoolPortalShell";
+import SchoolStaffLeaveWorkspace from "@/components/school/SchoolStaffLeaveWorkspace";
 import AcademicDirectorPortal from "@/pages/AcademicDirectorPortal";
 import HRDirectorPortal from "@/pages/HRDirectorPortal";
 import DivisionDirectorNotifications from "@/components/school/DivisionDirectorNotifications";
@@ -1218,6 +1219,7 @@ function ScopedLeadershipWorkspace() {
 
   let content: React.ReactNode;
   switch (page) {
+    case "my_leave": content = ["admin", "teacher", "finance"].includes(membership.school_role) && schoolId ? <><SchoolPageHeading title="My Leave" description="Submit leave requests and follow their review status." /><SchoolStaffLeaveWorkspace schoolId={schoolId} membershipId={membership.id} /></> : renderOverview(); break;
     case "students": content = can("view_students") ? renderStudents() : renderOverview(); break;
     case "staff": content = can("view_staff") ? renderStaff() : renderOverview(); break;
     case "attendance": content = can("view_attendance") || can("review_attendance") ? renderAttendance() : renderOverview(); break;
