@@ -170,3 +170,13 @@ The HR Director Finance Overview now provides a permission-gated, read-only repo
 - Authenticated users cannot directly insert, update or delete document metadata. Storage reads require a matching registered document and the same active HR permission. Unregistered uploads can be cleaned up by an authorized HR Director.
 - Archived documents remain retained in private storage and in the metadata register; this stage does not permanently delete employment records.
 - This increment establishes and tests the secure backend boundary. The HR Director upload, preview/download and archive interface is a subsequent UI integration step; no visual-only document controls are claimed complete.
+
+
+## HR Director Part 9 — Staff document workspace
+
+- Adds a permission-gated Staff Documents workspace for HR Director appointments with `manage_staff_documents`.
+- HR Directors can upload employment contracts, appointment letters, qualifications and other supported staff documents for staff in their own school.
+- Uploads accept PDF/JPEG/PNG up to 20 MB, use the private bucket and register metadata through the guarded `school_hr_register_staff_document` RPC. If registration fails, the client attempts to remove the unregistered object.
+- The register supports active/archived filters and search by title, filename and staff member. Preview/download requests a 60-second signed URL from private storage.
+- Archiving requires a reason and calls `school_hr_archive_staff_document`. It retains the file and audit history rather than permanently deleting employment records.
+- Storage access remains controlled by the Part 8 RLS policies and active HR Director permission. The interface does not expose public object URLs or direct metadata mutations.
