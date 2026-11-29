@@ -1,11 +1,13 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(14);
+SELECT plan(16);
 
 SELECT has_column('public', 'school_student_invoices', 'published_at', 'invoices track publication timestamp');
 SELECT has_column('public', 'school_student_invoices', 'published_by', 'invoices track publishing HR Director');
 SELECT ok(to_regprocedure('public.school_hr_publish_student_invoice(uuid)') IS NOT NULL, 'guarded HR invoice publication RPC exists');
 SELECT ok(to_regprocedure('public.school_hr_get_invoice_publication_queue(uuid)') IS NOT NULL, 'school-scoped HR invoice review queue exists');
+SELECT ok(to_regprocedure('public.school_hr_director_has_finance_permission(uuid)') IS NOT NULL, 'HR-only finance permission helper exists');
+SELECT ok(position("appointment.position = 'hr_director'" in pg_get_functiondef('public.school_hr_director_has_finance_permission(uuid)'::regprocedure)) > 0, 'finance visibility helper is restricted to HR Director appointments');
 SELECT ok(has_function_privilege('authenticated', 'public.school_hr_publish_student_invoice(uuid)', 'execute'), 'authenticated role can invoke guarded publication RPC');
 SELECT ok(has_function_privilege('authenticated', 'public.school_hr_get_invoice_publication_queue(uuid)', 'execute'), 'authenticated role can invoke guarded invoice queue RPC');
 SELECT ok(NOT has_function_privilege('anon', 'public.school_hr_publish_student_invoice(uuid)', 'execute'), 'anonymous role cannot publish invoices');
