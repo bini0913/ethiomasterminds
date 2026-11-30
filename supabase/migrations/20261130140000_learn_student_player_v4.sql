@@ -91,7 +91,7 @@ BEGIN
       IF NEW.content->>'schemaVersion'<>'2' OR NEW.content->>'format'<>'blocks' OR jsonb_typeof(NEW.content->'blocks')<>'array' OR jsonb_array_length(NEW.content->'blocks')=0 THEN RAISE EXCEPTION 'A lesson requires structured schema version 2 blocks or valid legacy Markdown'; END IF;
       FOR v_block IN SELECT value FROM jsonb_array_elements(NEW.content->'blocks') LOOP
         v_type:=v_block->>'type';
-        IF v_type NOT IN ('markdown','heading','paragraph','example','image','formula','callout','question','divider') THEN RAISE EXCEPTION 'Unsupported lesson block type: %',COALESCE(v_type,'missing'); END IF;
+        IF COALESCE(v_type,'') NOT IN ('markdown','heading','paragraph','example','image','formula','callout','question','divider') THEN RAISE EXCEPTION 'Unsupported lesson block type: %',COALESCE(v_type,'missing'); END IF;
         IF v_type IN ('markdown','heading','paragraph','example','formula','callout') AND length(trim(COALESCE(v_block->>'text',v_block->>'body','')))=0 THEN RAISE EXCEPTION 'Text lesson blocks must contain text'; END IF;
         IF v_type='image' AND (COALESCE(v_block->>'url','') !~ '^https?://' OR length(trim(COALESCE(v_block->>'alt','')))=0) THEN RAISE EXCEPTION 'Image blocks require an HTTP(S) URL and descriptive alt text'; END IF;
         IF v_type='question' THEN
@@ -142,7 +142,7 @@ BEGIN
   IF v_block->>'type'<>'question' OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(v_block->'options') AS options(option) WHERE option->>'id'=p_selected_option) THEN RAISE EXCEPTION 'Select a valid published answer option'; END IF;
   v_topic:=(v_snapshot->>'topic_id')::uuid; v_key:=v_block->>'answerKey'; v_correct:=p_selected_option=v_key;
   INSERT INTO public.learn_student_lesson_attempts(user_id,topic_id,lesson_id,lesson_version,block_index,selected_option,is_correct) VALUES(v_user,v_topic,p_lesson_id,v_version,p_block_index,p_selected_option,v_correct);
-  SELECT count(*) INTO v_total FROM public.learn_published_lessons l,LATERAL jsonb_array_elements(CASE WHEN l.content->>'schemaVersion'='2' THEN l.content->'blocks' ELSE '[]'::jsonb END) b WHERE l.topic_id=v_topic AND b->>'type'='question';
+  SELECT count(*) INTO v_total FROM public.learn_published_lessons l,LATERAL jsonb_array_elements(CASE WHEN l.content->>'schemaVersion'='2' THEN l.content->'blocks' ELSE '[]'::jsonb END) AS blocks(block) WHERE l.topic_id=v_topic AND block->>'type'='question';
   WITH q AS (SELECT a.lesson_id,a.lesson_version,a.block_index,bool_or(a.is_correct) correct FROM public.learn_student_lesson_attempts a JOIN public.learn_published_lessons l ON l.id=a.lesson_id AND l.version=a.lesson_version WHERE a.user_id=v_user AND a.topic_id=v_topic GROUP BY a.lesson_id,a.lesson_version,a.block_index)
   SELECT count(*),count(*) FILTER(WHERE correct) INTO v_attempted,v_right FROM q;
   SELECT COALESCE(bool_or(lessons_completed),false) INTO v_lessons_done FROM public.learn_student_topic_progress WHERE user_id=v_user AND topic_id=v_topic;
