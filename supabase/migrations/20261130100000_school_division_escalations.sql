@@ -77,7 +77,7 @@ BEGIN
  IF v_actor IS NULL THEN RAISE EXCEPTION 'Active Division Director appointment in this division required'; END IF;
  IF p_action NOT IN ('acknowledged','returned','resolved') OR char_length(trim(COALESCE(p_response,'')))>3000 THEN RAISE EXCEPTION 'Invalid review action'; END IF;
  IF v_row.status='resolved' THEN RAISE EXCEPTION 'Resolved escalation is closed'; END IF;
- UPDATE public.school_division_escalations SET status=p_action,director_response=nullif(trim(p_response,'')),reviewed_by_membership_id=v_actor,reviewed_at=now(),resolved_at=CASE WHEN p_action='resolved' THEN now() ELSE NULL END,updated_at=now() WHERE id=p_escalation_id;
+ UPDATE public.school_division_escalations SET status=p_action,director_response=nullif(trim(p_response),''),reviewed_by_membership_id=v_actor,reviewed_at=now(),resolved_at=CASE WHEN p_action='resolved' THEN now() ELSE NULL END,updated_at=now() WHERE id=p_escalation_id;
  RETURN true;
 END;$$;
 REVOKE ALL ON FUNCTION public.school_division_escalation_actor_scope(uuid,text,boolean) FROM PUBLIC,anon;
