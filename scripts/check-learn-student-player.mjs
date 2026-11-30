@@ -15,7 +15,7 @@ assert.ok(player.includes('learn_save_lesson_progress'), "Lesson progress must b
 assert.ok(player.includes('learn_submit_lesson_answer'), "Question answers must be validated by the database RPC");
 assert.ok(player.includes('block.type==="question"'), "Challenge mode must focus on question blocks");
 assert.ok(road.includes('from("learn_published_lessons")'), "Road must only show published lessons");
-assert.ok(road.includes('learn_student_topic_progress'), "Road must read per-student topic completion");
+assert.ok(road.includes('learn_student_lesson_progress') && road.includes('learn_student_lesson_attempts'), "Road must recalculate completion from current lesson versions and question attempts");
 assert.ok(road.includes('mode=challenge'), "Road must provide a separate question point");
 assert.ok(studio.includes('schemaVersion: 2, format: "blocks", blocks:'), "Content Studio must author structured blocks");
 assert.ok(migration.includes("ENABLE ROW LEVEL SECURITY"), "Student progress and attempts must use RLS");
