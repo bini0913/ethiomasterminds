@@ -20,6 +20,7 @@ on:
       - "supabase/migrations/**"
       - "supabase/ci/**"
       - "tests/e2e/**"
+      - "scripts/**"
       - "playwright.config.ts"
       - "package.json"
       - "package-lock.json"
