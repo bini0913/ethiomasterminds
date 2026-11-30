@@ -73,7 +73,7 @@ CREATE OR REPLACE FUNCTION public.learn_guard_published_content_edit()
 RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = public, pg_temp
-AS $
+AS $$
 BEGIN
   IF OLD.status = 'published'
      AND NEW.status = 'published'
@@ -103,7 +103,7 @@ CREATE OR REPLACE FUNCTION public.learn_validate_content_submission()
 RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = public, pg_temp
-AS $
+AS $$
 BEGIN
   IF NEW.status IN ('in_review','approved','published') THEN
     IF TG_TABLE_NAME = 'learn_units' THEN
