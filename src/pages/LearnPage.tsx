@@ -32,6 +32,7 @@ type LearnTopic = {
 type LearnUnit = {
   id: string;
   unit_code: string;
+  subject: string;
   title: string;
   description: string;
   sequence_number: number;
@@ -121,7 +122,7 @@ export default function LearnPage() {
 
           if (curriculumResponse.data) {
             const unitsResponse = await db.from("learn_units")
-              .select("id,unit_code,title,description,sequence_number,learning_objectives,source_title,source_reference,source_url,source_verification,topics:learn_topics(id,title,description,sequence_number,source_reference)")
+              .select("id,unit_code,subject,title,description,sequence_number,learning_objectives,source_title,source_reference,source_url,source_verification,topics:learn_topics(id,title,description,sequence_number,source_reference)")
               .eq("curriculum_id", curriculumResponse.data.id)
               .eq("grade_level", resolvedGrade)
               .eq("status", "published")
@@ -167,7 +168,7 @@ export default function LearnPage() {
   const activeSummary = summaries.find((summary) => normalizeSubject(summary.subject) === normalizeSubject(requestedSubject || ""));
   const activeSubject = activeSummary?.subject || null;
   const subjectUnits = useMemo(() => activeSubject
-    ? units.filter((unit) => normalizeSubject((unit as LearnUnit & { subject?: string }).subject || activeSubject) === normalizeSubject(activeSubject))
+    ? units.filter((unit) => normalizeSubject(unit.subject) === normalizeSubject(activeSubject))
     : [], [activeSubject, units]);
   const activeTopics = useMemo(() => {
     if (!activeSubject) return [];
