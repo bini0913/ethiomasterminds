@@ -40,7 +40,7 @@ const blankForm = (type: ContentType): Record<string, string> => {
   if (type === "curriculum") return { code: "", name: "", region: "", academic_year_label: "", grade_levels: "9, 10, 11, 12" };
   if (type === "unit") return { curriculum_id: "", grade_level: "9", subject: "", unit_code: "", title: "", description: "", sequence_number: "1", learning_objectives: "", source_title: "", source_reference: "", source_url: "" };
   if (type === "topic") return { unit_id: "", title: "", description: "", sequence_number: "1", source_reference: "" };
-  return { topic_id: "", title: "", sequence_number: "1", learning_objectives: "", estimated_minutes: "15", source_reference: "", body: JSON.stringify({ blocks: [{ type: "heading", text: "Introduction" }, { type: "paragraph", text: "Explain the key idea clearly." }, { type: "example", title: "Worked example", text: "Show each reasoning step." }, { type: "question", prompt: "Check your understanding", options: [{ id: "A", text: "Option A" }, { id: "B", text: "Option B" }], answerKey: "A", hint: "Think about the definition.", explanation: "Explain why the correct answer is right." }] }, null, 2) };
+  return { topic_id: "", title: "", sequence_number: "1", learning_objectives: "", estimated_minutes: "15", source_reference: "", body: JSON.stringify({ blocks: [] }, null, 2) };
 };
 
 const toLines = (value: unknown) => Array.isArray(value) ? value.join("\n") : "";
