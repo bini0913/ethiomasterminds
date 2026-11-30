@@ -84,9 +84,9 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 
-DO $
+DO $$
 DECLARE t text;
 BEGIN
   FOREACH t IN ARRAY ARRAY['learn_curricula','learn_units','learn_topics','learn_lessons'] LOOP
@@ -96,7 +96,7 @@ BEGIN
     );
   END LOOP;
 END;
-$;
+$$;
 
 -- Enforce source and lesson-content completeness at the database boundary, not only in the editor.
 CREATE OR REPLACE FUNCTION public.learn_validate_content_submission()
@@ -136,9 +136,9 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 
-DO $
+DO $$
 DECLARE t text;
 BEGIN
   FOREACH t IN ARRAY ARRAY['learn_curricula','learn_units','learn_topics','learn_lessons'] LOOP
@@ -148,7 +148,7 @@ BEGIN
     );
   END LOOP;
 END;
-$;
+$$;
 
 -- Student-facing views read immutable publication snapshots, not in-progress drafts.
 CREATE OR REPLACE VIEW public.learn_published_curricula
