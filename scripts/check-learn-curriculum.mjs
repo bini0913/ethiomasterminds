@@ -14,6 +14,9 @@ for (const status of ["draft", "in_review", "approved", "published", "archived"]
 }
 assert.ok(migration.includes("source_verification = 'verified'"), "Published units must require verified sources");
 assert.ok(migration.includes("learn_record_content_revision"), "Content edits must be versioned");
+assert.ok(migration.includes("Authors cannot review their own content"), "Authors must not self-approve content");
+assert.ok(migration.includes("A teacher approval for the current version is required"), "Publishing must require teacher approval");
+assert.ok(migration.includes("Only an administrator can verify a curriculum source"), "Source verification must be restricted");
 assert.ok(migration.includes("public.has_role(auth.uid(), 'teacher'::public.app_role)"), "Teacher authoring permissions must be role-gated");
 assert.ok(migration.includes("learn_revisions_admin_read"), "Revision history must be restricted");
 assert.ok(learn.includes('db.from("learn_curricula")'), "Learn must resolve the student's published curriculum");
