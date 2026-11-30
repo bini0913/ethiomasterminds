@@ -19,6 +19,7 @@ assert.ok(migration.includes("A teacher approval for the current version is requ
 assert.ok(migration.includes("Only an administrator can verify a curriculum source"), "Source verification must be restricted");
 assert.ok(migration.includes("public.has_role(auth.uid(), 'teacher'::public.app_role)"), "Teacher authoring permissions must be role-gated");
 assert.ok(migration.includes("learn_revisions_admin_read"), "Revision history must be restricted");
+assert.ok(migration.includes("learn_units_reviewer_read"), "Teacher reviewers must be able to inspect submitted units");
 assert.ok(learn.includes('db.from("learn_curricula")'), "Learn must resolve the student's published curriculum");
 assert.ok(learn.includes('db.from("learn_units")'), "Learn must load published curriculum units");
 assert.ok(learn.includes('db.from("learn_topics")') || learn.includes("topics:learn_topics"), "Unit overview must load its published topics");
