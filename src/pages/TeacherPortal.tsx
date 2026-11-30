@@ -866,7 +866,8 @@ ${createdAnnouncement.content}`;
                 <p className="text-sm text-muted-foreground">Welcome, {profile?.name || 'Teacher'}</p>
               </div>
             </div>
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2 sm:gap-4">
+              <Button size="sm" variant="outline" onClick={() => navigate("/learn/studio")}><BookOpen className="mr-2 h-4 w-4"/>Content Studio</Button>
               <Button variant="ghost" size="icon" aria-label="Open teacher settings" onClick={() => setActiveTab('settings')}>
                 <Settings className="w-5 h-5" />
               </Button>
