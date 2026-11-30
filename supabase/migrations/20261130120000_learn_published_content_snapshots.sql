@@ -49,10 +49,7 @@ BEGIN
       v_entity_type, NEW.id, NEW.version, to_jsonb(NEW),
       COALESCE(auth.uid(), NEW.updated_by, NEW.created_by)
     )
-    ON CONFLICT (entity_type, entity_id, version) DO UPDATE
-      SET snapshot = EXCLUDED.snapshot,
-          published_by = EXCLUDED.published_by,
-          published_at = now();
+    ON CONFLICT (entity_type, entity_id, version) DO NOTHING;
   END IF;
 
   RETURN NEW;
@@ -70,6 +67,36 @@ BEGIN
   END LOOP;
 END;
 $$;
+
+-- Published content is immutable. Administrators must first move it to a new draft version.
+CREATE OR REPLACE FUNCTION public.learn_guard_published_content_edit()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $
+BEGIN
+  IF OLD.status = 'published'
+     AND NEW.status = 'published'
+     AND (to_jsonb(NEW) - ARRAY['version','updated_at','updated_by'])
+         IS DISTINCT FROM
+         (to_jsonb(OLD) - ARRAY['version','updated_at','updated_by']) THEN
+    RAISE EXCEPTION 'Published content is immutable. Create a draft revision before editing.';
+  END IF;
+  RETURN NEW;
+END;
+$;
+
+DO $
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['learn_curricula','learn_units','learn_topics','learn_lessons'] LOOP
+    EXECUTE format(
+      'CREATE TRIGGER %I_guard_published_edits BEFORE UPDATE ON public.%I FOR EACH ROW EXECUTE FUNCTION public.learn_guard_published_content_edit()',
+      t, t
+    );
+  END LOOP;
+END;
+$;
 
 -- Student-facing views read immutable publication snapshots, not in-progress drafts.
 CREATE OR REPLACE VIEW public.learn_published_curricula
@@ -197,5 +224,6 @@ CREATE POLICY learn_reviews_content_author_read
   );
 
 REVOKE ALL ON FUNCTION public.learn_record_publication_snapshot() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.learn_guard_published_content_edit() FROM PUBLIC, anon, authenticated;
 
 COMMIT;
