@@ -89,7 +89,8 @@ BEGIN
     ELSIF TG_TABLE_NAME='learn_lessons' THEN
       IF length(trim(NEW.source_reference))=0 OR cardinality(NEW.learning_objectives)=0 OR NEW.estimated_minutes IS NULL THEN RAISE EXCEPTION 'A lesson requires a source, learning objective and estimated duration'; END IF;
       IF NEW.content->>'schemaVersion'='1' AND NEW.content->>'format'='markdown' AND length(trim(COALESCE(NEW.content->>'body','')))>0 THEN RETURN NEW; END IF;
-      IF COALESCE(NEW.content->>'schemaVersion','')<>'2' OR COALESCE(NEW.content->>'format','')<>'blocks' OR CASE WHEN jsonb_typeof(NEW.content->'blocks')='array' THEN jsonb_array_length(NEW.content->'blocks')=0 ELSE true END THEN RAISE EXCEPTION 'A lesson requires structured schema version 2 blocks or valid legacy Markdown'; END IF;
+      IF COALESCE(NEW.content->>'schemaVersion','')<>'2' OR COALESCE(NEW.content->>'format','')<>'blocks' OR jsonb_typeof(NEW.content->'blocks') IS DISTINCT FROM 'array' THEN RAISE EXCEPTION 'A lesson requires structured schema version 2 blocks or valid legacy Markdown'; END IF;
+      IF jsonb_array_length(NEW.content->'blocks')=0 THEN RAISE EXCEPTION 'A lesson requires at least one structured content block'; END IF;
       FOR v_block IN SELECT value FROM jsonb_array_elements(NEW.content->'blocks') LOOP
         v_type:=v_block->>'type';
         IF COALESCE(v_type,'') NOT IN ('markdown','heading','paragraph','example','image','formula','callout','question','divider') THEN RAISE EXCEPTION 'Unsupported lesson block type: %',COALESCE(v_type,'missing'); END IF;
