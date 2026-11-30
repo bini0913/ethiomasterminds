@@ -1,0 +1,24 @@
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+const app = read("../src/App.tsx");
+const page = read("../src/pages/LearnContentStudioPage.tsx");
+const migration = read("../supabase/migrations/20261130110000_learn_curriculum_foundation.sql");
+
+assert.ok(app.includes('path="/learn/studio"'), "Content Studio must have a route");
+assert.ok(app.includes('allowedRoles={["teacher", "admin", "super_admin", "extreme_admin"]}'), "Content Studio must be limited to authorized content roles");
+for (const table of ["learn_curricula", "learn_units", "learn_topics", "learn_lessons"]) {
+  assert.ok(page.includes(`db.from("${table}")`) || page.includes(`TABLES[`), `Content Studio must support ${table}`);
+}
+assert.ok(page.includes('from("learn_content_reviews")'), "Content Studio must record review decisions");
+assert.ok(page.includes('from("learn_content_revisions")'), "Content Studio must display version history");
+assert.ok(page.includes("row.created_by === user?.id"), "Authors must not review their own content");
+assert.ok(page.includes('source_verification: "verified"'), "Only the admin workflow should verify unit sources");
+assert.ok(page.includes('status: "draft"'), "New content must begin as a draft");
+assert.ok(page.includes('schemaVersion: 1, format: "markdown", body:'), "Lesson authoring must use the documented V1 content contract");
+assert.ok(migration.includes("Authors cannot review their own content"), "Database must enforce independent review");
+assert.ok(migration.includes("A teacher approval for the current version is required"), "Database must enforce approval before publishing");
+assert.ok(migration.includes("Only an administrator can verify a curriculum source"), "Database must enforce source verification permissions");
+
+console.log("Learn Content Studio checks passed.");
