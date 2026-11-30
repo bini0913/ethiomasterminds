@@ -98,6 +98,58 @@ BEGIN
 END;
 $;
 
+-- Enforce source and lesson-content completeness at the database boundary, not only in the editor.
+CREATE OR REPLACE FUNCTION public.learn_validate_content_submission()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $
+BEGIN
+  IF NEW.status IN ('in_review','approved','published') THEN
+    IF TG_TABLE_NAME = 'learn_units' THEN
+      IF length(trim(NEW.source_title)) = 0 OR length(trim(NEW.source_reference)) = 0 THEN
+        RAISE EXCEPTION 'A unit requires a textbook title and page or section reference before review';
+      END IF;
+      IF cardinality(NEW.learning_objectives) = 0 THEN
+        RAISE EXCEPTION 'A unit requires at least one learning objective before review';
+      END IF;
+    ELSIF TG_TABLE_NAME = 'learn_topics' THEN
+      IF length(trim(NEW.source_reference)) = 0 THEN
+        RAISE EXCEPTION 'A topic requires a textbook or source reference before review';
+      END IF;
+    ELSIF TG_TABLE_NAME = 'learn_lessons' THEN
+      IF length(trim(NEW.source_reference)) = 0 THEN
+        RAISE EXCEPTION 'A lesson requires a textbook or source reference before review';
+      END IF;
+      IF cardinality(NEW.learning_objectives) = 0 THEN
+        RAISE EXCEPTION 'A lesson requires at least one learning objective before review';
+      END IF;
+      IF COALESCE(NEW.content->>'schemaVersion', '') <> '1'
+         OR COALESCE(NEW.content->>'format', '') <> 'markdown'
+         OR length(trim(COALESCE(NEW.content->>'body', ''))) = 0 THEN
+        RAISE EXCEPTION 'A lesson requires non-empty schema version 1 Markdown content before review';
+      END IF;
+      IF NEW.estimated_minutes IS NULL THEN
+        RAISE EXCEPTION 'A lesson requires an estimated duration before review';
+      END IF;
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$;
+
+DO $
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['learn_curricula','learn_units','learn_topics','learn_lessons'] LOOP
+    EXECUTE format(
+      'CREATE TRIGGER %I_validate_submission BEFORE INSERT OR UPDATE ON public.%I FOR EACH ROW EXECUTE FUNCTION public.learn_validate_content_submission()',
+      t, t
+    );
+  END LOOP;
+END;
+$;
+
 -- Student-facing views read immutable publication snapshots, not in-progress drafts.
 CREATE OR REPLACE VIEW public.learn_published_curricula
 WITH (security_invoker = true)
@@ -225,5 +277,6 @@ CREATE POLICY learn_reviews_content_author_read
 
 REVOKE ALL ON FUNCTION public.learn_record_publication_snapshot() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.learn_guard_published_content_edit() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.learn_validate_content_submission() FROM PUBLIC, anon, authenticated;
 
 COMMIT;
