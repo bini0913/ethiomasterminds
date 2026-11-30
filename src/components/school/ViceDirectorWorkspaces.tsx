@@ -92,8 +92,6 @@ export function ViceDirectorStudentOversight({students,sections,attendanceSessio
   </div>;
 }
 
-import React, { useMemo } from "react";
-import { SchoolPageHeading, SchoolPanel, SchoolEmptyState, SchoolStatus } from "@/components/school/SchoolPortalPrimitives";
 
 type StaffRecord = {id:string;school_role:string;status:string;school_username?:string;user_id:string};
 type Assignment = {id:string;teacher_membership_id:string;section_id:string;subject_name?:string;assignment_kind?:string};
