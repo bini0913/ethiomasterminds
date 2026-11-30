@@ -95,6 +95,9 @@ jobs:
       - name: Verify Vice Director Part 5 escalation backend contracts
         run: npm run check:vice-director-part5
 
+      - name: Verify Vice Director Parts 6 and 7 escalation and student oversight workspaces
+        run: npm run check:vice-director-parts6-7
+
       - name: Verify Academic Director Part 1 school-wide visibility contracts
         run: npm run check:academic-director-part1
 
