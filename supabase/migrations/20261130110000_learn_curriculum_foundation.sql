@@ -292,7 +292,7 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, pg_temp
-AS $
+AS $$
 DECLARE
   v_creator uuid;
   v_status text;
@@ -325,7 +325,7 @@ BEGIN
   IF v_version <> NEW.reviewed_version THEN RAISE EXCEPTION 'Review must reference the current content version'; END IF;
   RETURN NEW;
 END;
-$;
+$$;
 
 CREATE TRIGGER learn_content_reviews_validate
   BEFORE INSERT ON public.learn_content_reviews
@@ -340,7 +340,7 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, pg_temp
-AS $
+AS $$
 DECLARE
   v_entity_type text;
   v_required_version integer;
@@ -399,15 +399,21 @@ BEGIN
 
   RETURN NEW;
 END;
-$;
+$$;
 
-DO $
+DO $$
 DECLARE t text;
 BEGIN
   FOREACH t IN ARRAY ARRAY['learn_curricula','learn_units','learn_topics','learn_lessons'] LOOP
     EXECUTE format('CREATE TRIGGER %I_validate_status BEFORE INSERT OR UPDATE ON public.%I FOR EACH ROW EXECUTE FUNCTION public.learn_validate_content_transition()', t, t);
   END LOOP;
 END;
-$;
+$$;
+
+-- Trigger functions are internal implementation details, not callable public APIs.
+REVOKE ALL ON FUNCTION public.learn_set_content_version() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.learn_record_content_revision() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.learn_validate_review_submission() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.learn_validate_content_transition() FROM PUBLIC, anon, authenticated;
 
 COMMIT;
