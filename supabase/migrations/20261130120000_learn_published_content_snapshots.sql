@@ -82,13 +82,13 @@ SELECT
   latest.snapshot->>'region' AS region,
   latest.snapshot->>'academic_year_label' AS academic_year_label,
   ARRAY(
-    SELECT value::integer
-    FROM jsonb_array_elements_text(COALESCE(latest.snapshot->'grade_levels', '[]'::jsonb)) AS value
+    SELECT item::integer
+    FROM jsonb_array_elements_text(COALESCE(latest.snapshot->'grade_levels', '[]'::jsonb)) AS items(item)
   ) AS grade_levels,
   latest.version,
-  latest.snapshot->>'published_at' AS published_at
+  latest.published_at
 FROM (
-  SELECT DISTINCT ON (entity_id) entity_id, version, snapshot
+  SELECT DISTINCT ON (entity_id) entity_id, version, snapshot, published_at
   FROM public.learn_content_publications
   WHERE entity_type = 'curriculum'
   ORDER BY entity_id, version DESC
@@ -107,7 +107,7 @@ SELECT
   latest.snapshot->>'title' AS title,
   COALESCE(latest.snapshot->>'description', '') AS description,
   (latest.snapshot->>'sequence_number')::integer AS sequence_number,
-  ARRAY(SELECT value FROM jsonb_array_elements_text(COALESCE(latest.snapshot->'learning_objectives', '[]'::jsonb)) AS value) AS learning_objectives,
+  ARRAY(SELECT item FROM jsonb_array_elements_text(COALESCE(latest.snapshot->'learning_objectives', '[]'::jsonb)) AS items(item)) AS learning_objectives,
   latest.snapshot->>'source_title' AS source_title,
   latest.snapshot->>'source_reference' AS source_reference,
   latest.snapshot->>'source_url' AS source_url,
