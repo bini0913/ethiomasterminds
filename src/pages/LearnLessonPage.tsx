@@ -64,7 +64,7 @@ export default function LearnLessonPage() {
       toast.error(error instanceof Error ? error.message : "The lesson could not be loaded. Check your connection.");
       setLoading(false);
     }
-  },[lessonId,navigate,user?.grade,user?.id]);
+  },[challengeMode,lessonId,navigate,user?.grade,user?.id]);
 
   useEffect(()=>{void load();},[load]);
 
