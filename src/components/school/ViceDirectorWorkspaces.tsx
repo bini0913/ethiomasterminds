@@ -91,3 +91,53 @@ export function ViceDirectorStudentOversight({students,sections,attendanceSessio
     <SchoolPanel title="Authority and privacy"><p className="text-sm leading-6 text-slate-600">This page does not expose account credentials, change enrollment, publish results, or perform disciplinary decisions. It shows only active students and records already loaded through existing school permissions and division scope. Student details are intentionally minimized to school usernames and class context.</p></SchoolPanel>
   </div>;
 }
+
+import React, { useMemo } from "react";
+import { SchoolPageHeading, SchoolPanel, SchoolEmptyState, SchoolStatus } from "@/components/school/SchoolPortalPrimitives";
+
+type StaffRecord = {id:string;school_role:string;status:string;school_username?:string;user_id:string};
+type Assignment = {id:string;teacher_membership_id:string;section_id:string;subject_name?:string;assignment_kind?:string};
+type Section = {id:string;grade_label:string;section_name:string};
+type Assessment = {id:string;title:string;subject_name?:string;section_id:string;status:string;created_at?:string};
+type Homework = {id:string;title:string;subject_name?:string;section_id:string;due_at?:string|null;status:string};
+
+export function ViceDirectorStaffOversight({staff,assignments,sections,profileNames}:{staff:StaffRecord[];assignments:Assignment[];sections:Section[];profileNames:Record<string,string>}) {
+ const sectionIds=new Set(sections.map(s=>s.id));
+ const scopedAssignments=assignments.filter(a=>sectionIds.has(a.section_id));
+ const teacherIds=new Set(scopedAssignments.map(a=>a.teacher_membership_id));
+ const teachers=staff.filter(m=>m.school_role==="teacher"&&m.status==="active");
+ const withoutAssignments=teachers.filter(t=>!teacherIds.has(t.id));
+ const assignmentCounts=useMemo(()=>teachers.map(t=>({teacher:t,count:scopedAssignments.filter(a=>a.teacher_membership_id===t.id).length})),[teachers,scopedAssignments]);
+ return <div className="space-y-5">
+  <SchoolPageHeading title="Staff oversight" description="Read-only teacher coverage and follow-up indicators for your appointed division. Staff accounts, hiring, role changes and assignment edits remain with authorized leadership."/>
+  <div className="grid gap-3 sm:grid-cols-3"><SchoolPanel title="Active teachers"><div className="text-2xl font-semibold">{teachers.length}</div><p className="text-xs text-slate-500">Visible in current appointment</p></SchoolPanel><SchoolPanel title="Teachers with visible assignments"><div className="text-2xl font-semibold">{teachers.length-withoutAssignments.length}</div><p className="text-xs text-slate-500">Based on loaded scoped assignments</p></SchoolPanel><SchoolPanel title="Needs assignment follow-up"><div className="text-2xl font-semibold">{withoutAssignments.length}</div><p className="text-xs text-slate-500">Confirm coverage with Division Director</p></SchoolPanel></div>
+  <SchoolPanel title="Teacher coverage register" description="Assignment details are limited to sections returned within your division scope.">
+   {teachers.length?<div className="overflow-x-auto"><table className="w-full min-w-[650px] text-left text-sm"><thead><tr className="border-b text-xs text-slate-500"><th className="py-2">Teacher</th><th>Visible classes</th><th>Subjects / role</th><th>Coverage</th></tr></thead><tbody className="divide-y">{assignmentCounts.map(({teacher,count})=>{const aa=scopedAssignments.filter(a=>a.teacher_membership_id===teacher.id);return <tr key={teacher.id}><td className="py-3 font-medium">{profileNames[teacher.user_id]||teacher.school_username||"Teacher"}<p className="text-xs font-normal text-slate-500">{teacher.school_username||""}</p></td><td>{aa.length?aa.map(a=>{const sec=sections.find(s=>s.id===a.section_id);return <div key={a.id}>{sec?sec.grade_label+" · "+sec.section_name:"Class"}</div>}):"No visible assignment"}</td><td>{aa.length?aa.map(a=><div key={a.id}>{a.assignment_kind==="homeroom"?"Homeroom":a.subject_name||"Subject"}</div>):"—"}</td><td><SchoolStatus value={count?"covered":"needs review"}/></td></tr>})}</tbody></table></div>:<SchoolEmptyState title="No teachers in scope" description="Staff indicators will appear when active teacher records are available."/>}
+  </SchoolPanel>
+  <SchoolPanel title="Follow-up guidance"><p className="text-sm leading-6 text-slate-600">Use the coverage indicators to coordinate with the Division Director. This workspace does not change staff accounts, appoint Team Leaders, assign or remove teachers, or make HR decisions.</p></SchoolPanel>
+ </div>;
+}
+
+export function ViceDirectorAcademicMonitoring({assessments,homework,sections,canReview}:{assessments:Assessment[];homework:Homework[];sections:Section[];canReview:boolean}) {
+ const sectionIds=new Set(sections.map(s=>s.id));
+ const scopedAssessments=assessments.filter(a=>sectionIds.has(a.section_id));
+ const scopedHomework=homework.filter(h=>sectionIds.has(h.section_id));
+ const submitted=scopedAssessments.filter(a=>a.status==="submitted");
+ const pendingHomework=scopedHomework.filter(h=>h.status==="pending");
+ const now=new Date();
+ const overdue=scopedHomework.filter(h=>h.due_at&&new Date(h.due_at)<now&&!["completed","submitted","approved","closed"].includes(String(h.status).toLowerCase()));
+ const bySubject=new Map<string,{assessments:number;homework:number;pending:number}>();
+ for(const a of scopedAssessments){const key=a.subject_name||"Unspecified subject";const v=bySubject.get(key)||{assessments:0,homework:0,pending:0};v.assessments++;if(a.status==="submitted")v.pending++;bySubject.set(key,v)}
+ for(const h of scopedHomework){const key=h.subject_name||"Unspecified subject";const v=bySubject.get(key)||{assessments:0,homework:0,pending:0};v.homework++;bySubject.set(key,v)}
+ return <div className="space-y-5">
+  <SchoolPageHeading title="Academic monitoring" description="Division-scoped assessment and homework progress. Official marks, result verification and publication remain restricted to authorized leadership."/>
+  <div className="grid gap-3 sm:grid-cols-3"><SchoolPanel title="Assessments visible"><div className="text-2xl font-semibold">{scopedAssessments.length}</div><p className="text-xs text-slate-500">Loaded assessment records in scoped sections</p></SchoolPanel><SchoolPanel title="Awaiting review"><div className="text-2xl font-semibold">{canReview?submitted.length:"—"}</div><p className="text-xs text-slate-500">{canReview?"Submitted assessments":"Review permission not granted"}</p></SchoolPanel><SchoolPanel title="Homework overdue"><div className="text-2xl font-semibold">{overdue.length}</div><p className="text-xs text-slate-500">Visible items past due and not closed</p></SchoolPanel></div>
+  <SchoolPanel title="Subject activity overview" description="Summary indicators only, grouped from visible scoped records.">
+   {bySubject.size?<div className="overflow-x-auto"><table className="w-full min-w-[520px] text-left text-sm"><thead><tr className="border-b text-xs text-slate-500"><th className="py-2">Subject</th><th>Assessments</th><th>Homework</th><th>Pending assessment review</th></tr></thead><tbody className="divide-y">{[...bySubject].map(([subject,v])=><tr key={subject}><td className="py-3 font-medium">{subject}</td><td>{v.assessments}</td><td>{v.homework}</td><td>{canReview?v.pending:"—"}</td></tr>)}</tbody></table></div>:<SchoolEmptyState title="No academic records yet" description="Assessment and homework activity will appear after records are submitted for your visible division sections."/>}
+  </SchoolPanel>
+  <SchoolPanel title="Upcoming and overdue homework" description="Read-only follow-up list. Complete review and teacher communication through the existing workflows.">
+   {scopedHomework.length?<div className="space-y-2">{scopedHomework.slice(0,40).map(h=><div key={h.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"><div><p className="text-sm font-medium">{h.title}</p><p className="text-xs text-slate-500">{h.subject_name||"Subject"} · {sections.find(s=>s.id===h.section_id)?.grade_label||""} {sections.find(s=>s.id===h.section_id)?.section_name||""} · Due {h.due_at?new Date(h.due_at).toLocaleDateString():"not set"}</p></div><SchoolStatus value={h.status}/></div>)}</div>:<SchoolEmptyState title="No homework visible" description="Homework records for scoped sections will be listed here."/>}
+  </SchoolPanel>
+  <SchoolPanel title="Academic authority"><p className="text-sm leading-6 text-slate-600">This monitoring view does not edit assessment records, student marks, calculated averages, ranks, official results or publication status. Use existing guarded assessment-review workflows only when your appointment explicitly grants review permission.</p></SchoolPanel>
+ </div>;
+}
