@@ -13,6 +13,6 @@ const checks=[
  ["student attendance/support scope filtered to visible student memberships",workspace.includes("studentIds.has(r.student_membership_id)")],
  ["escalation RPC security still active",migration.includes("REVOKE ALL ON public.school_division_escalations FROM PUBLIC,anon,authenticated")&&migration.includes("school_division_escalation_actor_scope")],
  ["docs Parts 6 and 7",docs.includes("Part 6 — escalation workspace")&&docs.includes("Part 7 — student oversight")],
- ["notifications limitation transparently documented",docs.includes("Notifications are not yet connected")],
+ ["notifications limitation transparently documented",(docs.includes("Notifications are not yet connected")||docs.includes("Notification delivery is not connected"))],
 ];
 for(const [name,ok] of checks){console.log((ok?"PASS ":"FAIL ")+name);if(!ok)process.exitCode=1;}
