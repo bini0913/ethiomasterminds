@@ -1137,6 +1137,7 @@ const AdminPortal: React.FC = () => {
               </div>
             </div>
             <div className="flex items-center gap-2">
+              {isAdmin && <Button size="sm" variant="outline" className="border-white/20 bg-white/5 text-white hover:bg-white/10" onClick={() => navigate("/learn/studio")}><BookOpen className="mr-2 h-4 w-4"/>Content Studio</Button>}
               {isAdmin && (
                 <Button variant="outline" onClick={bootstrapSuperAdmin} className="hidden border-white/20 bg-white/5 text-white hover:bg-white/10 sm:inline-flex">
                   <Shield className="mr-2 h-4 w-4" /> Super Admin

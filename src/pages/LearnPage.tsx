@@ -114,24 +114,35 @@ export default function LearnPage() {
 
         if (profile.curriculum) {
           const curriculumCode = profile.curriculum.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
-          const curriculumResponse = await db.from("learn_curricula")
+          const curriculumResponse = await db.from("learn_published_curricula")
             .select("id,name,code")
             .eq("code", curriculumCode)
-            .eq("status", "published")
             .maybeSingle();
           if (curriculumResponse.error) throw curriculumResponse.error;
 
           if (curriculumResponse.data) {
-            const unitsResponse = await db.from("learn_units")
-              .select("id,unit_code,subject,title,description,sequence_number,learning_objectives,source_title,source_reference,source_url,source_verification,topics:learn_topics(id,title,description,sequence_number,source_reference)")
+            const unitsResponse = await db.from("learn_published_units")
+              .select("id,curriculum_id,grade_level,unit_code,subject,title,description,sequence_number,learning_objectives,source_title,source_reference,source_url,source_verification")
               .eq("curriculum_id", curriculumResponse.data.id)
               .eq("grade_level", resolvedGrade)
-              .eq("status", "published")
               .order("sequence_number", { ascending: true });
             if (unitsResponse.error) throw unitsResponse.error;
+            const unitIds = (unitsResponse.data || []).map((unit: { id: string }) => unit.id);
+            let publishedTopics: Array<LearnTopic & { unit_id: string }> = [];
+            if (unitIds.length) {
+              const topicsResponse = await db.from("learn_published_topics")
+                .select("id,unit_id,title,description,sequence_number,source_reference")
+                .in("unit_id", unitIds)
+                .order("sequence_number", { ascending: true });
+              if (topicsResponse.error) throw topicsResponse.error;
+              publishedTopics = (topicsResponse.data || []) as Array<LearnTopic & { unit_id: string }>;
+            }
             if (!active) return;
             setCurriculumAvailable(true);
-            setUnits((unitsResponse.data || []) as unknown as LearnUnit[]);
+            setUnits((unitsResponse.data || []).map((unit: Record<string, any>) => ({
+              ...unit,
+              topics: publishedTopics.filter((topic) => topic.unit_id === unit.id),
+            })) as unknown as LearnUnit[]);
           } else {
             setCurriculumAvailable(false);
             setUnits([]);

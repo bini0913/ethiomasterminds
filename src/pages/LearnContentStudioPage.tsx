@@ -1,0 +1,362 @@
+import { cloneElement, isValidElement, useCallback, useEffect, useId, useMemo, useState } from "react";
+import type { FormEvent, ReactElement, ReactNode } from "react";
+import { BookOpen, CheckCircle2, Clock3, FileText, Loader2, Plus, RefreshCw, ShieldCheck, XCircle } from "lucide-react";
+import { toast } from "sonner";
+import { useUser } from "@/context/UserContext";
+import { supabase } from "@/integrations/supabase/client";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+
+type ContentType = "curriculum" | "unit" | "topic" | "lesson";
+type StudioTab = "overview" | "curricula" | "units" | "topics" | "lessons" | "reviews" | "history";
+type ContentRow = Record<string, any> & { id: string; status: string; version: number; created_by?: string | null };
+
+const TABLES: Record<ContentType, string> = {
+  curriculum: "learn_curricula",
+  unit: "learn_units",
+  topic: "learn_topics",
+  lesson: "learn_lessons",
+};
+const TYPE_BY_TAB = { curricula: "curriculum", units: "unit", topics: "topic", lessons: "lesson" } as const;
+const LABELS: Record<ContentType, string> = {
+  curriculum: "Curriculum",
+  unit: "Unit",
+  topic: "Topic",
+  lesson: "Lesson",
+};
+const STATUS_STYLES: Record<string, string> = {
+  draft: "secondary",
+  in_review: "outline",
+  approved: "default",
+  published: "default",
+  archived: "secondary",
+};
+
+const blankForm = (type: ContentType): Record<string, string> => {
+  if (type === "curriculum") return { code: "", name: "", region: "", academic_year_label: "", grade_levels: "9, 10, 11, 12" };
+  if (type === "unit") return { curriculum_id: "", grade_level: "9", subject: "", unit_code: "", title: "", description: "", sequence_number: "1", learning_objectives: "", source_title: "", source_reference: "", source_url: "" };
+  if (type === "topic") return { unit_id: "", title: "", description: "", sequence_number: "1", source_reference: "" };
+  return { topic_id: "", title: "", sequence_number: "1", learning_objectives: "", estimated_minutes: "15", source_reference: "", body: "" };
+};
+
+const toLines = (value: unknown) => Array.isArray(value) ? value.join("\n") : "";
+const fromLines = (value: string) => value.split("\n").map((item) => item.trim()).filter(Boolean);
+const safeHttpUrl = (value: string) => {
+  if (!value.trim()) return null;
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
+};
+
+export default function LearnContentStudioPage() {
+  const { user } = useUser();
+  const role = user?.role;
+  const isAdmin = role === "admin" || role === "super_admin" || role === "extreme_admin";
+  const isTeacher = role === "teacher";
+  const canAuthor = isAdmin || isTeacher;
+  const [tab, setTab] = useState<StudioTab>("overview");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [curricula, setCurricula] = useState<ContentRow[]>([]);
+  const [units, setUnits] = useState<ContentRow[]>([]);
+  const [topics, setTopics] = useState<ContentRow[]>([]);
+  const [lessons, setLessons] = useState<ContentRow[]>([]);
+  const [reviews, setReviews] = useState<ContentRow[]>([]);
+  const [revisions, setRevisions] = useState<ContentRow[]>([]);
+  const [editorType, setEditorType] = useState<ContentType>("unit");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [form, setForm] = useState<Record<string, string>>(blankForm("unit"));
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    const db = supabase as any;
+    const [c, u, t, l, r, v] = await Promise.all([
+      db.from("learn_curricula").select("*").order("name"),
+      db.from("learn_units").select("*").order("grade_level").order("subject").order("sequence_number"),
+      db.from("learn_topics").select("*").order("sequence_number"),
+      db.from("learn_lessons").select("*").order("sequence_number"),
+      db.from("learn_content_reviews").select("*").order("created_at", { ascending: false }).limit(300),
+      db.from("learn_content_revisions").select("*").order("created_at", { ascending: false }).limit(300),
+    ]);
+    const failed = [c, u, t, l, r, v].find((result) => result.error);
+    if (failed?.error) {
+      setError(failed.error.message || "The Content Studio could not load.");
+    } else {
+      setCurricula((c.data || []) as ContentRow[]);
+      setUnits((u.data || []) as ContentRow[]);
+      setTopics((t.data || []) as ContentRow[]);
+      setLessons((l.data || []) as ContentRow[]);
+      setReviews((r.data || []) as ContentRow[]);
+      setRevisions((v.data || []) as ContentRow[]);
+    }
+    setLoading(false);
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const allItems = useMemo(() => ([
+    ...curricula.map((row) => ({ ...row, entity_type: "curriculum" as const })),
+    ...units.map((row) => ({ ...row, entity_type: "unit" as const })),
+    ...topics.map((row) => ({ ...row, entity_type: "topic" as const })),
+    ...lessons.map((row) => ({ ...row, entity_type: "lesson" as const })),
+  ] as Array<ContentRow & { entity_type: ContentType }>), [curricula, units, topics, lessons]);
+
+  const inReview = allItems.filter((item) => item.status === "in_review");
+  const publishedCount = allItems.filter((item) => item.status === "published").length;
+  const draftCount = allItems.filter((item) => item.status === "draft").length;
+
+  const resetEditor = (type = editorType) => {
+    setEditorType(type);
+    setEditingId(null);
+    setForm(blankForm(type));
+  };
+
+  const editItem = (type: ContentType, row: ContentRow) => {
+    if (row.status === "published" || row.status === "approved" || row.status === "archived") {
+      toast.info("Published and approved content is locked here. Create a reviewed revision before changing live content.");
+      return;
+    }
+    setEditorType(type);
+    setEditingId(row.id);
+    if (type === "curriculum") {
+      setForm({ code: row.code || "", name: row.name || "", region: row.region || "", academic_year_label: row.academic_year_label || "", grade_levels: (row.grade_levels || []).join(", ") });
+    } else if (type === "unit") {
+      setForm({ curriculum_id: row.curriculum_id, grade_level: String(row.grade_level), subject: row.subject, unit_code: row.unit_code, title: row.title, description: row.description || "", sequence_number: String(row.sequence_number), learning_objectives: toLines(row.learning_objectives), source_title: row.source_title || "", source_reference: row.source_reference || "", source_url: row.source_url || "" });
+    } else if (type === "topic") {
+      setForm({ unit_id: row.unit_id, title: row.title, description: row.description || "", sequence_number: String(row.sequence_number), source_reference: row.source_reference || "" });
+    } else {
+      const content = row.content && typeof row.content === "object" ? row.content : {};
+      setForm({ topic_id: row.topic_id, title: row.title, sequence_number: String(row.sequence_number), learning_objectives: toLines(row.learning_objectives), estimated_minutes: String(row.estimated_minutes || 15), source_reference: row.source_reference || "", body: typeof content.body === "string" ? content.body : "" });
+    }
+    setTab(type === "curriculum" ? "curricula" : type === "unit" ? "units" : type === "topic" ? "topics" : "lessons");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!canAuthor) return;
+    const db = supabase as any;
+    let payload: Record<string, any>;
+    if (editorType === "curriculum") {
+      if (!isAdmin) return;
+      const gradeLevels = form.grade_levels.split(",").map((value) => Number(value.trim())).filter((value) => [9, 10, 11, 12].includes(value));
+      if (!form.code.trim() || !form.name.trim() || !gradeLevels.length) { toast.error("Enter a curriculum code, name and at least one grade."); return; }
+      payload = { code: form.code.trim().toLowerCase(), name: form.name.trim(), region: form.region.trim() || null, academic_year_label: form.academic_year_label.trim() || null, grade_levels: [...new Set(gradeLevels)] };
+    } else if (editorType === "unit") {
+      if (!form.curriculum_id || !form.subject.trim() || !form.unit_code.trim() || !form.title.trim() || !form.source_title.trim() || !form.source_reference.trim() || !fromLines(form.learning_objectives).length) { toast.error("Complete the curriculum, subject, unit code, title, textbook source and at least one learning objective."); return; }
+      const sourceUrl = safeHttpUrl(form.source_url);
+      if (form.source_url.trim() && !sourceUrl) { toast.error("Source URL must be a valid HTTP or HTTPS link."); return; }
+      payload = { curriculum_id: form.curriculum_id, grade_level: Number(form.grade_level), subject: form.subject.trim(), unit_code: form.unit_code.trim(), title: form.title.trim(), description: form.description.trim(), sequence_number: Number(form.sequence_number), learning_objectives: fromLines(form.learning_objectives), source_title: form.source_title.trim(), source_reference: form.source_reference.trim(), source_url: sourceUrl };
+    } else if (editorType === "topic") {
+      if (!form.unit_id || !form.title.trim() || !form.source_reference.trim()) { toast.error("Choose a unit and provide a topic title and source reference."); return; }
+      payload = { unit_id: form.unit_id, title: form.title.trim(), description: form.description.trim(), sequence_number: Number(form.sequence_number), source_reference: form.source_reference.trim() };
+    } else {
+      if (!form.topic_id || !form.title.trim() || !form.source_reference.trim() || !form.body.trim() || !fromLines(form.learning_objectives).length) { toast.error("Choose a topic and provide a lesson title, source reference, at least one learning objective and lesson content."); return; }
+      payload = { topic_id: form.topic_id, title: form.title.trim(), sequence_number: Number(form.sequence_number), learning_objectives: fromLines(form.learning_objectives), estimated_minutes: Number(form.estimated_minutes) || 15, source_reference: form.source_reference.trim(), content: { schemaVersion: 1, format: "markdown", body: form.body.trim() } };
+    }
+
+    setSaving(true);
+    const table = TABLES[editorType];
+    const result = editingId
+      ? await db.from(table).update(payload).eq("id", editingId).select("id").maybeSingle()
+      : await db.from(table).insert({ ...payload, status: "draft" }).select("id").single();
+    setSaving(false);
+    if (result.error) { toast.error(result.error.message); return; }
+    toast.success(editingId ? "Draft updated and a new version recorded." : LABELS[editorType] + " draft created.");
+    resetEditor(editorType);
+    await load();
+  };
+
+  const setStatus = async (type: ContentType, row: ContentRow, status: string) => {
+    const db = supabase as any;
+    const { error: updateError } = await db.from(TABLES[type]).update({ status }).eq("id", row.id);
+    if (updateError) { toast.error(updateError.message); return; }
+    toast.success(LABELS[type] + " moved to " + status.replace("_", " ") + ".");
+    await load();
+  };
+
+  const createRevision = async (type: ContentType, row: ContentRow) => {
+    if (!isAdmin) return;
+    const confirmed = window.confirm(
+      "Create a new draft version? Students will continue seeing the last published snapshot until this revision is reviewed and published."
+    );
+    if (!confirmed) return;
+    const db = supabase as any;
+    const { error: revisionError } = await db.from(TABLES[type]).update({ status: "draft" }).eq("id", row.id);
+    if (revisionError) { toast.error(revisionError.message); return; }
+    toast.success("A new draft version is ready. The currently published version remains available to students.");
+    await load();
+    editItem(type, { ...row, status: "draft", version: row.version + 1 });
+  };
+
+  const verifyUnitSource = async (row: ContentRow) => {
+    const db = supabase as any;
+    const { error: updateError } = await db.from(TABLES.unit).update({ source_verification: "verified" }).eq("id", row.id);
+    if (updateError) { toast.error(updateError.message); return; }
+    toast.success("Source verified. This creates a new recorded content version.");
+    await load();
+  };
+
+  const submitReview = async (type: ContentType, row: ContentRow, decision: "approved" | "needs_revision" | "rejected") => {
+    if (!isTeacher || row.created_by === user?.id) {
+      toast.error("A different teacher must review this content.");
+      return;
+    }
+    const db = supabase as any;
+    const note = window.prompt(decision === "approved" ? "Optional review note:" : "Explain what needs to change:");
+    if (note === null) return;
+    if (decision !== "approved" && !note.trim()) { toast.error("A review note is required for requested changes or rejection."); return; }
+    const { error: reviewError } = await db.from("learn_content_reviews").insert({
+      entity_type: type, entity_id: row.id, reviewed_version: row.version,
+      decision, review_note: note.trim(), reviewer_id: user.id,
+    });
+    if (reviewError) { toast.error(reviewError.message); return; }
+    toast.success("Review decision recorded for version " + row.version + ".");
+    await load();
+  };
+
+  const reviewForVersion = (type: ContentType, row: ContentRow) => reviews.find((review) =>
+    review.entity_type === type && review.entity_id === row.id && review.reviewed_version === (row.status === "approved" || row.status === "published" ? row.version - 1 : row.version) && review.decision === "approved"
+  );
+
+  const latestReviewNoteFor = (type: ContentType, row: ContentRow) => reviews
+    .filter((review) => review.entity_type === type && review.entity_id === row.id)
+    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())[0]?.review_note || "";
+
+  const renderStatusActions = (type: ContentType, row: ContentRow) => {
+    const currentApproval = reviewForVersion(type, row);
+    return <div className="flex flex-wrap gap-2">
+      {isTeacher && row.status === "in_review" && row.created_by !== user?.id && <>
+        <Button size="sm" onClick={() => void submitReview(type, row, "approved")}><CheckCircle2 className="mr-1 h-4 w-4"/>Approve review</Button>
+        <Button size="sm" variant="outline" onClick={() => void submitReview(type, row, "needs_revision")}><RefreshCw className="mr-1 h-4 w-4"/>Request revision</Button>
+        <Button size="sm" variant="destructive" onClick={() => void submitReview(type, row, "rejected")}><XCircle className="mr-1 h-4 w-4"/>Reject</Button>
+      </>}
+      {isAdmin && row.status === "draft" && <Button size="sm" variant="outline" onClick={() => void setStatus(type, row, "in_review")}>Submit for review</Button>}
+      {isTeacher && row.status === "draft" && row.created_by === user?.id && <Button size="sm" variant="outline" onClick={() => void setStatus(type, row, "in_review")}>Submit for review</Button>}
+      {isAdmin && type === "unit" && (row.status === "draft" || row.status === "in_review") && row.source_verification !== "verified" && row.source_title && row.source_reference && <Button size="sm" variant="outline" onClick={() => void verifyUnitSource(row)}><ShieldCheck className="mr-1 h-4 w-4"/>Verify source</Button>}
+      {isAdmin && row.status === "in_review" && currentApproval && (type !== "unit" || row.source_verification === "verified") && <Button size="sm" onClick={() => void setStatus(type, row, "approved")}>Mark approved</Button>}
+      {isAdmin && type === "unit" && row.status === "in_review" && currentApproval && row.source_verification !== "verified" && <p className="w-full text-xs text-amber-700">Verify the textbook source first. The teacher must then review the updated version.</p>}
+      {isAdmin && row.status === "approved" && <Button size="sm" onClick={() => void setStatus(type, row, "published")}>Publish</Button>}
+      {(row.status === "draft" || row.status === "in_review") && (isAdmin || row.created_by === user?.id) && <Button size="sm" variant="ghost" onClick={() => editItem(type, row)}>Edit draft</Button>}
+      {isAdmin && (row.status === "published" || row.status === "approved") && <Button size="sm" variant="outline" onClick={() => void createRevision(type, row)}>Create new version</Button>}
+      {isAdmin && row.status !== "archived" && <Button size="sm" variant="ghost" onClick={() => { if (window.confirm("Archive this item? It will no longer appear in the student-facing published curriculum, and its history will be retained.")) void setStatus(type, row, "archived"); }}>Archive</Button>}
+    </div>;
+  };
+
+  const itemsFor = (type: ContentType) => type === "curriculum" ? curricula : type === "unit" ? units : type === "topic" ? topics : lessons;
+  const tabs: { id: StudioTab; label: string }[] = [
+    { id: "overview", label: "Overview" }, { id: "curricula", label: "Curricula" },
+    { id: "units", label: "Units" }, { id: "topics", label: "Topics" },
+    { id: "lessons", label: "Lessons" }, { id: "reviews", label: "Review queue" },
+    { id: "history", label: "Version history" },
+  ];
+
+  if (loading) return <div className="flex min-h-[55vh] items-center justify-center gap-3 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin"/>Loading Content Studio…</div>;
+
+  return <div className="mx-auto max-w-7xl space-y-6 pb-10">
+    <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div><p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Master Minds · Learn</p><h1 className="mt-1 text-3xl font-extrabold tracking-tight">Content Studio</h1><p className="mt-2 max-w-2xl text-sm text-muted-foreground">Create curriculum content, review it carefully and publish only approved, source-grounded learning material.</p></div>
+      <div className="flex items-center gap-2"><Badge variant="outline">{isAdmin ? "Administrator" : "Teacher workspace"}</Badge><Button variant="outline" onClick={() => void load()}><RefreshCw className="mr-2 h-4 w-4"/>Refresh</Button></div>
+    </header>
+    {error && <Card className="border-destructive/40"><CardContent className="p-4 text-sm text-destructive">{error}</CardContent></Card>}
+    <nav className="flex gap-2 overflow-x-auto pb-1" aria-label="Content Studio sections">
+      {tabs.filter((item) => item.id !== "curricula" || isAdmin).filter((item) => item.id !== "history" || isAdmin || revisions.length > 0).map((item) => <Button key={item.id} size="sm" variant={tab === item.id ? "default" : "outline"} onClick={() => { setTab(item.id); if (item.id in TYPE_BY_TAB) resetEditor(TYPE_BY_TAB[item.id as keyof typeof TYPE_BY_TAB]); }}>{item.label}</Button>)}
+    </nav>
+
+    {tab === "overview" && <>
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {[
+          { label: "Curricula", value: curricula.length, icon: BookOpen },
+          { label: "Draft items", value: draftCount, icon: FileText },
+          { label: "Awaiting review", value: inReview.length, icon: Clock3 },
+          { label: "Published items", value: publishedCount, icon: CheckCircle2 },
+        ].map((metric) => <Card key={metric.label}><CardContent className="flex items-center justify-between p-4"><div><p className="text-sm text-muted-foreground">{metric.label}</p><p className="mt-1 text-2xl font-bold tabular-nums">{metric.value}</p></div><metric.icon className="h-6 w-6 text-primary"/></CardContent></Card>)}
+      </section>
+      <Card><CardHeader><CardTitle>How publishing works</CardTitle><CardDescription>Every item follows a controlled path. Content is not visible to students until it is published.</CardDescription></CardHeader><CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {["Create a draft", "Submit for teacher review", "Independent teacher approval", "Administrator publishes"].map((step, index) => <div key={step} className="rounded-xl border p-4"><p className="text-xs font-bold text-primary">STEP {index + 1}</p><p className="mt-2 text-sm font-semibold">{step}</p></div>)}
+      </CardContent></Card>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card><CardHeader><CardTitle>Recent drafts</CardTitle></CardHeader><CardContent className="space-y-3">{allItems.filter((item) => item.status === "draft").slice(0, 5).map((item) => <div key={item.id} className="flex items-center justify-between gap-3 border-b pb-2 last:border-0"><div><p className="font-medium">{item.title || item.name || item.code}</p><p className="text-xs text-muted-foreground">{LABELS[item.entity_type]} · v{item.version}</p></div><Badge variant="secondary">Draft</Badge></div>)}{draftCount === 0 && <p className="text-sm text-muted-foreground">No drafts yet. Start by creating a curriculum or unit.</p>}</CardContent></Card>
+        <Card><CardHeader><CardTitle>Review activity</CardTitle></CardHeader><CardContent className="space-y-3">{reviews.slice(0, 5).map((item) => <div key={item.id} className="flex items-center justify-between gap-3 border-b pb-2 last:border-0"><div><p className="font-medium">{LABELS[item.entity_type as ContentType]} review</p><p className="text-xs text-muted-foreground">Version {item.reviewed_version} · {new Date(item.created_at).toLocaleDateString()}</p></div><Badge variant={item.decision === "approved" ? "default" : "outline"}>{item.decision.replace("_", " ")}</Badge></div>)}{reviews.length === 0 && <p className="text-sm text-muted-foreground">No review decisions have been recorded.</p>}</CardContent></Card>
+      </div>
+    </>}
+
+    {(["curricula", "units", "topics", "lessons"] as const).includes(tab as any) && <>
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(340px,0.85fr)]">
+        <Card><CardHeader><CardTitle>{LABELS[TYPE_BY_TAB[tab as keyof typeof TYPE_BY_TAB]]} library</CardTitle><CardDescription>Only content allowed by your account permissions appears here.</CardDescription></CardHeader><CardContent className="space-y-3">
+          {itemsFor(TYPE_BY_TAB[tab as keyof typeof TYPE_BY_TAB]).map((row) => <div key={row.id} className="rounded-xl border p-3">
+            <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-semibold">{row.title || row.name || row.code}</p><p className="mt-1 text-xs text-muted-foreground">Version {row.version} · {row.status.replace("_", " ")}</p>{row.source_verification && <p className="mt-1 text-xs text-muted-foreground">Source: {row.source_verification}</p>}{latestReviewNoteFor(TYPE_BY_TAB[tab as keyof typeof TYPE_BY_TAB], row) && <p className="mt-2 max-w-2xl rounded-lg bg-muted/60 p-2 text-xs text-muted-foreground">Latest review: {latestReviewNoteFor(TYPE_BY_TAB[tab as keyof typeof TYPE_BY_TAB], row)}</p>}</div><Badge variant={STATUS_STYLES[row.status] as any}>{row.status.replace("_", " ")}</Badge></div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {renderStatusActions(TYPE_BY_TAB[tab as keyof typeof TYPE_BY_TAB], row)}
+            </div>
+          </div>)}
+          {itemsFor(TYPE_BY_TAB[tab as keyof typeof TYPE_BY_TAB]).length === 0 && <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">No {tab} are available yet.</p>}
+        </CardContent></Card>
+        <Card><CardHeader><CardTitle>{editingId ? "Edit draft" : "Create " + LABELS[editorType].toLowerCase()}</CardTitle><CardDescription>{editorType === "curriculum" ? "Curricula are created and governed by administrators." : "Save as a draft first. You can submit it for independent review when it is ready."}</CardDescription></CardHeader><CardContent>
+          {editorType === "curriculum" && !isAdmin ? <p className="text-sm text-muted-foreground">Only administrators can create or edit curriculum records.</p> : <form className="space-y-3" onSubmit={save}>
+            {editorType === "curriculum" && <>
+              <Field label="Curriculum code"><Input required value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="ethiopia_national"/></Field>
+              <Field label="Curriculum name"><Input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Ethiopian National Curriculum"/></Field>
+              <Field label="Region / jurisdiction"><Input value={form.region} onChange={(e) => setForm({ ...form, region: e.target.value })} placeholder="National / Oromia / Addis Ababa"/></Field>
+              <Field label="Academic year (optional)"><Input value={form.academic_year_label} onChange={(e) => setForm({ ...form, academic_year_label: e.target.value })}/></Field>
+              <Field label="Grades (comma-separated: 9, 10, 11, 12)"><Input required value={form.grade_levels} onChange={(e) => setForm({ ...form, grade_levels: e.target.value })}/></Field>
+            </>}
+            {editorType === "unit" && <>
+              <Field label="Curriculum"><select required className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={form.curriculum_id} onChange={(e) => setForm({ ...form, curriculum_id: e.target.value })}><option value="">Choose published curriculum</option>{curricula.filter((item) => item.status === "published").map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
+              <div className="grid grid-cols-2 gap-3"><Field label="Grade"><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={form.grade_level} onChange={(e) => setForm({ ...form, grade_level: e.target.value })}>{[9,10,11,12].map((grade) => <option key={grade}>{grade}</option>)}</select></Field><Field label="Sequence"><Input type="number" min="1" required value={form.sequence_number} onChange={(e) => setForm({ ...form, sequence_number: e.target.value })}/></Field></div>
+              <Field label="Subject"><Input required value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} placeholder="Mathematics"/></Field>
+              <Field label="Unit code"><Input required value={form.unit_code} onChange={(e) => setForm({ ...form, unit_code: e.target.value })} placeholder="U1"/></Field>
+              <Field label="Unit title"><Input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })}/></Field>
+              <Field label="Description"><Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })}/></Field>
+              <Field label="Learning objectives (one per line)"><Textarea value={form.learning_objectives} onChange={(e) => setForm({ ...form, learning_objectives: e.target.value })}/></Field>
+              <Field label="Textbook / source title"><Input required value={form.source_title} onChange={(e) => setForm({ ...form, source_title: e.target.value })}/></Field>
+              <Field label="Page / section reference"><Input required value={form.source_reference} onChange={(e) => setForm({ ...form, source_reference: e.target.value })} placeholder="Unit 1, pages 12–18"/></Field>
+              <Field label="Source URL (optional)"><Input value={form.source_url} onChange={(e) => setForm({ ...form, source_url: e.target.value })} placeholder="https://…"/></Field>
+            </>}
+            {editorType === "topic" && <>
+              <Field label="Parent unit"><select required className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={form.unit_id} onChange={(e) => setForm({ ...form, unit_id: e.target.value })}><option value="">Choose a unit you can access</option>{units.map((item) => <option key={item.id} value={item.id}>{item.title} · Grade {item.grade_level}</option>)}</select></Field>
+              <Field label="Topic title"><Input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })}/></Field>
+              <Field label="Description"><Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })}/></Field>
+              <Field label="Sequence"><Input type="number" min="1" required value={form.sequence_number} onChange={(e) => setForm({ ...form, sequence_number: e.target.value })}/></Field>
+              <Field label="Textbook / source reference"><Input required value={form.source_reference} onChange={(e) => setForm({ ...form, source_reference: e.target.value })} placeholder="Pages 15–17"/></Field>
+            </>}
+            {editorType === "lesson" && <>
+              <Field label="Parent topic"><select required className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={form.topic_id} onChange={(e) => setForm({ ...form, topic_id: e.target.value })}><option value="">Choose a topic you can access</option>{topics.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></Field>
+              <Field label="Lesson title"><Input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })}/></Field>
+              <div className="grid grid-cols-2 gap-3"><Field label="Sequence"><Input type="number" min="1" required value={form.sequence_number} onChange={(e) => setForm({ ...form, sequence_number: e.target.value })}/></Field><Field label="Estimated minutes"><Input type="number" min="1" max="240" value={form.estimated_minutes} onChange={(e) => setForm({ ...form, estimated_minutes: e.target.value })}/></Field></div>
+              <Field label="Learning objectives (one per line)"><Textarea value={form.learning_objectives} onChange={(e) => setForm({ ...form, learning_objectives: e.target.value })}/></Field>
+              <Field label="Textbook / source reference"><Input required value={form.source_reference} onChange={(e) => setForm({ ...form, source_reference: e.target.value })}/></Field>
+              <Field label="Lesson content (Markdown)"><Textarea required className="min-h-64 font-mono text-sm" value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} placeholder={"## Introduction\nExplain the key idea…\n\n## Worked example\nShow each step…\n\n## Remember\nSummarize the key point…"}/></Field>
+              <p className="text-xs text-muted-foreground">Content is saved using Learn lesson schema version 1 (Markdown body). The student lesson player will render this approved content in V4.</p>
+            </>}
+            <div className="flex flex-wrap gap-2 pt-2"><Button type="submit" disabled={saving}>{saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Plus className="mr-2 h-4 w-4"/>}{editingId ? "Save draft" : "Create draft"}</Button><Button type="button" variant="outline" onClick={() => resetEditor(editorType)}>Clear</Button></div>
+          </form>}
+        </CardContent></Card>
+      </div>
+    </>}
+
+    {tab === "reviews" && <Card><CardHeader><CardTitle>Independent review queue</CardTitle><CardDescription>Teachers can review submitted content, but cannot review their own work. Administrators publish only after an approval for the current version.</CardDescription></CardHeader><CardContent className="space-y-3">
+      {inReview.map((item) => <div key={item.entity_type + item.id} className="rounded-xl border p-4"><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-semibold">{item.title || item.name || item.code}</p><p className="text-xs text-muted-foreground">{LABELS[item.entity_type]} · Version {item.version}</p></div><Badge variant="outline">In review</Badge></div><div className="mt-3">{renderStatusActions(item.entity_type, item)}</div></div>)}
+      {inReview.length === 0 && <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">The review queue is clear.</p>}
+    </CardContent></Card>}
+
+    {tab === "history" && <Card><CardHeader><CardTitle>Version history</CardTitle><CardDescription>Every saved edit is recorded as an immutable snapshot.</CardDescription></CardHeader><CardContent className="space-y-3">{revisions.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 border-b pb-3 last:border-0"><div><p className="font-medium">{LABELS[item.entity_type as ContentType]} · {item.change_summary}</p><p className="text-xs text-muted-foreground">Version {item.version} · {new Date(item.created_at).toLocaleString()}</p></div><Badge variant="outline">Snapshot</Badge></div>)}{revisions.length === 0 && <p className="text-sm text-muted-foreground">No version snapshots are available yet.</p>}</CardContent></Card>}
+  </div>;
+}
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  const id = useId();
+  const control = isValidElement(children)
+    ? cloneElement(children as ReactElement<{ id?: string }>, { id })
+    : children;
+  return <div className="space-y-1.5"><Label htmlFor={id}>{label}</Label>{control}</div>;
+}
