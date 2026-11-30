@@ -103,12 +103,12 @@ export default function LearnContentStudioPage() {
 
   useEffect(() => { void load(); }, [load]);
 
-  const allItems = useMemo(() => [
+  const allItems = useMemo(() => ([
     ...curricula.map((row) => ({ ...row, entity_type: "curriculum" as const })),
     ...units.map((row) => ({ ...row, entity_type: "unit" as const })),
     ...topics.map((row) => ({ ...row, entity_type: "topic" as const })),
     ...lessons.map((row) => ({ ...row, entity_type: "lesson" as const })),
-  ], [curricula, units, topics, lessons]);
+  ] as Array<ContentRow & { entity_type: ContentType }>), [curricula, units, topics, lessons]);
 
   const inReview = allItems.filter((item) => item.status === "in_review");
   const publishedCount = allItems.filter((item) => item.status === "published").length;
