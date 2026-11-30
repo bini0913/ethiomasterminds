@@ -6,6 +6,7 @@ const app = read("../src/App.tsx");
 const page = read("../src/pages/LearnContentStudioPage.tsx");
 const migration = read("../supabase/migrations/20261130110000_learn_curriculum_foundation.sql");
 const publicationMigration = read("../supabase/migrations/20261130120000_learn_published_content_snapshots.sql");
+const publicationAccessMigration = read("../supabase/migrations/20261130130000_learn_publication_access_hardening.sql");
 const lessonContract = read("../docs/learn-lesson-content-contract-v1.md");
 
 assert.ok(app.includes('path="/learn/studio"'), "Content Studio must have a route");
@@ -24,7 +25,10 @@ assert.ok(migration.includes("A teacher approval for the current version is requ
 assert.ok(migration.includes("Only an administrator can verify a curriculum source"), "Database must enforce source verification permissions");
 assert.ok(publicationMigration.includes("CREATE TABLE public.learn_content_publications"), "Published versions must be preserved as immutable snapshots");
 assert.ok(publicationMigration.includes("CREATE OR REPLACE VIEW public.learn_published_lessons"), "Student lesson content must read from published snapshots");
-assert.ok(publicationMigration.includes("security_invoker = true"), "Published views must respect underlying RLS");
+assert.ok(publicationMigration.includes("security_invoker = true"), "Initial publication views must explicitly declare their original invoker mode");
+assert.ok(publicationAccessMigration.includes("REVOKE ALL ON TABLE public.learn_content_publications"), "Raw publication snapshots must not be directly readable");
+assert.ok(publicationAccessMigration.includes("ALTER VIEW public.learn_published_lessons SET (security_invoker = false)"), "Student access must be limited to the curated published view projection");
+assert.ok(publicationAccessMigration.includes("TO authenticated"), "Only authenticated users may read published content views");
 assert.ok(publicationMigration.includes("Published content is immutable"), "Published content must require a draft revision before editing");
 assert.ok(publicationMigration.includes("learn_validate_content_submission"), "Database must enforce lesson completeness before review");
 assert.ok(lessonContract.includes('"schemaVersion": 1'), "Lesson content schema must be documented");
