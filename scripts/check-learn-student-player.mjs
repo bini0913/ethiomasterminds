@@ -24,5 +24,6 @@ assert.ok(migration.includes("learn_submit_lesson_answer"), "Answer validation m
 assert.ok(migration.includes("REVOKE ALL ON FUNCTION public.learn_submit_lesson_answer"), "Answer validation RPC must be restricted");
 assert.ok(migration.includes("learn_student_lesson_progress"), "Lesson progress persistence must be present");
 assert.ok(migration.includes("learn_student_topic_progress"), "Topic completion persistence must be present");
+assert.ok(migration.includes("learn_assert_student_lesson_access"), "Database RPCs must enforce the student grade and curriculum, not rely on client-side route checks");
 assert.ok(contract.includes('"schemaVersion": 2'), "Structured lesson contract must be documented");
 console.log("Learn student player checks passed.");
