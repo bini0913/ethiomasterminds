@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(11);
+SELECT plan(12);
 
 SELECT has_table('public', 'learn_content_publications', 'publication snapshots table exists');
 SELECT ok(
@@ -29,7 +29,8 @@ SELECT ok(
 );
 SELECT ok(
   NOT has_function_privilege('authenticated', 'public.learn_record_publication_snapshot()', 'EXECUTE')
-  AND NOT has_function_privilege('authenticated', 'public.learn_guard_published_content_edit()', 'EXECUTE'),
+  AND NOT has_function_privilege('authenticated', 'public.learn_guard_published_content_edit()', 'EXECUTE')
+  AND NOT has_function_privilege('authenticated', 'public.learn_validate_content_submission()', 'EXECUTE'),
   'publication and immutability trigger functions are not callable public APIs'
 );
 SELECT ok(
@@ -37,6 +38,12 @@ SELECT ok(
    WHERE NOT tgisinternal
      AND tgname LIKE '%_guard_published_edits'),
   'published content edits are guarded for all four curriculum entity types'
+);
+SELECT ok(
+  (SELECT count(*) = 4 FROM pg_trigger
+   WHERE NOT tgisinternal
+     AND tgname LIKE '%_validate_submission'),
+  'all four curriculum entity types enforce content completeness before review'
 );
 
 SELECT * FROM finish();
