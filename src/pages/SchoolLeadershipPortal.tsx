@@ -12,6 +12,7 @@ import SchoolStaffLeaveWorkspace from "@/components/school/SchoolStaffLeaveWorks
 import AcademicDirectorPortal from "@/pages/AcademicDirectorPortal";
 import HRDirectorPortal from "@/pages/HRDirectorPortal";
 import DivisionDirectorNotifications from "@/components/school/DivisionDirectorNotifications";
+import { ViceDirectorEscalations, ViceDirectorStudentOversight } from "@/components/school/ViceDirectorWorkspaces";
 import {
   SchoolPageHeading, SchoolMetric, SchoolPanel, SchoolStatus, SchoolEmptyState,
 } from "@/components/school/SchoolPortalPrimitives";
@@ -27,7 +28,7 @@ const positionLabels: Record<string, string> = {
   team_leader: "Team Leader",
 };
 
-type LeadershipPage = "my_leave" | "overview" | "students" | "staff" | "attendance" | "academics" | "results" | "discipline" | "tasks" | "reports" | "leadership" | "sections" | "people" | "notifications" | "coordination";
+type LeadershipPage = "my_leave" | "overview" | "students" | "staff" | "attendance" | "academics" | "results" | "discipline" | "tasks" | "reports" | "leadership" | "sections" | "people" | "notifications" | "coordination" | "escalations" | "student_oversight";
 
 export default function SchoolLeadershipPortal() {
   const { appointment } = useSchoolLeadership();
@@ -87,6 +88,8 @@ function ScopedLeadershipWorkspace() {
     if (can("view_students")) items.push({ id: "students", label: "Students", icon: Users });
     if (can("view_staff")) items.push({ id: "staff", label: "Staff & Teachers", icon: UserCog });
     if (isViceDirector && can("view_staff")) items.push({ id: "coordination", label: "Division Coordination", icon: Network });
+    if (isViceDirector && can("view_students")) items.push({ id: "student_oversight", label: "Student Oversight", icon: Users });
+    if ((isViceDirector || isDivisionDirector) && appointment.division_scope) items.push({ id: "escalations", label: "Escalations", icon: ClipboardList });
     if (can("view_attendance") || can("review_attendance")) items.push({ id: "attendance", label: "Attendance", icon: CalendarCheck });
     if (can("view_academics") || can("review_assessments") || can("review_results") || can("view_curriculum")) {
       items.push({ id: "academics", label: "Academic Oversight", icon: ClipboardCheck });
@@ -1334,6 +1337,8 @@ function ScopedLeadershipWorkspace() {
     case "people": content = isDivisionDirector && can("view_staff") ? renderDivisionPeople() : renderOverview(); break;
     case "sections": content = isDivisionDirector ? renderClassSections() : renderOverview(); break;
     case "coordination": content = isViceDirector && can("view_staff") ? renderViceDirectorCoordination() : renderOverview(); break;
+    case "student_oversight": content = isViceDirector && can("view_students") ? <ViceDirectorStudentOversight students={activeStudents} sections={sections} attendanceSessions={attendanceSessions} attendanceRecords={attendanceRecords} behaviorReports={behaviorReports} assessments={assessments} canAttendance={can("view_attendance") || can("review_attendance")} canSupport={can("view_discipline") || can("review_discipline")} canAcademic={can("view_academics") || can("review_assessments")} /> : renderOverview(); break;
+    case "escalations": content = (isViceDirector || isDivisionDirector) && appointment.division_scope ? <ViceDirectorEscalations schoolId={schoolId || ""} divisionScope={appointment.division_scope} canReview={isDivisionDirector} /> : renderOverview(); break;
     case "notifications": content = isDivisionDirector && (can("view_students") || can("view_staff")) ? <DivisionDirectorNotifications schoolId={schoolId || ""} divisionScope={appointment.division_scope || ""} members={members} sections={sections} gradeMappings={divisionGradeMappings} profiles={profiles} canViewStudents={can("view_students")} canViewStaff={can("view_staff")} /> : renderOverview(); break;
     default: content = renderOverview();
   }
