@@ -271,14 +271,14 @@ export default function LearnContentStudioPage() {
 
     {(["curricula", "units", "topics", "lessons"] as const).includes(tab as any) && <>
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(340px,0.85fr)]">
-        <Card><CardHeader><CardTitle>{LABELS[tab.slice(0, -1) as ContentType]} library</CardTitle><CardDescription>Only content allowed by your account permissions appears here.</CardDescription></CardHeader><CardContent className="space-y-3">
+        <Card><CardHeader><CardTitle>{LABELS[TYPE_BY_TAB[tab as keyof typeof TYPE_BY_TAB]]} library</CardTitle><CardDescription>Only content allowed by your account permissions appears here.</CardDescription></CardHeader><CardContent className="space-y-3">
           {itemsFor(TYPE_BY_TAB[tab as keyof typeof TYPE_BY_TAB]).map((row) => <div key={row.id} className="rounded-xl border p-3">
             <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-semibold">{row.title || row.name || row.code}</p><p className="mt-1 text-xs text-muted-foreground">Version {row.version} · {row.status.replace("_", " ")}</p>{row.source_verification && <p className="mt-1 text-xs text-muted-foreground">Source: {row.source_verification}</p>}</div><Badge variant={STATUS_STYLES[row.status] as any}>{row.status.replace("_", " ")}</Badge></div>
             <div className="mt-3 flex flex-wrap gap-2">
               {renderStatusActions(TYPE_BY_TAB[tab as keyof typeof TYPE_BY_TAB], row)}
             </div>
           </div>)}
-          {itemsFor(tab.slice(0, -1) as ContentType).length === 0 && <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">No {tab} are available yet.</p>}
+          {itemsFor(TYPE_BY_TAB[tab as keyof typeof TYPE_BY_TAB]).length === 0 && <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">No {tab} are available yet.</p>}
         </CardContent></Card>
         <Card><CardHeader><CardTitle>{editingId ? "Edit draft" : "Create " + LABELS[editorType].toLowerCase()}</CardTitle><CardDescription>{editorType === "curriculum" ? "Curricula are created and governed by administrators." : "Save as a draft first. You can submit it for independent review when it is ready."}</CardDescription></CardHeader><CardContent>
           {editorType === "curriculum" && !isAdmin ? <p className="text-sm text-muted-foreground">Only administrators can create or edit curriculum records.</p> : <form className="space-y-3" onSubmit={save}>
