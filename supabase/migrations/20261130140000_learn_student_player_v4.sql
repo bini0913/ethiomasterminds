@@ -72,7 +72,13 @@ FROM (
   ORDER BY entity_id,version DESC
 ) latest
 JOIN public.learn_published_topics topic ON topic.id=(latest.snapshot->>'topic_id')::uuid
-WHERE latest.snapshot->>'status'='published';
+JOIN public.learn_published_units unit ON unit.id=topic.unit_id
+JOIN public.learn_published_curricula curriculum ON curriculum.id=unit.curriculum_id
+JOIN public.academic_profiles academic ON academic.user_id=auth.uid()
+LEFT JOIN public.profiles profile ON profile.id=academic.user_id
+WHERE latest.snapshot->>'status'='published'
+  AND unit.grade_level=COALESCE(NULLIF(substring(profile.grade FROM '[0-9]{1,2}'),'')::integer,academic.grade)
+  AND curriculum.code=trim(both '_' FROM regexp_replace(lower(trim(academic.curriculum)),'[^a-z0-9]+','_','g'));
 REVOKE ALL ON TABLE public.learn_published_lessons FROM PUBLIC,anon,authenticated;
 GRANT SELECT ON TABLE public.learn_published_lessons TO authenticated;
 
