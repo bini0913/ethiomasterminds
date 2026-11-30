@@ -11,6 +11,7 @@ import { Progress } from "@/components/ui/progress";
 import { useUser } from "@/context/UserContext";
 import { db } from "@/integrations/untypedClient";
 import { getUserTier } from "@/lib/getUserTier";
+import { getAcademicProfile, resolveAcademicGrade } from "@/lib/academicProfile";
 
 type Lesson = { id: string; topic_id: string; title: string; sequence_number: number; learning_objectives: string[]; estimated_minutes: number | null; content: Record<string, any>; source_reference: string; version: number };
 type Block = Record<string, any> & { type: string };
@@ -37,12 +38,23 @@ export default function LearnLessonPage() {
     if (!user?.id || !lessonId) return;
     setLoading(true);
     const client = db as any;
+    const profile = await getAcademicProfile(user.id);
+    if (!profile) { navigate("/academic/setup", { replace: true }); setLoading(false); return; }
     const { data, error } = await client.from("learn_published_lessons").select("id,topic_id,title,sequence_number,learning_objectives,estimated_minutes,content,source_reference,version").eq("id",lessonId).maybeSingle();
     if (error || !data) { toast.error("This lesson is not available as published content."); navigate("/learn",{replace:true}); setLoading(false); return; }
-    setLesson(data as Lesson);
     const { data: topic } = await client.from("learn_published_topics").select("title,unit_id").eq("id",data.topic_id).maybeSingle();
-    setTopicTitle(topic?.title || "");
-    if(topic?.unit_id){const {data:unit}=await client.from("learn_published_units").select("title").eq("id",topic.unit_id).maybeSingle();setUnitTitle(unit?.title||"");}
+    if (!topic?.unit_id) { toast.error("This lesson is not connected to a published topic."); navigate("/learn",{replace:true}); setLoading(false); return; }
+    const { data: unit } = await client.from("learn_published_units").select("title,grade_level,curriculum_id").eq("id",topic.unit_id).maybeSingle();
+    const studentGrade = resolveAcademicGrade(user.grade, profile.grade, 9);
+    const curriculumCode = String(profile.curriculum || "").trim().toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"");
+    const { data: curriculum } = await client.from("learn_published_curricula").select("id").eq("code",curriculumCode).maybeSingle();
+    if (!unit || Number(unit.grade_level) !== studentGrade || !curriculum || unit.curriculum_id !== curriculum.id) {
+      toast.error("This lesson does not belong to your selected grade and curriculum.");
+      navigate("/learn",{replace:true}); setLoading(false); return;
+    }
+    setLesson(data as Lesson);
+    setTopicTitle(topic.title || "");
+    setUnitTitle(unit.title || "");
     const { data: progress } = await client.from("learn_student_lesson_progress").select("current_block,completed,lesson_version").eq("user_id",user.id).eq("lesson_id",lessonId);
     const saved=(progress||[]).find((row:any)=>row.lesson_version===data.version);
     setStep(challengeMode ? 0 : (saved?.current_block||0));
