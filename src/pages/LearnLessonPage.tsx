@@ -45,7 +45,7 @@ export default function LearnLessonPage() {
     if(topic?.unit_id){const {data:unit}=await client.from("learn_published_units").select("title").eq("id",topic.unit_id).maybeSingle();setUnitTitle(unit?.title||"");}
     const { data: progress } = await client.from("learn_student_lesson_progress").select("current_block,completed,lesson_version").eq("user_id",user.id).eq("lesson_id",lessonId);
     const saved=(progress||[]).find((row:any)=>row.lesson_version===data.version);
-    setStep(saved?.current_block||0);
+    setStep(challengeMode ? 0 : (saved?.current_block||0));
     setLoading(false);
   },[lessonId,navigate,user?.id]);
 
@@ -66,7 +66,7 @@ export default function LearnLessonPage() {
   };
   const move=async(next:number)=>{
     if(next<0||next>=visible.length)return;
-    try{await saveProgress(visible[next].index);setStep(next);}catch{toast.error("Progress could not be saved. Check your connection.");}
+    try{if(!challengeMode)await saveProgress(visible[next].index);setStep(next);}catch{toast.error("Progress could not be saved. Check your connection.");}
   };
   const finish=async()=>{
     if(!lesson||!blocks.length)return;
