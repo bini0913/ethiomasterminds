@@ -11,6 +11,7 @@ import { useUser } from "@/context/UserContext";
 import { db } from "@/integrations/untypedClient";
 import { getAcademicProfile, normalizeSubject, resolveAcademicGrade } from "@/lib/academicProfile";
 import { getUserTier } from "@/lib/getUserTier";
+import LearnJourneyRoad from "@/components/learn/LearnJourneyRoad";
 
 type PracticeRow = {
   subject: string;
@@ -277,11 +278,9 @@ export default function LearnPage() {
           <Card><CardContent className="space-y-5 p-5 sm:p-7">
             <div><h2 className="text-xl font-bold">Unit overview</h2><p className="mt-2 text-sm leading-6 text-muted-foreground">{selectedUnit.description || "This unit has been added to the approved curriculum. Its detailed introduction will be provided with the reviewed lesson content."}</p></div>
             {selectedUnit.learning_objectives?.length > 0 && <div className="space-y-2"><h3 className="font-semibold">What you will learn</h3><ul className="space-y-2">{selectedUnit.learning_objectives.map((objective, index) => <li key={index} className="flex gap-2 text-sm"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary"/><span>{objective}</span></li>)}</ul></div>}
-            <div className="space-y-3"><h3 className="font-semibold">Topics in this unit</h3>
-              {selectedUnit.topics?.length ? <div className="grid gap-2 sm:grid-cols-2">{[...selectedUnit.topics].sort((a,b)=>a.sequence_number-b.sequence_number).map((topic) => <div key={topic.id} className="rounded-xl border border-border p-3"><p className="text-xs font-semibold text-muted-foreground">TOPIC {topic.sequence_number}</p><p className="mt-1 font-medium">{topic.title}</p>{topic.description && <p className="mt-1 text-xs leading-5 text-muted-foreground">{topic.description}</p>}</div>)}</div> : <p className="text-sm text-muted-foreground">Topics for this unit have not been published yet.</p>}
-            </div>
+            <LearnJourneyRoad topics={selectedUnit.topics} />
             <div className="rounded-xl bg-muted/50 p-4"><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Textbook / source reference</p><p className="mt-1 text-sm font-medium">{selectedUnit.source_title}</p>{selectedUnit.source_reference && <p className="mt-1 text-sm text-muted-foreground">{selectedUnit.source_reference}</p>}{selectedUnit.source_url && <a className="mt-2 inline-block text-sm font-semibold text-primary underline underline-offset-4" href={selectedUnit.source_url} target="_blank" rel="noreferrer">Open source reference</a>}</div>
-            <p className="text-sm text-muted-foreground">Reviewed lesson content will be added here as it is approved. This overview does not mark the unit as completed or mastered.</p>
+            <p className="text-sm text-muted-foreground">Opening a lesson records learning progress. Topic completion requires finishing its published lessons and answering its published questions; it does not automatically mean mastery.</p>
           </CardContent></Card>
         </section>
       ) : (
