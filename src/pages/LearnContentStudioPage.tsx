@@ -184,6 +184,20 @@ export default function LearnContentStudioPage() {
     await load();
   };
 
+  const createRevision = async (type: ContentType, row: ContentRow) => {
+    if (!isAdmin) return;
+    const confirmed = window.confirm(
+      "Create a new draft version? Students will continue seeing the last published snapshot until this revision is reviewed and published."
+    );
+    if (!confirmed) return;
+    const db = supabase as any;
+    const { error: revisionError } = await db.from(TABLES[type]).update({ status: "draft" }).eq("id", row.id);
+    if (revisionError) { toast.error(revisionError.message); return; }
+    toast.success("A new draft version is ready. The currently published version remains available to students.");
+    await load();
+    editItem(type, { ...row, status: "draft", version: row.version + 1 });
+  };
+
   const verifyUnitSource = async (row: ContentRow) => {
     const db = supabase as any;
     const { error: updateError } = await db.from(TABLES.unit).update({ source_verification: "verified" }).eq("id", row.id);
@@ -228,6 +242,7 @@ export default function LearnContentStudioPage() {
       {isAdmin && row.status === "in_review" && currentApproval && <Button size="sm" onClick={() => void setStatus(type, row, "approved")}>Mark approved</Button>}
       {isAdmin && row.status === "approved" && <Button size="sm" onClick={() => void setStatus(type, row, "published")}>Publish</Button>}
       {(row.status === "draft" || row.status === "in_review") && (isAdmin || row.created_by === user?.id) && <Button size="sm" variant="ghost" onClick={() => editItem(type, row)}>Edit draft</Button>}
+      {isAdmin && (row.status === "published" || row.status === "approved") && <Button size="sm" variant="outline" onClick={() => void createRevision(type, row)}>Create new version</Button>}
     </div>;
   };
 
