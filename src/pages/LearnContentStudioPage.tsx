@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import type { FormEvent, ReactNode } from "react";
+import { cloneElement, isValidElement, useCallback, useEffect, useId, useMemo, useState } from "react";
+import type { FormEvent, ReactElement, ReactNode } from "react";
 import { BookOpen, CheckCircle2, Clock3, FileText, Loader2, Plus, RefreshCw, ShieldCheck, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useUser } from "@/context/UserContext";
@@ -354,5 +354,9 @@ export default function LearnContentStudioPage() {
 }
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
-  return <div className="space-y-1.5"><Label>{label}</Label>{children}</div>;
+  const id = useId();
+  const control = isValidElement(children)
+    ? cloneElement(children as ReactElement<{ id?: string }>, { id })
+    : children;
+  return <div className="space-y-1.5"><Label htmlFor={id}>{label}</Label>{control}</div>;
 }
