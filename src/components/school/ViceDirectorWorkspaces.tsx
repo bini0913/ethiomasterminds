@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Send, RefreshCw, ClipboardList, Users, AlertCircle } from "lucide-react";
+import { Send, RefreshCw, ClipboardList } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { SchoolPageHeading, SchoolPanel, SchoolEmptyState, SchoolStatus } from "@/components/school/SchoolPortalPrimitives";
@@ -77,7 +77,7 @@ export function ViceDirectorEscalations({schoolId,divisionScope,canReview}:{scho
 export function ViceDirectorStudentOversight({students,sections,attendanceSessions,attendanceRecords,behaviorReports,assessments,canAttendance,canSupport,canAcademic}:{students:any[];sections:any[];attendanceSessions:any[];attendanceRecords:any[];behaviorReports:any[];assessments:any[];canAttendance:boolean;canSupport:boolean;canAcademic:boolean}) {
   const sectionMap=useMemo(()=>Object.fromEntries(sections.map(s=>[s.id,s])),[sections]);
   const studentIds=new Set(students.map(s=>s.id));
-  const sessionMap=useMemo(()=>Object.fromEntries(attendanceSessions.map(s=>[s.id,s])),[attendanceSessions]);
+
   const scopedAttendance=attendanceRecords.filter(r=>studentIds.has(r.student_membership_id));
   const absenceRecords=scopedAttendance.filter(r=>["absent","excused","late"].includes(String(r.attendance_status).toLowerCase()));
   const support=behaviorReports.filter(r=>studentIds.has(r.student_membership_id));
