@@ -281,4 +281,118 @@ CREATE POLICY learn_revisions_admin_read ON public.learn_content_revisions
 CREATE POLICY learn_revisions_author_read ON public.learn_content_revisions
   FOR SELECT TO authenticated USING (changed_by = auth.uid());
 
+
+-- Review decisions must reference the current in-review version and cannot be self-approved.
+CREATE OR REPLACE FUNCTION public.learn_validate_review_submission()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $
+DECLARE
+  v_creator uuid;
+  v_status text;
+  v_version integer;
+BEGIN
+  IF NEW.reviewer_id IS DISTINCT FROM auth.uid()
+     OR NOT public.has_role(auth.uid(), 'teacher'::public.app_role) THEN
+    RAISE EXCEPTION 'An authenticated teacher reviewer is required';
+  END IF;
+
+  IF NEW.entity_type = 'curriculum' THEN
+    SELECT created_by, status, version INTO v_creator, v_status, v_version
+    FROM public.learn_curricula WHERE id = NEW.entity_id;
+  ELSIF NEW.entity_type = 'unit' THEN
+    SELECT created_by, status, version INTO v_creator, v_status, v_version
+    FROM public.learn_units WHERE id = NEW.entity_id;
+  ELSIF NEW.entity_type = 'topic' THEN
+    SELECT created_by, status, version INTO v_creator, v_status, v_version
+    FROM public.learn_topics WHERE id = NEW.entity_id;
+  ELSIF NEW.entity_type = 'lesson' THEN
+    SELECT created_by, status, version INTO v_creator, v_status, v_version
+    FROM public.learn_lessons WHERE id = NEW.entity_id;
+  ELSE
+    RAISE EXCEPTION 'Unsupported content type';
+  END IF;
+
+  IF NOT FOUND THEN RAISE EXCEPTION 'Content item not found'; END IF;
+  IF v_status <> 'in_review' THEN RAISE EXCEPTION 'Only content submitted for review can be reviewed'; END IF;
+  IF v_creator = NEW.reviewer_id THEN RAISE EXCEPTION 'Authors cannot review their own content'; END IF;
+  IF v_version <> NEW.reviewed_version THEN RAISE EXCEPTION 'Review must reference the current content version'; END IF;
+  RETURN NEW;
+END;
+$;
+
+CREATE TRIGGER learn_content_reviews_validate
+  BEFORE INSERT ON public.learn_content_reviews
+  FOR EACH ROW EXECUTE FUNCTION public.learn_validate_review_submission();
+
+CREATE POLICY learn_reviews_reviewer_read ON public.learn_content_reviews
+  FOR SELECT TO authenticated USING (reviewer_id = auth.uid());
+
+-- Publishing is gated by a teacher approval for the exact version being advanced.
+CREATE OR REPLACE FUNCTION public.learn_validate_content_transition()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $
+DECLARE
+  v_entity_type text;
+  v_required_version integer;
+BEGIN
+  v_entity_type := CASE TG_TABLE_NAME
+    WHEN 'learn_curricula' THEN 'curriculum'
+    WHEN 'learn_units' THEN 'unit'
+    WHEN 'learn_topics' THEN 'topic'
+    ELSE 'lesson'
+  END;
+
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.status <> 'draft' THEN
+      RAISE EXCEPTION 'New curriculum content must begin as draft';
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  IF NEW.status IS DISTINCT FROM OLD.status AND NEW.status = 'approved' THEN
+    v_required_version := OLD.version;
+    IF NOT EXISTS (
+      SELECT 1 FROM public.learn_content_reviews r
+      WHERE r.entity_type = v_entity_type
+        AND r.entity_id = OLD.id
+        AND r.reviewed_version = v_required_version
+        AND r.decision = 'approved'
+    ) THEN
+      RAISE EXCEPTION 'A teacher approval for the current version is required';
+    END IF;
+  ELSIF NEW.status IS DISTINCT FROM OLD.status AND NEW.status = 'published' THEN
+    IF OLD.status <> 'approved' THEN
+      RAISE EXCEPTION 'Content must be approved before publishing';
+    END IF;
+    v_required_version := OLD.version - 1;
+    IF NOT EXISTS (
+      SELECT 1 FROM public.learn_content_reviews r
+      WHERE r.entity_type = v_entity_type
+        AND r.entity_id = OLD.id
+        AND r.reviewed_version = v_required_version
+        AND r.decision = 'approved'
+    ) THEN
+      RAISE EXCEPTION 'The approved version must have a matching teacher review';
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END;
+$;
+
+DO $
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['learn_curricula','learn_units','learn_topics','learn_lessons'] LOOP
+    EXECUTE format('CREATE TRIGGER %I_validate_status BEFORE INSERT OR UPDATE ON public.%I FOR EACH ROW EXECUTE FUNCTION public.learn_validate_content_transition()', t, t);
+  END LOOP;
+END;
+$;
+
 COMMIT;
