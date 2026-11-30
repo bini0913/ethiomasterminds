@@ -113,9 +113,10 @@ export default function LearnPage() {
         setPracticeRows((progressResponse.data || []) as PracticeRow[]);
 
         if (profile.curriculum) {
+          const curriculumCode = profile.curriculum.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
           const curriculumResponse = await db.from("learn_curricula")
             .select("id,name,code")
-            .eq("code", profile.curriculum)
+            .eq("code", curriculumCode)
             .eq("status", "published")
             .maybeSingle();
           if (curriculumResponse.error) throw curriculumResponse.error;
