@@ -107,11 +107,62 @@ BEGIN
 END;
 $$;
 
+CREATE OR REPLACE FUNCTION public.learn_assert_student_lesson_access(p_lesson_id uuid)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $
+DECLARE
+  v_user uuid := auth.uid();
+  v_grade integer;
+  v_curriculum text;
+  v_curriculum_code text;
+  v_curriculum_id uuid;
+  v_lesson_grade integer;
+  v_lesson_curriculum uuid;
+BEGIN
+  IF v_user IS NULL OR NOT public.has_role(v_user, 'student'::public.app_role) THEN
+    RAISE EXCEPTION 'An authenticated student account is required';
+  END IF;
+
+  SELECT COALESCE(NULLIF(substring(profile.grade FROM '[0-9]{1,2}'), '')::integer, academic.grade),
+         academic.curriculum
+  INTO v_grade, v_curriculum
+  FROM public.academic_profiles academic
+  LEFT JOIN public.profiles profile ON profile.id = academic.user_id
+  WHERE academic.user_id = v_user;
+
+  IF v_grade IS NULL OR v_grade NOT BETWEEN 9 AND 12 OR COALESCE(v_curriculum, '') = '' THEN
+    RAISE EXCEPTION 'Complete your academic grade and curriculum setup before opening Learn lessons';
+  END IF;
+
+  v_curriculum_code := trim(both '_' FROM regexp_replace(lower(trim(v_curriculum)), '[^a-z0-9]+', '_', 'g'));
+  SELECT id INTO v_curriculum_id
+  FROM public.learn_published_curricula
+  WHERE code = v_curriculum_code
+  LIMIT 1;
+
+  SELECT unit.grade_level, unit.curriculum_id
+  INTO v_lesson_grade, v_lesson_curriculum
+  FROM public.learn_published_lessons lesson
+  JOIN public.learn_published_topics topic ON topic.id = lesson.topic_id
+  JOIN public.learn_published_units unit ON unit.id = topic.unit_id
+  WHERE lesson.id = p_lesson_id;
+
+  IF v_lesson_grade IS NULL OR v_lesson_grade <> v_grade
+     OR v_curriculum_id IS NULL OR v_lesson_curriculum <> v_curriculum_id THEN
+    RAISE EXCEPTION 'This lesson is not available for your selected grade and curriculum';
+  END IF;
+
+  RETURN v_user;
+END;
+$;
+
 CREATE OR REPLACE FUNCTION public.learn_save_lesson_progress(p_lesson_id uuid,p_lesson_version integer,p_current_block integer,p_completed boolean DEFAULT false)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
-DECLARE v_user uuid:=auth.uid(); v_snapshot jsonb; v_topic uuid; v_count integer; v_total integer; v_done integer; v_questions integer; v_challenge boolean;
+DECLARE v_user uuid:=public.learn_assert_student_lesson_access(p_lesson_id); v_snapshot jsonb; v_topic uuid; v_count integer; v_total integer; v_done integer; v_questions integer; v_challenge boolean;
 BEGIN
-  IF v_user IS NULL THEN RAISE EXCEPTION 'Authentication is required'; END IF;
   SELECT snapshot INTO v_snapshot FROM public.learn_content_publications WHERE entity_type='lesson' AND entity_id=p_lesson_id ORDER BY version DESC LIMIT 1;
   IF v_snapshot IS NULL OR v_snapshot->>'status'<>'published' OR (v_snapshot->>'version')::integer<>p_lesson_version THEN RAISE EXCEPTION 'This is not the current published lesson version'; END IF;
   v_topic:=(v_snapshot->>'topic_id')::uuid;
@@ -133,9 +184,8 @@ $$;
 
 CREATE OR REPLACE FUNCTION public.learn_submit_lesson_answer(p_lesson_id uuid,p_block_index integer,p_selected_option text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
-DECLARE v_user uuid:=auth.uid(); v_snapshot jsonb; v_block jsonb; v_topic uuid; v_version integer; v_key text; v_correct boolean; v_total integer; v_attempted integer; v_right integer; v_lessons_done boolean;
+DECLARE v_user uuid:=public.learn_assert_student_lesson_access(p_lesson_id); v_snapshot jsonb; v_block jsonb; v_topic uuid; v_version integer; v_key text; v_correct boolean; v_total integer; v_attempted integer; v_right integer; v_lessons_done boolean;
 BEGIN
-  IF v_user IS NULL THEN RAISE EXCEPTION 'Authentication is required'; END IF;
   SELECT snapshot,version INTO v_snapshot,v_version FROM public.learn_content_publications WHERE entity_type='lesson' AND entity_id=p_lesson_id ORDER BY version DESC LIMIT 1;
   IF v_snapshot IS NULL OR v_snapshot->>'status'<>'published' OR v_snapshot->'content'->>'schemaVersion'<>'2' OR p_block_index<0 OR p_block_index>=jsonb_array_length(v_snapshot->'content'->'blocks') THEN RAISE EXCEPTION 'Published question not found'; END IF;
   v_block:=v_snapshot->'content'->'blocks'->p_block_index;
@@ -153,6 +203,7 @@ BEGIN
 END;
 $$;
 
+REVOKE ALL ON FUNCTION public.learn_assert_student_lesson_access(uuid) FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION public.learn_save_lesson_progress(uuid,integer,integer,boolean) FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION public.learn_submit_lesson_answer(uuid,integer,text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.learn_save_lesson_progress(uuid,integer,integer,boolean) TO authenticated;
