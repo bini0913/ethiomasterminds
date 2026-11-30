@@ -248,7 +248,7 @@ export default function LearnContentStudioPage() {
     </header>
     {error && <Card className="border-destructive/40"><CardContent className="p-4 text-sm text-destructive">{error}</CardContent></Card>}
     <nav className="flex gap-2 overflow-x-auto pb-1" aria-label="Content Studio sections">
-      {tabs.filter((item) => item.id !== "curricula" || isAdmin).filter((item) => item.id !== "history" || isAdmin || revisions.length > 0).map((item) => <Button key={item.id} size="sm" variant={tab === item.id ? "default" : "outline"} onClick={() => { setTab(item.id); if (item.id === "curricula") resetEditor("curriculum"); }}>{item.label}</Button>)}
+      {tabs.filter((item) => item.id !== "curricula" || isAdmin).filter((item) => item.id !== "history" || isAdmin || revisions.length > 0).map((item) => <Button key={item.id} size="sm" variant={tab === item.id ? "default" : "outline"} onClick={() => { setTab(item.id); if (item.id in TYPE_BY_TAB) resetEditor(TYPE_BY_TAB[item.id as keyof typeof TYPE_BY_TAB]); }}>{item.label}</Button>)}
     </nav>
 
     {tab === "overview" && <>
