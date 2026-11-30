@@ -355,6 +355,17 @@ BEGIN
     RETURN NEW;
   END IF;
 
+  IF TG_TABLE_NAME = 'learn_units'
+     AND NEW.source_verification IS DISTINCT FROM OLD.source_verification
+     AND NEW.source_verification = 'verified'
+     AND NOT (
+       public.has_role(auth.uid(), 'admin'::public.app_role)
+       OR public.has_role(auth.uid(), 'extreme_admin'::public.app_role)
+       OR public.has_role(auth.uid(), 'super_admin'::public.app_role)
+     ) THEN
+    RAISE EXCEPTION 'Only an administrator can verify a curriculum source';
+  END IF;
+
   IF NEW.status IS DISTINCT FROM OLD.status AND NEW.status = 'approved' THEN
     v_required_version := OLD.version;
     IF NOT EXISTS (
