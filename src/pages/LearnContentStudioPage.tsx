@@ -40,7 +40,7 @@ const blankForm = (type: ContentType): Record<string, string> => {
   if (type === "curriculum") return { code: "", name: "", region: "", academic_year_label: "", grade_levels: "9, 10, 11, 12" };
   if (type === "unit") return { curriculum_id: "", grade_level: "9", subject: "", unit_code: "", title: "", description: "", sequence_number: "1", learning_objectives: "", source_title: "", source_reference: "", source_url: "" };
   if (type === "topic") return { unit_id: "", title: "", description: "", sequence_number: "1", source_reference: "" };
-  return { topic_id: "", title: "", sequence_number: "1", learning_objectives: "", estimated_minutes: "15", source_reference: "", body: "" };
+  return { topic_id: "", title: "", sequence_number: "1", learning_objectives: "", estimated_minutes: "15", source_reference: "", body: JSON.stringify({ blocks: [{ type: "heading", text: "Introduction" }, { type: "paragraph", text: "Explain the key idea clearly." }, { type: "example", title: "Worked example", text: "Show each reasoning step." }, { type: "question", prompt: "Check your understanding", options: [{ id: "A", text: "Option A" }, { id: "B", text: "Option B" }], answerKey: "A", hint: "Think about the definition.", explanation: "Explain why the correct answer is right." }] }, null, 2) };
 };
 
 const toLines = (value: unknown) => Array.isArray(value) ? value.join("\n") : "";
@@ -135,7 +135,7 @@ export default function LearnContentStudioPage() {
       setForm({ unit_id: row.unit_id, title: row.title, description: row.description || "", sequence_number: String(row.sequence_number), source_reference: row.source_reference || "" });
     } else {
       const content = row.content && typeof row.content === "object" ? row.content : {};
-      setForm({ topic_id: row.topic_id, title: row.title, sequence_number: String(row.sequence_number), learning_objectives: toLines(row.learning_objectives), estimated_minutes: String(row.estimated_minutes || 15), source_reference: row.source_reference || "", body: typeof content.body === "string" ? content.body : "" });
+      setForm({ topic_id: row.topic_id, title: row.title, sequence_number: String(row.sequence_number), learning_objectives: toLines(row.learning_objectives), estimated_minutes: String(row.estimated_minutes || 15), source_reference: row.source_reference || "", body: JSON.stringify(content.schemaVersion === 2 && Array.isArray(content.blocks) ? { blocks: content.blocks } : { blocks: [{ type: "markdown", body: typeof content.body === "string" ? content.body : "" }] }, null, 2) });
     }
     setTab(type === "curriculum" ? "curricula" : type === "unit" ? "units" : type === "topic" ? "topics" : "lessons");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -161,7 +161,16 @@ export default function LearnContentStudioPage() {
       payload = { unit_id: form.unit_id, title: form.title.trim(), description: form.description.trim(), sequence_number: Number(form.sequence_number), source_reference: form.source_reference.trim() };
     } else {
       if (!form.topic_id || !form.title.trim() || !form.source_reference.trim() || !form.body.trim() || !fromLines(form.learning_objectives).length) { toast.error("Choose a topic and provide a lesson title, source reference, at least one learning objective and lesson content."); return; }
-      payload = { topic_id: form.topic_id, title: form.title.trim(), sequence_number: Number(form.sequence_number), learning_objectives: fromLines(form.learning_objectives), estimated_minutes: Number(form.estimated_minutes) || 15, source_reference: form.source_reference.trim(), content: { schemaVersion: 1, format: "markdown", body: form.body.trim() } };
+      let lessonBlocks: unknown;
+      try {
+        const parsed = JSON.parse(form.body);
+        if (!parsed || !Array.isArray(parsed.blocks) || parsed.blocks.length === 0) throw new Error("Add at least one lesson block.");
+        lessonBlocks = parsed.blocks;
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Lesson blocks must be valid JSON with a blocks array.");
+        return;
+      }
+      payload = { topic_id: form.topic_id, title: form.title.trim(), sequence_number: Number(form.sequence_number), learning_objectives: fromLines(form.learning_objectives), estimated_minutes: Number(form.estimated_minutes) || 15, source_reference: form.source_reference.trim(), content: { schemaVersion: 2, format: "blocks", blocks: lessonBlocks } };
     }
 
     setSaving(true);
@@ -335,8 +344,8 @@ export default function LearnContentStudioPage() {
               <div className="grid grid-cols-2 gap-3"><Field label="Sequence"><Input type="number" min="1" required value={form.sequence_number} onChange={(e) => setForm({ ...form, sequence_number: e.target.value })}/></Field><Field label="Estimated minutes"><Input type="number" min="1" max="240" value={form.estimated_minutes} onChange={(e) => setForm({ ...form, estimated_minutes: e.target.value })}/></Field></div>
               <Field label="Learning objectives (one per line)"><Textarea value={form.learning_objectives} onChange={(e) => setForm({ ...form, learning_objectives: e.target.value })}/></Field>
               <Field label="Textbook / source reference"><Input required value={form.source_reference} onChange={(e) => setForm({ ...form, source_reference: e.target.value })}/></Field>
-              <Field label="Lesson content (Markdown)"><Textarea required className="min-h-64 font-mono text-sm" value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} placeholder={"## Introduction\nExplain the key idea…\n\n## Worked example\nShow each step…\n\n## Remember\nSummarize the key point…"}/></Field>
-              <p className="text-xs text-muted-foreground">Content is saved using Learn lesson schema version 1 (Markdown body). The student lesson player will render this approved content in V4.</p>
+              <Field label="Structured lesson blocks (JSON)"><Textarea required className="min-h-80 font-mono text-xs" value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} placeholder={"{\n  \"blocks\": [\n    { \"type\": \"heading\", \"text\": \"Introduction\" },\n    { \"type\": \"paragraph\", \"text\": \"Explain the key idea.\" },\n    { \"type\": \"question\", \"prompt\": \"Check your understanding\", \"options\": [{ \"id\": \"A\", \"text\": \"Option A\" }, { \"id\": \"B\", \"text\": \"Option B\" }], \"answerKey\": \"A\", \"explanation\": \"Explain the answer.\" }\n  ]\n}"}/></Field>
+              <p className="text-xs text-muted-foreground">Use heading, paragraph, markdown, example, formula, image, callout, divider and question blocks. Answer keys and explanations are withheld from students until an answer is submitted. Existing Markdown lessons remain readable.</p>
             </>}
             <div className="flex flex-wrap gap-2 pt-2"><Button type="submit" disabled={saving}>{saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Plus className="mr-2 h-4 w-4"/>}{editingId ? "Save draft" : "Create draft"}</Button><Button type="button" variant="outline" onClick={() => resetEditor(editorType)}>Clear</Button></div>
           </form>}
