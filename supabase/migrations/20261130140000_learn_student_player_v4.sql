@@ -35,6 +35,7 @@ CREATE TABLE public.learn_student_lesson_attempts (
 CREATE INDEX learn_student_lesson_progress_user_idx ON public.learn_student_lesson_progress(user_id,last_opened_at DESC);
 CREATE INDEX learn_student_topic_progress_user_idx ON public.learn_student_topic_progress(user_id,completed_at DESC);
 CREATE INDEX learn_student_lesson_attempts_user_topic_idx ON public.learn_student_lesson_attempts(user_id,topic_id,attempted_at DESC);
+CREATE INDEX learn_student_lesson_attempts_user_lesson_idx ON public.learn_student_lesson_attempts(user_id,lesson_id,lesson_version,block_index);
 
 ALTER TABLE public.learn_student_lesson_progress ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.learn_student_topic_progress ENABLE ROW LEVEL SECURITY;
