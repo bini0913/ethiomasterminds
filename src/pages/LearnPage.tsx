@@ -280,7 +280,7 @@ export default function LearnPage() {
             {selectedUnit.learning_objectives?.length > 0 && <div className="space-y-2"><h3 className="font-semibold">What you will learn</h3><ul className="space-y-2">{selectedUnit.learning_objectives.map((objective, index) => <li key={index} className="flex gap-2 text-sm"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary"/><span>{objective}</span></li>)}</ul></div>}
             <LearnJourneyRoad topics={selectedUnit.topics} />
             <div className="rounded-xl bg-muted/50 p-4"><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Textbook / source reference</p><p className="mt-1 text-sm font-medium">{selectedUnit.source_title}</p>{selectedUnit.source_reference && <p className="mt-1 text-sm text-muted-foreground">{selectedUnit.source_reference}</p>}{selectedUnit.source_url && <a className="mt-2 inline-block text-sm font-semibold text-primary underline underline-offset-4" href={selectedUnit.source_url} target="_blank" rel="noreferrer">Open source reference</a>}</div>
-            <p className="text-sm text-muted-foreground">Opening a lesson records learning progress. Topic completion requires finishing its published lessons and answering its published questions; it does not automatically mean mastery.</p>
+            <p className="text-sm text-muted-foreground">Opening a lesson records learning progress. This overview does not mark the unit as completed or mastered. Topic completion requires finishing its published lessons and answering its published questions; it does not automatically mean mastery.</p>
           </CardContent></Card>
         </section>
       ) : (
