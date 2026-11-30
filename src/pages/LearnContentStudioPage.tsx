@@ -248,6 +248,7 @@ export default function LearnContentStudioPage() {
       {isAdmin && row.status === "approved" && <Button size="sm" onClick={() => void setStatus(type, row, "published")}>Publish</Button>}
       {(row.status === "draft" || row.status === "in_review") && (isAdmin || row.created_by === user?.id) && <Button size="sm" variant="ghost" onClick={() => editItem(type, row)}>Edit draft</Button>}
       {isAdmin && (row.status === "published" || row.status === "approved") && <Button size="sm" variant="outline" onClick={() => void createRevision(type, row)}>Create new version</Button>}
+      {isAdmin && row.status !== "archived" && <Button size="sm" variant="ghost" onClick={() => { if (window.confirm("Archive this item? It will no longer appear in the student-facing published curriculum, and its history will be retained.")) void setStatus(type, row, "archived"); }}>Archive</Button>}
     </div>;
   };
 
