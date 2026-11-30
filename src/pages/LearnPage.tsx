@@ -142,7 +142,7 @@ export default function LearnPage() {
             setUnits((unitsResponse.data || []).map((unit: Record<string, any>) => ({
               ...unit,
               topics: publishedTopics.filter((topic) => topic.unit_id === unit.id),
-            })) as LearnUnit[]);
+            })) as unknown as LearnUnit[]);
           } else {
             setCurriculumAvailable(false);
             setUnits([]);
