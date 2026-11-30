@@ -120,6 +120,8 @@ FROM (
   WHERE entity_type = 'unit'
   ORDER BY entity_id, version DESC
 ) AS latest
+JOIN public.learn_published_curricula AS curriculum
+  ON curriculum.id = (latest.snapshot->>'curriculum_id')::uuid
 WHERE latest.snapshot->>'status' = 'published';
 
 CREATE OR REPLACE VIEW public.learn_published_topics
@@ -140,6 +142,8 @@ FROM (
   WHERE entity_type = 'topic'
   ORDER BY entity_id, version DESC
 ) AS latest
+JOIN public.learn_published_units AS unit
+  ON unit.id = (latest.snapshot->>'unit_id')::uuid
 WHERE latest.snapshot->>'status' = 'published';
 
 CREATE OR REPLACE VIEW public.learn_published_lessons
@@ -162,6 +166,8 @@ FROM (
   WHERE entity_type = 'lesson'
   ORDER BY entity_id, version DESC
 ) AS latest
+JOIN public.learn_published_topics AS topic
+  ON topic.id = (latest.snapshot->>'topic_id')::uuid
 WHERE latest.snapshot->>'status' = 'published';
 
 GRANT SELECT ON public.learn_published_curricula, public.learn_published_units,
