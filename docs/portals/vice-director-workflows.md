@@ -82,3 +82,18 @@ The export deliberately contains no student names, usernames, case notes, reason
 - Shows live active-student scope, grade distribution and permission-gated attendance, support and assessment indicators.
 - Lists attendance follow-up using the loaded attendance records and mapped sections, plus support indicators when authorized.
 - The page does not provision accounts, modify enrollment, expose credentials, change behavior records or publish official results. All underlying records continue to rely on existing school/division scope and row-level-security.
+
+
+## Part 8 — staff oversight
+
+- Adds a permission-gated read-only teacher coverage register for the Vice Director's assigned division.
+- Shows active visible teachers, current visible section/subject assignments and teachers with no assignment visible for follow-up with the Division Director.
+- Assignment rows are filtered to section IDs returned in the current division-scoped workspace.
+- Does not create or deactivate staff accounts, appoint leadership, edit assignments, or perform HR decisions.
+
+## Part 9 — academic monitoring
+
+- Adds a division-scoped read-only summary of assessments and homework by subject, submitted assessments awaiting review (only when review permission exists), and overdue homework.
+- Lists visible homework items and their status/due dates to support teacher follow-up.
+- Does not change assessment/homework records, marks, averages, ranks or official results. Existing permission-guarded review workflows remain the only action route.
+- Counts are limited to the sections and records loaded through the current appointment scope; unavailable review permissions are shown as unavailable, not zero.
