@@ -191,6 +191,7 @@ GRANT USAGE, SELECT ON SEQUENCE public.learn_content_revisions_id_seq TO authent
 
 CREATE POLICY learn_curricula_published_read ON public.learn_curricula
   FOR SELECT TO authenticated USING (status = 'published');
+CREATE POLICY learn_curricula_reviewer_read ON public.learn_curricula FOR SELECT TO authenticated USING (status = 'in_review' AND public.has_role(auth.uid(), 'teacher'::public.app_role));
 CREATE POLICY learn_curricula_admin_manage ON public.learn_curricula
   FOR ALL TO authenticated
   USING (public.has_role(auth.uid(), 'admin'::public.app_role) OR public.has_role(auth.uid(), 'extreme_admin'::public.app_role) OR public.has_role(auth.uid(), 'super_admin'::public.app_role))
@@ -202,6 +203,7 @@ CREATE POLICY learn_units_published_read ON public.learn_units
       SELECT 1 FROM public.learn_curricula c WHERE c.id = curriculum_id AND c.status = 'published'
     )
   );
+CREATE POLICY learn_units_reviewer_read ON public.learn_units FOR SELECT TO authenticated USING (status = 'in_review' AND public.has_role(auth.uid(), 'teacher'::public.app_role));
 CREATE POLICY learn_units_author_read ON public.learn_units FOR SELECT TO authenticated USING (created_by = auth.uid() AND public.has_role(auth.uid(), 'teacher'::public.app_role));
 CREATE POLICY learn_units_author_insert ON public.learn_units
   FOR INSERT TO authenticated WITH CHECK (
@@ -225,6 +227,7 @@ CREATE POLICY learn_topics_published_read ON public.learn_topics
       WHERE u.id = unit_id AND u.status = 'published' AND c.status = 'published'
     )
   );
+CREATE POLICY learn_topics_reviewer_read ON public.learn_topics FOR SELECT TO authenticated USING (status = 'in_review' AND public.has_role(auth.uid(), 'teacher'::public.app_role));
 CREATE POLICY learn_topics_author_read ON public.learn_topics FOR SELECT TO authenticated USING (created_by = auth.uid() AND public.has_role(auth.uid(), 'teacher'::public.app_role));
 CREATE POLICY learn_topics_author_insert ON public.learn_topics
   FOR INSERT TO authenticated WITH CHECK (
@@ -250,6 +253,7 @@ CREATE POLICY learn_lessons_published_read ON public.learn_lessons
       WHERE t.id = topic_id AND t.status = 'published' AND u.status = 'published' AND c.status = 'published'
     )
   );
+CREATE POLICY learn_lessons_reviewer_read ON public.learn_lessons FOR SELECT TO authenticated USING (status = 'in_review' AND public.has_role(auth.uid(), 'teacher'::public.app_role));
 CREATE POLICY learn_lessons_author_read ON public.learn_lessons FOR SELECT TO authenticated USING (created_by = auth.uid() AND public.has_role(auth.uid(), 'teacher'::public.app_role));
 CREATE POLICY learn_lessons_author_insert ON public.learn_lessons
   FOR INSERT TO authenticated WITH CHECK (
