@@ -70,6 +70,11 @@ export default function LearnJourneyRoad({ topics }: { topics: Topic[] }) {
     return grouped;
   }, [lessons]);
 
+  const completedLessonKeys = useMemo(
+    () => new Set(progressRows.filter((row) => row.completed).map((row) => `${row.lesson_id}:${row.lesson_version}`)),
+    [progressRows],
+  );
+
   // Recalculate against the currently published lesson versions. A new publication
   // cannot inherit completion from an older lesson version or stale topic summary.
   const completedTopics = useMemo(() => {
@@ -123,7 +128,7 @@ export default function LearnJourneyRoad({ topics }: { topics: Topic[] }) {
               {topicLessons.length ? <div className="flex flex-wrap gap-2">
                 {topicLessons.map((lesson) => <div key={lesson.id} className="flex flex-wrap gap-2">
                   <button type="button" onClick={() => navigate(`/learn/lesson/${lesson.id}`)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-primary/25 bg-primary/5 px-3 py-2 text-sm font-semibold text-primary hover:bg-primary/10"><BookOpen className="h-4 w-4" />{lesson.title}</button>
-                  {lesson.content?.schemaVersion === 2 && lesson.content.blocks?.some((block: any) => block.type === "question") && <button type="button" onClick={() => navigate(`/learn/lesson/${lesson.id}?mode=challenge`)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm font-semibold text-amber-800 dark:text-amber-200"><CircleHelp className="h-4 w-4" />Questions</button>}
+                  {lesson.content?.schemaVersion === 2 && lesson.content.blocks?.some((block: any) => block.type === "question") && <button type="button" disabled={!completedLessonKeys.has(`${lesson.id}:${lesson.version}`)} onClick={() => navigate(`/learn/lesson/${lesson.id}?mode=challenge`)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm font-semibold text-amber-800 enabled:hover:bg-amber-500/15 disabled:cursor-not-allowed disabled:opacity-50 dark:text-amber-200">{completedLessonKeys.has(`${lesson.id}:${lesson.version}`) ? <CircleHelp className="h-4 w-4" /> : <LockKeyhole className="h-4 w-4" />}{completedLessonKeys.has(`${lesson.id}:${lesson.version}`) ? "Questions" : "Finish lesson first"}</button>}
                 </div>)}
               </div> : <span className="inline-flex items-center gap-2 rounded-xl border border-dashed px-3 py-2 text-sm text-muted-foreground"><LockKeyhole className="h-4 w-4" />No published lessons yet</span>}
               {topicLessons.length > 0 && <p className="text-xs text-muted-foreground">{topicLessons.length} published lesson{topicLessons.length === 1 ? "" : "s"} · {topicLessons.some((lesson) => lesson.content?.schemaVersion === 2 && lesson.content.blocks?.some((block: any) => block.type === "question")) ? "question challenge available" : "questions not published yet"}</p>}
