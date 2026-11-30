@@ -123,7 +123,7 @@ export function ViceDirectorAcademicMonitoring({assessments,homework,sections,ca
  const scopedAssessments=assessments.filter(a=>sectionIds.has(a.section_id));
  const scopedHomework=homework.filter(h=>sectionIds.has(h.section_id));
  const submitted=scopedAssessments.filter(a=>a.status==="submitted");
- const pendingHomework=scopedHomework.filter(h=>h.status==="pending");
+
  const now=new Date();
  const overdue=scopedHomework.filter(h=>h.due_at&&new Date(h.due_at)<now&&!["completed","submitted","approved","closed"].includes(String(h.status).toLowerCase()));
  const bySubject=new Map<string,{assessments:number;homework:number;pending:number}>();
