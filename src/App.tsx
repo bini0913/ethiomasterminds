@@ -49,6 +49,7 @@ const SocialHub = lazy(() => import("./pages/SocialHub"));
 const AvatarCreator = lazy(() => import("./pages/AvatarCreator"));
 const AcademicMode = lazy(() => import("./pages/AcademicMode"));
 const LearnPage = lazy(() => import("./pages/LearnPage"));
+const LearnContentStudioPage = lazy(() => import("./pages/LearnContentStudioPage"));
 const AcademicSetup = lazy(() => import("./pages/AcademicSetup"));
 const FlashcardsPage = lazy(() => import("./pages/FlashcardsPage"));
 const TopicCoveragePage = lazy(() => import("./pages/TopicCoveragePage"));
@@ -126,6 +127,7 @@ const appRouteTitles: Array<{ prefix: string; title: string }> = [
   { prefix: "/academic/insights", title: "Academic Insights" },
   { prefix: "/academic", title: "Academic Mode" },
   { prefix: "/learning-dna", title: "Learning DNA" },
+  { prefix: "/learn/studio", title: "Content Studio" },
   { prefix: "/learn", title: "Learn" },
   { prefix: "/lobby", title: "Game Lobby" },
   { prefix: "/multiplayer", title: "Multiplayer" },
@@ -433,6 +435,7 @@ const App = () => (
                               />
                               <Route path="/revision" element={<ProtectedRoute allowedRoles={["student", "teacher", "admin", "manager", "extreme_admin"]}><TimeTravelRevision /></ProtectedRoute>} />
                               <Route path="/avatar-creator" element={<ProtectedRoute allowedRoles={["student", "teacher", "admin", "manager", "extreme_admin"]}><AvatarCreator /></ProtectedRoute>} />
+                              <Route path="/learn/studio" element={<ProtectedRoute allowedRoles={["teacher", "admin", "super_admin", "extreme_admin"]}><LearnContentStudioPage /></ProtectedRoute>} />
                               <Route path="/learn" element={<ProtectedRoute allowedRoles={["student"]}><LearnPage /></ProtectedRoute>} />
                               <Route path="/academic" element={<EarlyTierRestrictedRoute><AcademicMode /></EarlyTierRestrictedRoute>} />
                               <Route path="/study-mode" element={<ProtectedRoute allowedRoles={["student", "teacher", "admin", "manager", "extreme_admin"]}><StudyModePage /></ProtectedRoute>} />
