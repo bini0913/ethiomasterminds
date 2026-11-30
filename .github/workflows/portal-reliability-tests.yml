@@ -48,6 +48,12 @@ jobs:
       - name: Install application dependencies
         run: npm install --legacy-peer-deps
 
+      - name: Verify Learn curriculum and publication contracts
+        run: npm run check:learn-curriculum
+
+      - name: Verify Learn Content Studio contracts
+        run: npm run check:learn-content-studio
+
       - name: Verify School Manager workflow contracts
         run: npm run check:school-manager
 
