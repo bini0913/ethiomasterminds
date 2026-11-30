@@ -85,6 +85,7 @@ const protectedRouteRoleContracts = new Map([
   ["/super-admin", ["super_admin"]],
   ["/root-control-portal-9xA7", ["extreme_admin"]],
   ["/migrate-supabase", ["extreme_admin"]],
+  ["/learn/studio", ["teacher", "admin", "super_admin", "extreme_admin"]],
 ]);
 
 for (const [route, expectedRoles] of protectedRouteRoleContracts) {
