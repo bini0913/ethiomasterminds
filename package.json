@@ -56,7 +56,8 @@
     "check:hr-director-part10": "node scripts/check-hr-director-part10.mjs",
     "check:hr-director-part11": "node scripts/check-hr-director-part11.mjs",
     "check:hr-director-final-completion": "node scripts/check-hr-director-final-completion.mjs",
-    "check:learn-curriculum": "node scripts/check-learn-curriculum.mjs"
+    "check:learn-curriculum": "node scripts/check-learn-curriculum.mjs",
+    "check:learn-content-studio": "node scripts/check-learn-content-studio.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.5.2",
