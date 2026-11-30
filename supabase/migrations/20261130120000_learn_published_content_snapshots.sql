@@ -150,7 +150,7 @@ SELECT
   (latest.snapshot->>'topic_id')::uuid AS topic_id,
   latest.snapshot->>'title' AS title,
   (latest.snapshot->>'sequence_number')::integer AS sequence_number,
-  ARRAY(SELECT value FROM jsonb_array_elements_text(COALESCE(latest.snapshot->'learning_objectives', '[]'::jsonb)) AS value) AS learning_objectives,
+  ARRAY(SELECT item FROM jsonb_array_elements_text(COALESCE(latest.snapshot->'learning_objectives', '[]'::jsonb)) AS items(item)) AS learning_objectives,
   NULLIF(latest.snapshot->>'estimated_minutes', '')::integer AS estimated_minutes,
   COALESCE(latest.snapshot->'content', '{}'::jsonb) AS content,
   COALESCE(latest.snapshot->>'source_reference', '') AS source_reference,
