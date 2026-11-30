@@ -113,7 +113,7 @@ RETURNS uuid
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, pg_temp
-AS $
+AS $$
 DECLARE
   v_user uuid := auth.uid();
   v_grade integer;
@@ -158,7 +158,7 @@ BEGIN
 
   RETURN v_user;
 END;
-$;
+$$;
 
 CREATE OR REPLACE FUNCTION public.learn_save_lesson_progress(p_lesson_id uuid,p_lesson_version integer,p_current_block integer,p_completed boolean DEFAULT false)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
