@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BookOpen, CheckCircle2, Clock3, FileText, History, Layers3, Loader2, Plus, RefreshCw, ShieldCheck, Sparkles, XCircle } from "lucide-react";
+import type { FormEvent, ReactNode } from "react";
+import { BookOpen, CheckCircle2, Clock3, FileText, Loader2, Plus, RefreshCw, ShieldCheck, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useUser } from "@/context/UserContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -20,6 +21,7 @@ const TABLES: Record<ContentType, string> = {
   topic: "learn_topics",
   lesson: "learn_lessons",
 };
+const TYPE_BY_TAB = { curricula: "curriculum", units: "unit", topics: "topic", lessons: "lesson" } as const;
 const LABELS: Record<ContentType, string> = {
   curriculum: "Curriculum",
   unit: "Unit",
@@ -139,7 +141,7 @@ export default function LearnContentStudioPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const save = async (event: React.FormEvent) => {
+  const save = async (event: FormEvent) => {
     event.preventDefault();
     if (!canAuthor) return;
     const db = supabase as any;
@@ -230,7 +232,6 @@ export default function LearnContentStudioPage() {
   };
 
   const itemsFor = (type: ContentType) => type === "curriculum" ? curricula : type === "unit" ? units : type === "topic" ? topics : lessons;
-  const title = tab === "overview" ? "Content overview" : tab === "reviews" ? "Review queue" : tab === "history" ? "Version history" : LABELS[tab.slice(0, -1) as ContentType] + "s";
   const tabs: { id: StudioTab; label: string }[] = [
     { id: "overview", label: "Overview" }, { id: "curricula", label: "Curricula" },
     { id: "units", label: "Units" }, { id: "topics", label: "Topics" },
@@ -271,10 +272,10 @@ export default function LearnContentStudioPage() {
     {(["curricula", "units", "topics", "lessons"] as const).includes(tab as any) && <>
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(340px,0.85fr)]">
         <Card><CardHeader><CardTitle>{LABELS[tab.slice(0, -1) as ContentType]} library</CardTitle><CardDescription>Only content allowed by your account permissions appears here.</CardDescription></CardHeader><CardContent className="space-y-3">
-          {itemsFor(tab.slice(0, -1) as ContentType).map((row) => <div key={row.id} className="rounded-xl border p-3">
+          {itemsFor(TYPE_BY_TAB[tab as keyof typeof TYPE_BY_TAB]).map((row) => <div key={row.id} className="rounded-xl border p-3">
             <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-semibold">{row.title || row.name || row.code}</p><p className="mt-1 text-xs text-muted-foreground">Version {row.version} · {row.status.replace("_", " ")}</p>{row.source_verification && <p className="mt-1 text-xs text-muted-foreground">Source: {row.source_verification}</p>}</div><Badge variant={STATUS_STYLES[row.status] as any}>{row.status.replace("_", " ")}</Badge></div>
             <div className="mt-3 flex flex-wrap gap-2">
-              {renderStatusActions(tab.slice(0, -1) as ContentType, row)}
+              {renderStatusActions(TYPE_BY_TAB[tab as keyof typeof TYPE_BY_TAB], row)}
             </div>
           </div>)}
           {itemsFor(tab.slice(0, -1) as ContentType).length === 0 && <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">No {tab} are available yet.</p>}
@@ -331,6 +332,6 @@ export default function LearnContentStudioPage() {
   </div>;
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, children }: { label: string; children: ReactNode }) {
   return <div className="space-y-1.5"><Label>{label}</Label>{children}</div>;
 }
