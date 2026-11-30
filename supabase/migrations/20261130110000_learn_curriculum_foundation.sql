@@ -191,11 +191,11 @@ GRANT USAGE, SELECT ON SEQUENCE public.learn_content_revisions_id_seq TO authent
 
 CREATE POLICY learn_curricula_published_read ON public.learn_curricula
   FOR SELECT TO authenticated USING (status = 'published');
-CREATE POLICY learn_curricula_reviewer_read ON public.learn_curricula FOR SELECT TO authenticated USING (status = 'in_review' AND public.has_role(auth.uid(), 'teacher'::public.app_role));
+CREATE POLICY learn_curricula_reviewer_read ON public.learn_curricula FOR SELECT TO authenticated USING (status = 'in_review' AND public.has_role((select auth.uid()), 'teacher'::public.app_role));
 CREATE POLICY learn_curricula_admin_manage ON public.learn_curricula
   FOR ALL TO authenticated
-  USING (public.has_role(auth.uid(), 'admin'::public.app_role) OR public.has_role(auth.uid(), 'extreme_admin'::public.app_role) OR public.has_role(auth.uid(), 'super_admin'::public.app_role))
-  WITH CHECK (public.has_role(auth.uid(), 'admin'::public.app_role) OR public.has_role(auth.uid(), 'extreme_admin'::public.app_role) OR public.has_role(auth.uid(), 'super_admin'::public.app_role));
+  USING (public.has_role((select auth.uid()), 'admin'::public.app_role) OR public.has_role((select auth.uid()), 'extreme_admin'::public.app_role) OR public.has_role((select auth.uid()), 'super_admin'::public.app_role))
+  WITH CHECK (public.has_role((select auth.uid()), 'admin'::public.app_role) OR public.has_role((select auth.uid()), 'extreme_admin'::public.app_role) OR public.has_role((select auth.uid()), 'super_admin'::public.app_role));
 
 CREATE POLICY learn_units_published_read ON public.learn_units
   FOR SELECT TO authenticated USING (
@@ -203,22 +203,22 @@ CREATE POLICY learn_units_published_read ON public.learn_units
       SELECT 1 FROM public.learn_curricula c WHERE c.id = curriculum_id AND c.status = 'published'
     )
   );
-CREATE POLICY learn_units_reviewer_read ON public.learn_units FOR SELECT TO authenticated USING (status = 'in_review' AND public.has_role(auth.uid(), 'teacher'::public.app_role));
-CREATE POLICY learn_units_author_read ON public.learn_units FOR SELECT TO authenticated USING (created_by = auth.uid() AND public.has_role(auth.uid(), 'teacher'::public.app_role));
+CREATE POLICY learn_units_reviewer_read ON public.learn_units FOR SELECT TO authenticated USING (status = 'in_review' AND public.has_role((select auth.uid()), 'teacher'::public.app_role));
+CREATE POLICY learn_units_author_read ON public.learn_units FOR SELECT TO authenticated USING (created_by = (select auth.uid()) AND public.has_role((select auth.uid()), 'teacher'::public.app_role));
 CREATE POLICY learn_units_author_insert ON public.learn_units
   FOR INSERT TO authenticated WITH CHECK (
-    created_by = auth.uid() AND status IN ('draft','in_review') AND public.has_role(auth.uid(), 'teacher'::public.app_role)
+    created_by = (select auth.uid()) AND status IN ('draft','in_review') AND public.has_role((select auth.uid()), 'teacher'::public.app_role)
   );
 CREATE POLICY learn_units_author_update ON public.learn_units
   FOR UPDATE TO authenticated USING (
-    created_by = auth.uid() AND status IN ('draft','in_review') AND public.has_role(auth.uid(), 'teacher'::public.app_role)
+    created_by = (select auth.uid()) AND status IN ('draft','in_review') AND public.has_role((select auth.uid()), 'teacher'::public.app_role)
   ) WITH CHECK (
-    created_by = auth.uid() AND status IN ('draft','in_review') AND public.has_role(auth.uid(), 'teacher'::public.app_role)
+    created_by = (select auth.uid()) AND status IN ('draft','in_review') AND public.has_role((select auth.uid()), 'teacher'::public.app_role)
   );
 CREATE POLICY learn_units_admin_manage ON public.learn_units
   FOR ALL TO authenticated
-  USING (public.has_role(auth.uid(), 'admin'::public.app_role) OR public.has_role(auth.uid(), 'extreme_admin'::public.app_role) OR public.has_role(auth.uid(), 'super_admin'::public.app_role))
-  WITH CHECK (public.has_role(auth.uid(), 'admin'::public.app_role) OR public.has_role(auth.uid(), 'extreme_admin'::public.app_role) OR public.has_role(auth.uid(), 'super_admin'::public.app_role));
+  USING (public.has_role((select auth.uid()), 'admin'::public.app_role) OR public.has_role((select auth.uid()), 'extreme_admin'::public.app_role) OR public.has_role((select auth.uid()), 'super_admin'::public.app_role))
+  WITH CHECK (public.has_role((select auth.uid()), 'admin'::public.app_role) OR public.has_role((select auth.uid()), 'extreme_admin'::public.app_role) OR public.has_role((select auth.uid()), 'super_admin'::public.app_role));
 
 CREATE POLICY learn_topics_published_read ON public.learn_topics
   FOR SELECT TO authenticated USING (
@@ -227,22 +227,22 @@ CREATE POLICY learn_topics_published_read ON public.learn_topics
       WHERE u.id = unit_id AND u.status = 'published' AND c.status = 'published'
     )
   );
-CREATE POLICY learn_topics_reviewer_read ON public.learn_topics FOR SELECT TO authenticated USING (status = 'in_review' AND public.has_role(auth.uid(), 'teacher'::public.app_role));
-CREATE POLICY learn_topics_author_read ON public.learn_topics FOR SELECT TO authenticated USING (created_by = auth.uid() AND public.has_role(auth.uid(), 'teacher'::public.app_role));
+CREATE POLICY learn_topics_reviewer_read ON public.learn_topics FOR SELECT TO authenticated USING (status = 'in_review' AND public.has_role((select auth.uid()), 'teacher'::public.app_role));
+CREATE POLICY learn_topics_author_read ON public.learn_topics FOR SELECT TO authenticated USING (created_by = (select auth.uid()) AND public.has_role((select auth.uid()), 'teacher'::public.app_role));
 CREATE POLICY learn_topics_author_insert ON public.learn_topics
   FOR INSERT TO authenticated WITH CHECK (
-    created_by = auth.uid() AND status IN ('draft','in_review') AND public.has_role(auth.uid(), 'teacher'::public.app_role)
+    created_by = (select auth.uid()) AND status IN ('draft','in_review') AND public.has_role((select auth.uid()), 'teacher'::public.app_role)
   );
 CREATE POLICY learn_topics_author_update ON public.learn_topics
   FOR UPDATE TO authenticated USING (
-    created_by = auth.uid() AND status IN ('draft','in_review') AND public.has_role(auth.uid(), 'teacher'::public.app_role)
+    created_by = (select auth.uid()) AND status IN ('draft','in_review') AND public.has_role((select auth.uid()), 'teacher'::public.app_role)
   ) WITH CHECK (
-    created_by = auth.uid() AND status IN ('draft','in_review') AND public.has_role(auth.uid(), 'teacher'::public.app_role)
+    created_by = (select auth.uid()) AND status IN ('draft','in_review') AND public.has_role((select auth.uid()), 'teacher'::public.app_role)
   );
 CREATE POLICY learn_topics_admin_manage ON public.learn_topics
   FOR ALL TO authenticated
-  USING (public.has_role(auth.uid(), 'admin'::public.app_role) OR public.has_role(auth.uid(), 'extreme_admin'::public.app_role) OR public.has_role(auth.uid(), 'super_admin'::public.app_role))
-  WITH CHECK (public.has_role(auth.uid(), 'admin'::public.app_role) OR public.has_role(auth.uid(), 'extreme_admin'::public.app_role) OR public.has_role(auth.uid(), 'super_admin'::public.app_role));
+  USING (public.has_role((select auth.uid()), 'admin'::public.app_role) OR public.has_role((select auth.uid()), 'extreme_admin'::public.app_role) OR public.has_role((select auth.uid()), 'super_admin'::public.app_role))
+  WITH CHECK (public.has_role((select auth.uid()), 'admin'::public.app_role) OR public.has_role((select auth.uid()), 'extreme_admin'::public.app_role) OR public.has_role((select auth.uid()), 'super_admin'::public.app_role));
 
 CREATE POLICY learn_lessons_published_read ON public.learn_lessons
   FOR SELECT TO authenticated USING (
@@ -253,37 +253,37 @@ CREATE POLICY learn_lessons_published_read ON public.learn_lessons
       WHERE t.id = topic_id AND t.status = 'published' AND u.status = 'published' AND c.status = 'published'
     )
   );
-CREATE POLICY learn_lessons_reviewer_read ON public.learn_lessons FOR SELECT TO authenticated USING (status = 'in_review' AND public.has_role(auth.uid(), 'teacher'::public.app_role));
-CREATE POLICY learn_lessons_author_read ON public.learn_lessons FOR SELECT TO authenticated USING (created_by = auth.uid() AND public.has_role(auth.uid(), 'teacher'::public.app_role));
+CREATE POLICY learn_lessons_reviewer_read ON public.learn_lessons FOR SELECT TO authenticated USING (status = 'in_review' AND public.has_role((select auth.uid()), 'teacher'::public.app_role));
+CREATE POLICY learn_lessons_author_read ON public.learn_lessons FOR SELECT TO authenticated USING (created_by = (select auth.uid()) AND public.has_role((select auth.uid()), 'teacher'::public.app_role));
 CREATE POLICY learn_lessons_author_insert ON public.learn_lessons
   FOR INSERT TO authenticated WITH CHECK (
-    created_by = auth.uid() AND status IN ('draft','in_review') AND public.has_role(auth.uid(), 'teacher'::public.app_role)
+    created_by = (select auth.uid()) AND status IN ('draft','in_review') AND public.has_role((select auth.uid()), 'teacher'::public.app_role)
   );
 CREATE POLICY learn_lessons_author_update ON public.learn_lessons
   FOR UPDATE TO authenticated USING (
-    created_by = auth.uid() AND status IN ('draft','in_review') AND public.has_role(auth.uid(), 'teacher'::public.app_role)
+    created_by = (select auth.uid()) AND status IN ('draft','in_review') AND public.has_role((select auth.uid()), 'teacher'::public.app_role)
   ) WITH CHECK (
-    created_by = auth.uid() AND status IN ('draft','in_review') AND public.has_role(auth.uid(), 'teacher'::public.app_role)
+    created_by = (select auth.uid()) AND status IN ('draft','in_review') AND public.has_role((select auth.uid()), 'teacher'::public.app_role)
   );
 CREATE POLICY learn_lessons_admin_manage ON public.learn_lessons
   FOR ALL TO authenticated
-  USING (public.has_role(auth.uid(), 'admin'::public.app_role) OR public.has_role(auth.uid(), 'extreme_admin'::public.app_role) OR public.has_role(auth.uid(), 'super_admin'::public.app_role))
-  WITH CHECK (public.has_role(auth.uid(), 'admin'::public.app_role) OR public.has_role(auth.uid(), 'extreme_admin'::public.app_role) OR public.has_role(auth.uid(), 'super_admin'::public.app_role));
+  USING (public.has_role((select auth.uid()), 'admin'::public.app_role) OR public.has_role((select auth.uid()), 'extreme_admin'::public.app_role) OR public.has_role((select auth.uid()), 'super_admin'::public.app_role))
+  WITH CHECK (public.has_role((select auth.uid()), 'admin'::public.app_role) OR public.has_role((select auth.uid()), 'extreme_admin'::public.app_role) OR public.has_role((select auth.uid()), 'super_admin'::public.app_role));
 
 CREATE POLICY learn_reviews_teacher_submit ON public.learn_content_reviews
   FOR INSERT TO authenticated WITH CHECK (
-    reviewer_id = auth.uid() AND public.has_role(auth.uid(), 'teacher'::public.app_role)
+    reviewer_id = (select auth.uid()) AND public.has_role((select auth.uid()), 'teacher'::public.app_role)
   );
 CREATE POLICY learn_reviews_admin_read ON public.learn_content_reviews
   FOR SELECT TO authenticated USING (
-    public.has_role(auth.uid(), 'admin'::public.app_role) OR public.has_role(auth.uid(), 'extreme_admin'::public.app_role) OR public.has_role(auth.uid(), 'super_admin'::public.app_role)
+    public.has_role((select auth.uid()), 'admin'::public.app_role) OR public.has_role((select auth.uid()), 'extreme_admin'::public.app_role) OR public.has_role((select auth.uid()), 'super_admin'::public.app_role)
   );
 CREATE POLICY learn_revisions_admin_read ON public.learn_content_revisions
   FOR SELECT TO authenticated USING (
-    public.has_role(auth.uid(), 'admin'::public.app_role) OR public.has_role(auth.uid(), 'extreme_admin'::public.app_role) OR public.has_role(auth.uid(), 'super_admin'::public.app_role)
+    public.has_role((select auth.uid()), 'admin'::public.app_role) OR public.has_role((select auth.uid()), 'extreme_admin'::public.app_role) OR public.has_role((select auth.uid()), 'super_admin'::public.app_role)
   );
 CREATE POLICY learn_revisions_author_read ON public.learn_content_revisions
-  FOR SELECT TO authenticated USING (changed_by = auth.uid());
+  FOR SELECT TO authenticated USING (changed_by = (select auth.uid()));
 
 
 -- Review decisions must reference the current in-review version and cannot be self-approved.
@@ -332,7 +332,7 @@ CREATE TRIGGER learn_content_reviews_validate
   FOR EACH ROW EXECUTE FUNCTION public.learn_validate_review_submission();
 
 CREATE POLICY learn_reviews_reviewer_read ON public.learn_content_reviews
-  FOR SELECT TO authenticated USING (reviewer_id = auth.uid());
+  FOR SELECT TO authenticated USING (reviewer_id = (select auth.uid()));
 
 -- Publishing is gated by a teacher approval for the exact version being advanced.
 CREATE OR REPLACE FUNCTION public.learn_validate_content_transition()
