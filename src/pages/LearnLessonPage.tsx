@@ -37,6 +37,7 @@ export default function LearnLessonPage() {
   const load = useCallback(async () => {
     if (!user?.id || !lessonId) return;
     setLoading(true);
+    try {
     const client = db as any;
     const profile = await getAcademicProfile(user.id);
     if (!profile) { navigate("/academic/setup", { replace: true }); setLoading(false); return; }
@@ -59,7 +60,11 @@ export default function LearnLessonPage() {
     const saved=(progress||[]).find((row:any)=>row.lesson_version===data.version);
     setStep(challengeMode ? 0 : (saved?.current_block||0));
     setLoading(false);
-  },[lessonId,navigate,user?.id]);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "The lesson could not be loaded. Check your connection.");
+      setLoading(false);
+    }
+  },[lessonId,navigate,user?.grade,user?.id]);
 
   useEffect(()=>{void load();},[load]);
 
