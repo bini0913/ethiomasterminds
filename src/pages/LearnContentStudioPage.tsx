@@ -230,6 +230,7 @@ export default function LearnContentStudioPage() {
 
   const renderStatusActions = (type: ContentType, row: ContentRow) => {
     const currentApproval = reviewForVersion(type, row);
+    const latestFeedback = reviews.filter((review) => review.entity_type === type && review.entity_id === row.id).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())[0];
     return <div className="flex flex-wrap gap-2">
       {isTeacher && row.status === "in_review" && row.created_by !== user?.id && <>
         <Button size="sm" onClick={() => void submitReview(type, row, "approved")}><CheckCircle2 className="mr-1 h-4 w-4"/>Approve review</Button>
@@ -238,8 +239,9 @@ export default function LearnContentStudioPage() {
       </>}
       {isAdmin && row.status === "draft" && <Button size="sm" variant="outline" onClick={() => void setStatus(type, row, "in_review")}>Submit for review</Button>}
       {isTeacher && row.status === "draft" && row.created_by === user?.id && <Button size="sm" variant="outline" onClick={() => void setStatus(type, row, "in_review")}>Submit for review</Button>}
-      {isAdmin && type === "unit" && row.source_verification !== "verified" && row.source_title && row.source_reference && <Button size="sm" variant="outline" onClick={() => void verifyUnitSource(row)}><ShieldCheck className="mr-1 h-4 w-4"/>Verify source</Button>}
-      {isAdmin && row.status === "in_review" && currentApproval && <Button size="sm" onClick={() => void setStatus(type, row, "approved")}>Mark approved</Button>}
+      {isAdmin && type === "unit" && (row.status === "draft" || row.status === "in_review") && row.source_verification !== "verified" && row.source_title && row.source_reference && <Button size="sm" variant="outline" onClick={() => void verifyUnitSource(row)}><ShieldCheck className="mr-1 h-4 w-4"/>Verify source</Button>}
+      {isAdmin && row.status === "in_review" && currentApproval && (type !== "unit" || row.source_verification === "verified") && <Button size="sm" onClick={() => void setStatus(type, row, "approved")}>Mark approved</Button>}
+      {isAdmin && type === "unit" && row.status === "in_review" && currentApproval && row.source_verification !== "verified" && <p className="w-full text-xs text-amber-700">Verify the textbook source first. The teacher must then review the updated version.</p>}
       {isAdmin && row.status === "approved" && <Button size="sm" onClick={() => void setStatus(type, row, "published")}>Publish</Button>}
       {(row.status === "draft" || row.status === "in_review") && (isAdmin || row.created_by === user?.id) && <Button size="sm" variant="ghost" onClick={() => editItem(type, row)}>Edit draft</Button>}
       {isAdmin && (row.status === "published" || row.status === "approved") && <Button size="sm" variant="outline" onClick={() => void createRevision(type, row)}>Create new version</Button>}
@@ -288,7 +290,7 @@ export default function LearnContentStudioPage() {
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(340px,0.85fr)]">
         <Card><CardHeader><CardTitle>{LABELS[TYPE_BY_TAB[tab as keyof typeof TYPE_BY_TAB]]} library</CardTitle><CardDescription>Only content allowed by your account permissions appears here.</CardDescription></CardHeader><CardContent className="space-y-3">
           {itemsFor(TYPE_BY_TAB[tab as keyof typeof TYPE_BY_TAB]).map((row) => <div key={row.id} className="rounded-xl border p-3">
-            <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-semibold">{row.title || row.name || row.code}</p><p className="mt-1 text-xs text-muted-foreground">Version {row.version} · {row.status.replace("_", " ")}</p>{row.source_verification && <p className="mt-1 text-xs text-muted-foreground">Source: {row.source_verification}</p>}</div><Badge variant={STATUS_STYLES[row.status] as any}>{row.status.replace("_", " ")}</Badge></div>
+            <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-semibold">{row.title || row.name || row.code}</p><p className="mt-1 text-xs text-muted-foreground">Version {row.version} · {row.status.replace("_", " ")}</p>{row.source_verification && <p className="mt-1 text-xs text-muted-foreground">Source: {row.source_verification}</p>}{latestReviewNoteFor(typeForTab, row) && <p className="mt-2 max-w-2xl rounded-lg bg-muted/60 p-2 text-xs text-muted-foreground">Latest review: {latestReviewNoteFor(typeForTab, row)}</p>}</div><Badge variant={STATUS_STYLES[row.status] as any}>{row.status.replace("_", " ")}</Badge></div>
             <div className="mt-3 flex flex-wrap gap-2">
               {renderStatusActions(TYPE_BY_TAB[tab as keyof typeof TYPE_BY_TAB], row)}
             </div>
