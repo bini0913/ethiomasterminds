@@ -6,6 +6,7 @@ const app = read("../src/App.tsx");
 const page = read("../src/pages/LearnContentStudioPage.tsx");
 const migration = read("../supabase/migrations/20261130110000_learn_curriculum_foundation.sql");
 const publicationMigration = read("../supabase/migrations/20261130120000_learn_published_content_snapshots.sql");
+const lessonContract = read("../docs/learn-lesson-content-contract-v1.md");
 
 assert.ok(app.includes('path="/learn/studio"'), "Content Studio must have a route");
 assert.ok(app.includes('allowedRoles={["teacher", "admin", "super_admin", "extreme_admin"]}'), "Content Studio must be limited to authorized content roles");
@@ -24,6 +25,8 @@ assert.ok(migration.includes("Only an administrator can verify a curriculum sour
 assert.ok(publicationMigration.includes("CREATE TABLE public.learn_content_publications"), "Published versions must be preserved as immutable snapshots");
 assert.ok(publicationMigration.includes("CREATE OR REPLACE VIEW public.learn_published_lessons"), "Student lesson content must read from published snapshots");
 assert.ok(publicationMigration.includes("security_invoker = true"), "Published views must respect underlying RLS");
+assert.ok(publicationMigration.includes("Published content is immutable"), "Published content must require a draft revision before editing");
+assert.ok(lessonContract.includes("schemaVersion: 1"), "Lesson content schema must be documented");
 assert.ok(page.includes("Students will continue seeing the last published snapshot"), "Published content revisions must not remove the live student version");
 
 console.log("Learn Content Studio checks passed.");
