@@ -66,4 +66,19 @@ The export deliberately contains no student names, usernames, case notes, reason
 - The Division Director can acknowledge, return for clarification or resolve the escalation. Resolved items are closed against further review actions.
 - The workflow is backed by dedicated RPCs and row-level security; direct table access is revoked. Active appointments and exact division scope are checked at action time.
 - Escalation text is intended for concise operational summaries and requested actions. Avoid unnecessary sensitive details; this feature is not a substitute for confidential source records.
-- This increment adds the secure backend contract; workspace UI and notifications follow in Part 6.
+- Part 6 adds the scoped Vice Director submit/list workspace and Division Director acknowledge/return/resolve controls. Notification delivery is not yet integrated; users refresh the workspace to see status changes.
+
+
+## Part 6 — escalation workspace
+
+- Vice Directors can submit structured escalations from the portal and track their status and Director response.
+- Division Directors can acknowledge, return for clarification or resolve open escalations from their assigned division.
+- The client uses the protected escalation RPCs only; it does not write directly to the table.
+- Notification delivery is not connected in this increment. The workspace supports manual refresh and makes this limitation visible.
+
+## Part 7 — student oversight
+
+- Adds a dedicated read-only Vice Director student oversight workspace, available only when the appointment has the student-view permission.
+- Shows live active-student scope, grade distribution and permission-gated attendance, support and assessment indicators.
+- Lists attendance follow-up using the loaded attendance records and mapped sections, plus support indicators when authorized.
+- The page does not provision accounts, modify enrollment, expose credentials, change behavior records or publish official results. All underlying records continue to rely on existing school/division scope and row-level-security.
