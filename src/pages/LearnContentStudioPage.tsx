@@ -152,7 +152,7 @@ export default function LearnContentStudioPage() {
       if (!form.code.trim() || !form.name.trim() || !gradeLevels.length) { toast.error("Enter a curriculum code, name and at least one grade."); return; }
       payload = { code: form.code.trim().toLowerCase(), name: form.name.trim(), region: form.region.trim() || null, academic_year_label: form.academic_year_label.trim() || null, grade_levels: [...new Set(gradeLevels)] };
     } else if (editorType === "unit") {
-      if (!form.curriculum_id || !form.subject.trim() || !form.unit_code.trim() || !form.title.trim() || !form.source_title.trim() || !form.source_reference.trim()) { toast.error("Complete the curriculum, subject, unit code, title and textbook source details."); return; }
+      if (!form.curriculum_id || !form.subject.trim() || !form.unit_code.trim() || !form.title.trim() || !form.source_title.trim() || !form.source_reference.trim() || !fromLines(form.learning_objectives).length) { toast.error("Complete the curriculum, subject, unit code, title, textbook source and at least one learning objective."); return; }
       const sourceUrl = safeHttpUrl(form.source_url);
       if (form.source_url.trim() && !sourceUrl) { toast.error("Source URL must be a valid HTTP or HTTPS link."); return; }
       payload = { curriculum_id: form.curriculum_id, grade_level: Number(form.grade_level), subject: form.subject.trim(), unit_code: form.unit_code.trim(), title: form.title.trim(), description: form.description.trim(), sequence_number: Number(form.sequence_number), learning_objectives: fromLines(form.learning_objectives), source_title: form.source_title.trim(), source_reference: form.source_reference.trim(), source_url: sourceUrl };
@@ -160,7 +160,7 @@ export default function LearnContentStudioPage() {
       if (!form.unit_id || !form.title.trim() || !form.source_reference.trim()) { toast.error("Choose a unit and provide a topic title and source reference."); return; }
       payload = { unit_id: form.unit_id, title: form.title.trim(), description: form.description.trim(), sequence_number: Number(form.sequence_number), source_reference: form.source_reference.trim() };
     } else {
-      if (!form.topic_id || !form.title.trim() || !form.source_reference.trim() || !form.body.trim()) { toast.error("Choose a topic and provide a lesson title, source reference and lesson content."); return; }
+      if (!form.topic_id || !form.title.trim() || !form.source_reference.trim() || !form.body.trim() || !fromLines(form.learning_objectives).length) { toast.error("Choose a topic and provide a lesson title, source reference, at least one learning objective and lesson content."); return; }
       payload = { topic_id: form.topic_id, title: form.title.trim(), sequence_number: Number(form.sequence_number), learning_objectives: fromLines(form.learning_objectives), estimated_minutes: Number(form.estimated_minutes) || 15, source_reference: form.source_reference.trim(), content: { schemaVersion: 1, format: "markdown", body: form.body.trim() } };
     }
 
