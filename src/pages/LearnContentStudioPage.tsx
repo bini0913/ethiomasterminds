@@ -228,9 +228,12 @@ export default function LearnContentStudioPage() {
     review.entity_type === type && review.entity_id === row.id && review.reviewed_version === (row.status === "approved" || row.status === "published" ? row.version - 1 : row.version) && review.decision === "approved"
   );
 
+  const latestReviewNoteFor = (type: ContentType, row: ContentRow) => reviews
+    .filter((review) => review.entity_type === type && review.entity_id === row.id)
+    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())[0]?.review_note || "";
+
   const renderStatusActions = (type: ContentType, row: ContentRow) => {
     const currentApproval = reviewForVersion(type, row);
-    const latestFeedback = reviews.filter((review) => review.entity_type === type && review.entity_id === row.id).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())[0];
     return <div className="flex flex-wrap gap-2">
       {isTeacher && row.status === "in_review" && row.created_by !== user?.id && <>
         <Button size="sm" onClick={() => void submitReview(type, row, "approved")}><CheckCircle2 className="mr-1 h-4 w-4"/>Approve review</Button>
@@ -290,7 +293,7 @@ export default function LearnContentStudioPage() {
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(340px,0.85fr)]">
         <Card><CardHeader><CardTitle>{LABELS[TYPE_BY_TAB[tab as keyof typeof TYPE_BY_TAB]]} library</CardTitle><CardDescription>Only content allowed by your account permissions appears here.</CardDescription></CardHeader><CardContent className="space-y-3">
           {itemsFor(TYPE_BY_TAB[tab as keyof typeof TYPE_BY_TAB]).map((row) => <div key={row.id} className="rounded-xl border p-3">
-            <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-semibold">{row.title || row.name || row.code}</p><p className="mt-1 text-xs text-muted-foreground">Version {row.version} · {row.status.replace("_", " ")}</p>{row.source_verification && <p className="mt-1 text-xs text-muted-foreground">Source: {row.source_verification}</p>}{latestReviewNoteFor(typeForTab, row) && <p className="mt-2 max-w-2xl rounded-lg bg-muted/60 p-2 text-xs text-muted-foreground">Latest review: {latestReviewNoteFor(typeForTab, row)}</p>}</div><Badge variant={STATUS_STYLES[row.status] as any}>{row.status.replace("_", " ")}</Badge></div>
+            <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-semibold">{row.title || row.name || row.code}</p><p className="mt-1 text-xs text-muted-foreground">Version {row.version} · {row.status.replace("_", " ")}</p>{row.source_verification && <p className="mt-1 text-xs text-muted-foreground">Source: {row.source_verification}</p>}{latestReviewNoteFor(TYPE_BY_TAB[tab as keyof typeof TYPE_BY_TAB], row) && <p className="mt-2 max-w-2xl rounded-lg bg-muted/60 p-2 text-xs text-muted-foreground">Latest review: {latestReviewNoteFor(TYPE_BY_TAB[tab as keyof typeof TYPE_BY_TAB], row)}</p>}</div><Badge variant={STATUS_STYLES[row.status] as any}>{row.status.replace("_", " ")}</Badge></div>
             <div className="mt-3 flex flex-wrap gap-2">
               {renderStatusActions(TYPE_BY_TAB[tab as keyof typeof TYPE_BY_TAB], row)}
             </div>
