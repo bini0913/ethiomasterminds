@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
-const migration = read("../supabase/migrations/20261130000500_learn_curriculum_foundation.sql");
+const migration = read("../supabase/migrations/20261130110000_learn_curriculum_foundation.sql");
 const learn = read("../src/pages/LearnPage.tsx");
 
 for (const table of ["learn_curricula", "learn_units", "learn_topics", "learn_lessons", "learn_content_reviews", "learn_content_revisions"]) {
