@@ -265,6 +265,10 @@
       "title": "Supabase Migration"
     },
     {
+      "path": "/learn/studio",
+      "title": "Learn Content Studio"
+    },
+    {
       "path": "/learn",
       "title": "Learn"
     }

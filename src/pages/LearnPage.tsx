@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
-  ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, BrainCircuit, GraduationCap,
-  LibraryBig, Loader2, Map, Sparkles, Target,
+  ArrowLeft, ArrowUpRight, BookOpen, BrainCircuit, GraduationCap,
+  LibraryBig, Loader2, Map, Sparkles, Target, CheckCircle2, Clock3,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,29 @@ type PracticeRow = {
   questions_attempted: number | null;
   correct_answers: number | null;
   last_practiced_at: string | null;
+};
+
+type LearnTopic = {
+  id: string;
+  title: string;
+  description: string;
+  sequence_number: number;
+  source_reference: string;
+};
+
+type LearnUnit = {
+  id: string;
+  unit_code: string;
+  subject: string;
+  title: string;
+  description: string;
+  sequence_number: number;
+  learning_objectives: string[];
+  source_title: string;
+  source_reference: string;
+  source_url: string | null;
+  source_verification: "pending" | "verified" | "rejected";
+  topics: LearnTopic[];
 };
 
 type SubjectSummary = {
@@ -47,8 +70,10 @@ export default function LearnPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [subjects, setSubjects] = useState<string[]>([]);
   const [practiceRows, setPracticeRows] = useState<PracticeRow[]>([]);
+  const [units, setUnits] = useState<LearnUnit[]>([]);
   const [grade, setGrade] = useState(9);
   const [curriculum, setCurriculum] = useState<string | null>(null);
+  const [curriculumAvailable, setCurriculumAvailable] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -78,12 +103,54 @@ export default function LearnPage() {
         }
         if (progressResponse.error) throw progressResponse.error;
 
-        setGrade(resolveAcademicGrade(user.grade, profile.grade, 9));
-        setCurriculum(profile.curriculum || null);
-        setSubjects(Array.isArray(profile.subjects)
+        const resolvedGrade = resolveAcademicGrade(user.grade, profile.grade, 9);
+        const profileSubjects = Array.isArray(profile.subjects)
           ? profile.subjects.filter((subject): subject is string => typeof subject === "string" && subject.trim().length > 0).map((subject) => subject.trim())
-          : []);
+          : [];
+        setGrade(resolvedGrade);
+        setCurriculum(profile.curriculum || null);
+        setSubjects(profileSubjects);
         setPracticeRows((progressResponse.data || []) as PracticeRow[]);
+
+        if (profile.curriculum) {
+          const curriculumCode = profile.curriculum.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+          const curriculumResponse = await db.from("learn_published_curricula")
+            .select("id,name,code")
+            .eq("code", curriculumCode)
+            .maybeSingle();
+          if (curriculumResponse.error) throw curriculumResponse.error;
+
+          if (curriculumResponse.data) {
+            const unitsResponse = await db.from("learn_published_units")
+              .select("id,curriculum_id,grade_level,unit_code,subject,title,description,sequence_number,learning_objectives,source_title,source_reference,source_url,source_verification")
+              .eq("curriculum_id", curriculumResponse.data.id)
+              .eq("grade_level", resolvedGrade)
+              .order("sequence_number", { ascending: true });
+            if (unitsResponse.error) throw unitsResponse.error;
+            const unitIds = (unitsResponse.data || []).map((unit: { id: string }) => unit.id);
+            let publishedTopics: Array<LearnTopic & { unit_id: string }> = [];
+            if (unitIds.length) {
+              const topicsResponse = await db.from("learn_published_topics")
+                .select("id,unit_id,title,description,sequence_number,source_reference")
+                .in("unit_id", unitIds)
+                .order("sequence_number", { ascending: true });
+              if (topicsResponse.error) throw topicsResponse.error;
+              publishedTopics = (topicsResponse.data || []) as Array<LearnTopic & { unit_id: string }>;
+            }
+            if (!active) return;
+            setCurriculumAvailable(true);
+            setUnits((unitsResponse.data || []).map((unit: Record<string, any>) => ({
+              ...unit,
+              topics: publishedTopics.filter((topic) => topic.unit_id === unit.id),
+            })) as unknown as LearnUnit[]);
+          } else {
+            setCurriculumAvailable(false);
+            setUnits([]);
+          }
+        } else {
+          setCurriculumAvailable(false);
+          setUnits([]);
+        }
       } catch (error) {
         console.error("Learn data load failed:", error);
         if (active) setLoadError("Your learning information could not be loaded. Check your connection and try again.");
@@ -112,6 +179,9 @@ export default function LearnPage() {
   const requestedSubject = searchParams.get("subject");
   const activeSummary = summaries.find((summary) => normalizeSubject(summary.subject) === normalizeSubject(requestedSubject || ""));
   const activeSubject = activeSummary?.subject || null;
+  const subjectUnits = useMemo(() => activeSubject
+    ? units.filter((unit) => normalizeSubject(unit.subject) === normalizeSubject(activeSubject))
+    : [], [activeSubject, units]);
   const activeTopics = useMemo(() => {
     if (!activeSubject) return [];
     return practiceRows
@@ -123,8 +193,11 @@ export default function LearnPage() {
       });
   }, [activeSubject, practiceRows]);
 
+  const selectedUnitId = searchParams.get("unit");
+  const selectedUnit = subjectUnits.find((unit) => unit.id === selectedUnitId) || null;
   const openSubject = (subject: string) => setSearchParams({ subject });
   const backToSubjects = () => setSearchParams({});
+  const openUnit = (unitId: string) => setSearchParams({ subject: activeSubject || "", unit: unitId });
 
   if (loading) {
     return <div className="flex min-h-[55vh] items-center justify-center gap-3 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin"/>Loading your learning space…</div>;
@@ -147,10 +220,10 @@ export default function LearnPage() {
     <div className="mx-auto max-w-6xl space-y-6 pb-6">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex items-start gap-3">
-          {activeSubject && <Button variant="ghost" size="icon" onClick={backToSubjects} aria-label="Back to subjects"><ArrowLeft className="h-5 w-5"/></Button>}
+          {(activeSubject || selectedUnit) && <Button variant="ghost" size="icon" onClick={selectedUnit ? () => setSearchParams({ subject: activeSubject || "" }) : backToSubjects} aria-label={selectedUnit ? "Back to units" : "Back to subjects"}><ArrowLeft className="h-5 w-5"/></Button>}
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Master Minds · Learn</p>
-            <h1 className="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">{activeSubject ? formatSubject(activeSubject) : "Your subjects"}</h1>
+            <h1 className="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">{selectedUnit ? selectedUnit.title : activeSubject ? formatSubject(activeSubject) : "Your subjects"}</h1>
             <p className="mt-1 text-sm text-muted-foreground">Grade {grade}{curriculum ? ` · ${curriculum === "oromia" ? "Oromia" : curriculum === "addis_ababa" ? "Addis Ababa" : curriculum}` : ""} curriculum</p>
           </div>
         </div>
@@ -164,7 +237,7 @@ export default function LearnPage() {
               <div className="max-w-2xl">
                 <Badge variant="outline" className="mb-3 border-primary/25 bg-background/70 text-primary">Your learning space</Badge>
                 <h2 className="text-xl font-bold sm:text-2xl">Choose a subject. Build understanding.</h2>
-                <p className="mt-2 text-sm leading-6 text-muted-foreground">Explore your subjects, follow your learning activity and see where you can strengthen your understanding.</p>
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">Explore verified curriculum units alongside your recorded practice activity.</p>
               </div>
               <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary"><BookOpen className="h-7 w-7"/></div>
             </div>
@@ -173,7 +246,7 @@ export default function LearnPage() {
           {subjects.length ? (
             <section className="space-y-3" aria-labelledby="learn-subjects-heading">
               <div className="flex items-end justify-between gap-3">
-                <div><h2 id="learn-subjects-heading" className="text-lg font-bold">Your subjects</h2><p className="text-sm text-muted-foreground">Select a subject to open its learning journey.</p></div>
+                <div><h2 id="learn-subjects-heading" className="text-lg font-bold">Your subjects</h2><p className="text-sm text-muted-foreground">Select a subject to open its curriculum and practice journey.</p></div>
                 <span className="text-xs font-semibold text-muted-foreground">{subjects.length} subjects</span>
               </div>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -195,6 +268,22 @@ export default function LearnPage() {
             </CardContent></Card>
           )}
         </>
+      ) : selectedUnit ? (
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="outline">{selectedUnit.unit_code}</Badge>
+            <Badge variant="secondary">Verified source</Badge>
+          </div>
+          <Card><CardContent className="space-y-5 p-5 sm:p-7">
+            <div><h2 className="text-xl font-bold">Unit overview</h2><p className="mt-2 text-sm leading-6 text-muted-foreground">{selectedUnit.description || "This unit has been added to the approved curriculum. Its detailed introduction will be provided with the reviewed lesson content."}</p></div>
+            {selectedUnit.learning_objectives?.length > 0 && <div className="space-y-2"><h3 className="font-semibold">What you will learn</h3><ul className="space-y-2">{selectedUnit.learning_objectives.map((objective, index) => <li key={index} className="flex gap-2 text-sm"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary"/><span>{objective}</span></li>)}</ul></div>}
+            <div className="space-y-3"><h3 className="font-semibold">Topics in this unit</h3>
+              {selectedUnit.topics?.length ? <div className="grid gap-2 sm:grid-cols-2">{[...selectedUnit.topics].sort((a,b)=>a.sequence_number-b.sequence_number).map((topic) => <div key={topic.id} className="rounded-xl border border-border p-3"><p className="text-xs font-semibold text-muted-foreground">TOPIC {topic.sequence_number}</p><p className="mt-1 font-medium">{topic.title}</p>{topic.description && <p className="mt-1 text-xs leading-5 text-muted-foreground">{topic.description}</p>}</div>)}</div> : <p className="text-sm text-muted-foreground">Topics for this unit have not been published yet.</p>}
+            </div>
+            <div className="rounded-xl bg-muted/50 p-4"><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Textbook / source reference</p><p className="mt-1 text-sm font-medium">{selectedUnit.source_title}</p>{selectedUnit.source_reference && <p className="mt-1 text-sm text-muted-foreground">{selectedUnit.source_reference}</p>}{selectedUnit.source_url && <a className="mt-2 inline-block text-sm font-semibold text-primary underline underline-offset-4" href={selectedUnit.source_url} target="_blank" rel="noreferrer">Open source reference</a>}</div>
+            <p className="text-sm text-muted-foreground">Reviewed lesson content will be added here as it is approved. This overview does not mark the unit as completed or mastered.</p>
+          </CardContent></Card>
+        </section>
       ) : (
         <>
           <section className="grid gap-3 sm:grid-cols-3">
@@ -203,9 +292,14 @@ export default function LearnPage() {
             <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Recorded accuracy</p><p className="mt-1 text-2xl font-extrabold tabular-nums">{activeSummary?.accuracy == null ? "—" : `${activeSummary.accuracy}%`}</p></CardContent></Card>
           </section>
 
+          <section className="space-y-4">
+            <div className="flex items-center gap-2"><Map className="h-5 w-5 text-primary"/><div><h2 className="font-bold">Curriculum units</h2><p className="text-xs text-muted-foreground">Published units for your selected curriculum and grade.</p></div></div>
+            {subjectUnits.length ? <div className="grid gap-3 sm:grid-cols-2">{subjectUnits.map((unit) => <button key={unit.id} type="button" onClick={() => openUnit(unit.id)} className="rounded-2xl border border-border bg-card p-4 text-left transition hover:border-primary/40 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><div className="flex items-center justify-between gap-2"><Badge variant="outline">{unit.unit_code}</Badge><ArrowUpRight className="h-4 w-4 text-muted-foreground"/></div><h3 className="mt-3 font-bold">{unit.title}</h3><p className="mt-1 text-sm text-muted-foreground line-clamp-2">{unit.description || "Open the unit to review its objectives, topics and textbook reference."}</p><p className="mt-3 text-xs text-muted-foreground">{unit.topics?.length || 0} published topics</p></button>)}</div> : <Card><CardContent className="space-y-2 p-5"><h3 className="font-semibold">{curriculumAvailable ? "No published units for this subject yet" : "Curriculum content is being prepared"}</h3><p className="text-sm text-muted-foreground">{curriculumAvailable ? "This curriculum is connected, but no verified units for this subject and grade have been published yet." : "There is not yet a published curriculum for this profile. Units will appear only after their source has been checked and the content approved."}</p></CardContent></Card>}
+          </section>
+
           <section className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
             <div className="space-y-4">
-              <div className="flex items-center gap-2"><Map className="h-5 w-5 text-primary"/><div><h2 className="font-bold">Your learning journey</h2><p className="text-xs text-muted-foreground">Recorded practice activity, ordered from earlier to more recent practice dates.</p></div></div>
+              <div className="flex items-center gap-2"><Clock3 className="h-5 w-5 text-primary"/><div><h2 className="font-bold">Your practice history</h2><p className="text-xs text-muted-foreground">Recorded activity, ordered from earlier to more recent practice dates.</p></div></div>
               {activeTopics.length ? (
                 <div className="relative space-y-3 pl-7 before:absolute before:bottom-6 before:left-3 before:top-6 before:w-px before:bg-border">
                   {activeTopics.map((topic, index) => (
@@ -218,23 +312,15 @@ export default function LearnPage() {
                     </Card>
                   ))}
                 </div>
-              ) : (
-                <Card><CardContent className="space-y-2 p-5"><h3 className="font-semibold">Your journey starts here</h3><p className="text-sm text-muted-foreground">No topic practice has been recorded for this subject yet. Start with a subject practice session.</p></CardContent></Card>
-              )}
+              ) : <Card><CardContent className="space-y-2 p-5"><h3 className="font-semibold">Your practice journey starts here</h3><p className="text-sm text-muted-foreground">No topic practice has been recorded for this subject yet. Start with a subject practice session.</p></CardContent></Card>}
             </div>
-
             <aside className="space-y-3">
               <Card><CardContent className="space-y-3 p-4">
                 <div className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-primary"/><h3 className="font-bold">Keep learning</h3></div>
-                <p className="text-sm text-muted-foreground">Your current practice history is available now. Verified curriculum units, structured lessons, contextual AI help and unit challenges will appear as the Learn content system is added.</p>
+                <p className="text-sm text-muted-foreground">Use the current practice tools while reviewed lessons and unit challenges are being prepared.</p>
                 <Button className="w-full" onClick={() => navigate(`/quiz?subject=${encodeURIComponent(activeSubject)}`)}><Target className="mr-2 h-4 w-4"/>Practice this subject</Button>
                 <Button variant="outline" className="w-full" onClick={() => navigate("/ai-tutor")}><BrainCircuit className="mr-2 h-4 w-4"/>Open AI Tutor</Button>
                 <Button variant="outline" className="w-full" onClick={() => navigate("/library")}><LibraryBig className="mr-2 h-4 w-4"/>Open Library</Button>
-              </CardContent></Card>
-              <Card><CardContent className="space-y-2 p-4">
-                <h3 className="font-bold">Curriculum journey</h3>
-                <p className="text-sm text-muted-foreground">The map will use verified units and topics. We won't invent textbook chapters or treat quiz history as a syllabus.</p>
-                <div className="flex items-center gap-2 rounded-xl bg-muted/50 p-3 text-xs text-muted-foreground"><Map className="h-4 w-4 shrink-0"/>Curriculum units not connected yet</div>
               </CardContent></Card>
             </aside>
           </section>
