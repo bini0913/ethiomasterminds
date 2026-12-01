@@ -107,7 +107,7 @@ BEGIN
     IF (SELECT count(DISTINCT trim(value #>> '{}')) FROM jsonb_array_elements(v_options) AS option(value)) <> jsonb_array_length(v_options) THEN
       RAISE EXCEPTION 'Question % has duplicate options', v_index;
     END IF;
-    IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(v_options) option WHERE trim(option #>> '{}') = v_answer) THEN
+    IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(v_options) AS option(value) WHERE trim(value #>> '{}') = v_answer) THEN
       RAISE EXCEPTION 'Question % correct answer must match one of its options', v_index;
     END IF;
     IF v_points < 1 OR v_points > 100 THEN
