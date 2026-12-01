@@ -164,7 +164,7 @@ export default function LearnLessonPage() {
     {step===0&&!challengeMode&&lesson.learning_objectives?.length>0&&<div className="mt-4 rounded-2xl bg-muted/50 p-4 text-sm"><p className="font-bold">What you will learn</p><ul className="mt-2 list-disc space-y-1 pl-5">{lesson.learning_objectives.map((item,i)=><li key={i}>{item}</li>)}</ul></div>}
     <div className="learn-lesson-content mt-5 flex-1 rounded-3xl border border-border/70 bg-card p-4 shadow-sm sm:mt-6 sm:p-7">
       <AnimatePresence mode="wait">
-        {active?<motion.div key={step} initial={{opacity:0,x:40}} animate={{opacity:1,x:0}} exit={{opacity:0,x:-40}} transition={{duration:0.22}}>{renderBlock(active)}</motion.div>
+        {active?<motion.div key={step} initial={reduceMotion ? false : {opacity:0,x:40}} animate={{opacity:1,x:0}} exit={reduceMotion ? undefined : {opacity:0,x:-40}} transition={reduceMotion ? {duration:0} : {duration:0.22}}>{renderBlock(active)}</motion.div>
         :<p className="py-10 text-center text-muted-foreground">No {challengeMode?"published questions":"lesson content"} are available in this lesson yet.</p>}
       </AnimatePresence>
       {step===visible.length-1&&<p className="mt-10 text-xs text-muted-foreground">Source: {lesson.source_reference}</p>}
@@ -173,7 +173,7 @@ export default function LearnLessonPage() {
     <div className={`learn-lesson-feedback fixed inset-x-0 bottom-0 z-30 border-t border-border/80 shadow-[0_-12px_32px_hsl(var(--foreground)/.08)] transition-colors ${result?(result.is_correct?"border-primary/30 bg-primary/10":"border-destructive/30 bg-destructive/10"):"border-border bg-background"} backdrop-blur`}>
       <div className="mx-auto max-w-2xl px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <AnimatePresence>
-          {result&&<motion.div initial={{y:30,opacity:0}} animate={{y:0,opacity:1}} exit={{y:30,opacity:0}} className="mb-3 flex gap-3">
+          {result&&<motion.div initial={reduceMotion ? false : {y:30,opacity:0}} animate={{y:0,opacity:1}} exit={reduceMotion ? undefined : {y:30,opacity:0}} className="mb-3 flex gap-3">
             {result.is_correct?<CheckCircle2 className="h-8 w-8 shrink-0 text-primary"/>:<XCircle className="h-8 w-8 shrink-0 text-destructive"/>}
             <div className="min-w-0"><p className={`text-lg font-extrabold ${result.is_correct?"text-primary":"text-destructive"}`}>{result.is_correct?"Excellent!":"Not quite"}</p>
               {!result.is_correct&&(()=>{const t=(active!.block.options||[]).find((o:any)=>o.id===result.correct_option)?.text;return t?<p className="text-sm font-semibold">Correct answer: {t}</p>:null;})()}
