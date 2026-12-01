@@ -239,7 +239,7 @@ BEGIN
   ON CONFLICT (user_id, topic_id) DO UPDATE
   SET challenge_completed = learn_student_topic_progress.challenge_completed OR EXCLUDED.challenge_completed,
       completed_at = CASE
-        WHEN public.learn_student_topic_progress.lessons_completed
+        WHEN learn_student_topic_progress.lessons_completed
           AND (learn_student_topic_progress.challenge_completed OR EXCLUDED.challenge_completed)
           THEN COALESCE(learn_student_topic_progress.completed_at, now())
         ELSE learn_student_topic_progress.completed_at
