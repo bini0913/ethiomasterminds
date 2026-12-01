@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Flame, Play, Target } from "lucide-react";
+import { Flame, Minus, Play, Plus, Target } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useUser } from "@/context/UserContext";
 import { db } from "@/integrations/untypedClient";
 
-const DAILY_LESSON_GOAL = 3;
+const DEFAULT_DAILY_LESSON_GOAL = 3;
+const MIN_DAILY_LESSON_GOAL = 1;
+const MAX_DAILY_LESSON_GOAL = 10;
 
 type Continue = { lessonId: string; title: string } | null;
 
@@ -16,43 +18,74 @@ export default function LearnTodayPanel() {
   const [streak, setStreak] = useState(0);
   const [today, setToday] = useState(0);
   const [resume, setResume] = useState<Continue>(null);
+  const [dailyGoal, setDailyGoal] = useState(DEFAULT_DAILY_LESSON_GOAL);
 
   useEffect(() => {
     if (!user?.id) return;
     let active = true;
+    setDailyGoal(DEFAULT_DAILY_LESSON_GOAL);
+    try {
+      const savedGoal = Number(window.localStorage.getItem(`master-minds:learn-daily-goal:${user.id}`));
+      if (Number.isInteger(savedGoal) && savedGoal >= MIN_DAILY_LESSON_GOAL && savedGoal <= MAX_DAILY_LESSON_GOAL) setDailyGoal(savedGoal);
+    } catch { /* Keep the default when browser storage is unavailable. */ }
     const start = new Date(); start.setHours(0, 0, 0, 0);
     const client = db as any;
     void Promise.all([
       client.from("user_streaks").select("current_streak").eq("user_id", user.id).maybeSingle(),
       client.from("learn_student_lesson_progress").select("lesson_id", { count: "exact", head: true }).eq("user_id", user.id).eq("completed", true).gte("completed_at", start.toISOString()),
       client.from("learn_student_lesson_progress").select("lesson_id,lesson_version").eq("user_id", user.id).eq("completed", false).order("last_opened_at", { ascending: false }).limit(1),
-    ]).then(async ([s, t, r]) => {
+    ]).then(async ([streakResult, todayResult, resumeResult]) => {
       if (!active) return;
-      setStreak(Number(s.data?.current_streak) || 0);
-      setToday(t.count || 0);
-      const row = r.data?.[0];
+      setStreak(Number(streakResult.data?.current_streak) || 0);
+      setToday(todayResult.count || 0);
+      const row = resumeResult.data?.[0];
       if (row) {
         const { data } = await client.from("learn_published_lessons").select("id,title,version").eq("id", row.lesson_id).maybeSingle();
         if (active && data && data.version === row.lesson_version) setResume({ lessonId: data.id, title: data.title });
       }
+    }).catch(() => {
+      if (active) setResume(null);
     });
     return () => { active = false; };
   }, [user?.id]);
 
-  const pct = Math.min(100, Math.round((today / DAILY_LESSON_GOAL) * 100));
+  const updateDailyGoal = (nextGoal: number) => {
+    const bounded = Math.max(MIN_DAILY_LESSON_GOAL, Math.min(MAX_DAILY_LESSON_GOAL, nextGoal));
+    setDailyGoal(bounded);
+    if (user?.id) {
+      try { window.localStorage.setItem(`master-minds:learn-daily-goal:${user.id}`, String(bounded)); }
+      catch { /* The control remains usable for this session if storage is unavailable. */ }
+    }
+  };
 
-  return <section className="grid gap-3 sm:grid-cols-[1fr_1fr_1.4fr]">
-    <div className="flex items-center gap-3 rounded-2xl border-2 border-border bg-card p-4">
-      <span className={`flex h-12 w-12 items-center justify-center rounded-full ${streak ? "bg-accent text-accent-foreground" : "bg-muted text-muted-foreground"}`}><Flame className="h-6 w-6" /></span>
-      <div><p className="text-2xl font-extrabold tabular-nums">{streak}</p><p className="text-xs font-semibold uppercase text-muted-foreground">Day streak</p></div>
+  const pct = Math.min(100, Math.round((today / dailyGoal) * 100));
+
+  return <section className="learn-today-panel grid gap-3 sm:grid-cols-[.9fr_1.2fr_1.5fr]" aria-label="Your daily learning progress">
+    <div className="flex min-h-[104px] items-center gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
+      <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full ${streak ? "bg-accent text-accent-foreground" : "bg-muted text-muted-foreground"}`}><Flame className="h-6 w-6" /></span>
+      <div><p className="text-2xl font-extrabold tabular-nums">{streak}</p><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Day streak</p></div>
     </div>
-    <div className="rounded-2xl border-2 border-border bg-card p-4">
-      <div className="flex items-center justify-between text-xs font-semibold uppercase text-muted-foreground"><span className="flex items-center gap-1"><Target className="h-4 w-4 text-primary" />Daily goal</span><span className="tabular-nums">{Math.min(today, DAILY_LESSON_GOAL)}/{DAILY_LESSON_GOAL} lessons</span></div>
-      <div className="mt-3 h-3 overflow-hidden rounded-full bg-muted"><motion.div className="h-full rounded-full bg-primary" initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ duration: 0.6 }} /></div>
-      <p className="mt-2 text-xs text-muted-foreground">{today >= DAILY_LESSON_GOAL ? "Goal reached — great work today!" : `${DAILY_LESSON_GOAL - today} more to hit today's goal`}</p>
+
+    <div className="min-h-[104px] rounded-2xl border border-border bg-card p-4 shadow-sm">
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground"><Target className="h-4 w-4 text-primary" />Daily goal</span>
+        <span className="text-xs font-bold tabular-nums">{Math.min(today, dailyGoal)}/{dailyGoal}</span>
+      </div>
+      <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Daily lesson goal" aria-valuenow={Math.min(today, dailyGoal)} aria-valuemin={0} aria-valuemax={dailyGoal}>
+        <motion.div className="h-full rounded-full bg-primary" initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ duration: 0.6 }} />
+      </div>
+      <div className="mt-3 flex items-center justify-between gap-2">
+        <p className="text-xs leading-5 text-muted-foreground">{today >= dailyGoal ? "Daily goal reached — well done." : `${dailyGoal - today} more lesson${dailyGoal - today === 1 ? "" : "s"} to reach your goal`}</p>
+        <div className="flex shrink-0 items-center gap-1">
+          <button type="button" aria-label="Decrease daily lesson goal" disabled={dailyGoal <= MIN_DAILY_LESSON_GOAL} onClick={() => updateDailyGoal(dailyGoal - 1)} className="grid h-8 w-8 place-items-center rounded-full border border-border bg-background text-muted-foreground transition hover:border-primary hover:text-primary disabled:opacity-35"><Minus className="h-3.5 w-3.5" /></button>
+          <button type="button" aria-label="Increase daily lesson goal" disabled={dailyGoal >= MAX_DAILY_LESSON_GOAL} onClick={() => updateDailyGoal(dailyGoal + 1)} className="grid h-8 w-8 place-items-center rounded-full border border-border bg-background text-muted-foreground transition hover:border-primary hover:text-primary disabled:opacity-35"><Plus className="h-3.5 w-3.5" /></button>
+        </div>
+      </div>
+      <p className="mt-1 text-[10px] text-muted-foreground">Personal goal · 1–10 lessons · saved on this device</p>
     </div>
-    <div className="flex items-center justify-between gap-3 rounded-2xl bg-primary p-4 text-primary-foreground">
-      <div className="min-w-0"><p className="text-xs font-bold uppercase opacity-80">{resume ? "Continue learning" : "Start learning"}</p><p className="truncate font-extrabold">{resume ? resume.title : "Pick a subject below"}</p></div>
+
+    <div className="flex min-h-[104px] items-center justify-between gap-3 rounded-2xl bg-primary p-4 text-primary-foreground shadow-sm">
+      <div className="min-w-0"><p className="text-xs font-bold uppercase tracking-wide opacity-80">{resume ? "Continue learning" : "Start learning"}</p><p className="truncate font-extrabold">{resume ? resume.title : "Pick a subject below"}</p></div>
       {resume && <Button variant="secondary" size="icon" className="h-12 w-12 shrink-0 rounded-full" aria-label="Continue lesson" onClick={() => navigate(`/learn/lesson/${resume.lessonId}`)}><Play className="h-5 w-5" /></Button>}
     </div>
   </section>;
