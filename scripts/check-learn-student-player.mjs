@@ -23,6 +23,7 @@ assert.ok(road.includes('from("learn_published_lessons")'), "Road must only show
 assert.ok(road.includes('learn_student_lesson_progress') && road.includes('learn_student_lesson_attempts'), "Road must recalculate completion from current lesson versions and question attempts");
 assert.ok(road.includes('mode=challenge'), "Road must provide a separate question point");
 assert.ok(road.includes("challengeQuestionCount") && road.includes("topicId=${node.topic.id}") && road.includes("questions across this topic"), "Boss Challenge must advertise and open the full topic question pool");
+assert.ok(road.includes("challengeCompleted = questionKeys.length > 0 && answeredCount >= questionKeys.length"), "Boss Challenge must show completion after the entire published topic question pool is answered");
 assert.ok(studio.includes('schemaVersion: 2, format: "blocks", blocks:'), "Content Studio must author structured blocks");
 assert.ok(migration.includes("ENABLE ROW LEVEL SECURITY"), "Student progress and attempts must use RLS");
 assert.ok(migration.includes("block - ARRAY['answerKey','explanation','correctOption']"), "Published lessons must not expose answer keys or explanations");
