@@ -430,7 +430,7 @@ export default function SchoolTeacherPortal() {
     if (editingHomeworkId) {
       const { error } = await db.rpc("school_teacher_update_submit_homework", {
         p_homework_id: editingHomeworkId, p_title: homeworkTitle.trim(),
-        p_instructions: homeworkInstructions.trim(), p_due_at: homeworkDueAt || null,
+        p_instructions: homeworkInstructions.trim(), p_due_at: homeworkDueAt ? new Date(homeworkDueAt).toISOString() : null,
         p_total_points: totalPoints,
       });
       if (error) return toast.error(error.message);
@@ -439,7 +439,7 @@ export default function SchoolTeacherPortal() {
       const { data, error } = await db.rpc("school_teacher_create_submit_homework", {
         p_section_id: section.id, p_subject_name: homeworkSubject,
         p_title: homeworkTitle.trim(), p_instructions: homeworkInstructions.trim(),
-        p_due_at: homeworkDueAt || null, p_total_points: totalPoints,
+        p_due_at: homeworkDueAt ? new Date(homeworkDueAt).toISOString() : null, p_total_points: totalPoints,
       });
       if (error || !data) return toast.error(error?.message || "Homework could not be created and submitted.");
       toast.success("Homework submitted for authorized academic leader approval.");
