@@ -313,7 +313,14 @@ export default function SchoolTeacherPortal() {
   const createAssessment = async (event: React.FormEvent) => {
     event.preventDefault();
     const section = sections.find((item) => item.id === assessmentSectionId);
-    if (!section || !assessmentTitle.trim() || !assessmentSubject || !assessmentTermId || !assessmentCategoryId || Number(assessmentMaxScore) <= 0) return toast.error("Complete all assessment details.");
+    const term = terms.find((item) => item.id === assessmentTermId);
+    const category = categories.find((item) => item.id === assessmentCategoryId);
+    const subjectAssignment = assignmentsForSection(assessmentSectionId).find((item) => item.assignment_kind === "subject" && item.subject_name === assessmentSubject);
+    const maxScore = Number(assessmentMaxScore);
+    if (!section || !assessmentTitle.trim() || !assessmentSubject || !assessmentTermId || !assessmentCategoryId || !Number.isFinite(maxScore) || maxScore <= 0) return toast.error("Complete all assessment details with a valid maximum score.");
+    if (!subjectAssignment) return toast.error("Choose a subject assigned to you for this section.");
+    if (!term || term.academic_year_id !== section.academic_year_id) return toast.error("Choose a term from the selected section's academic year.");
+    if (!category || category.academic_year_id !== section.academic_year_id || category.grade_label !== section.grade_label) return toast.error("Choose a grading category for this grade and academic year.");
     const { data, error } = await db.from("school_assessments").insert({
       school_id: schoolId, academic_year_id: section.academic_year_id, term_id: assessmentTermId,
       section_id: section.id, category_id: assessmentCategoryId, subject_name: assessmentSubject,
@@ -338,7 +345,7 @@ export default function SchoolTeacherPortal() {
       status: "draft", teacher_note: markNotes[student.id] || null,
     }));
     if (!rows.length) return toast.error("Enter at least one student's mark.");
-    if (rows.some((row) => !Number.isFinite(row.score) || row.score < 0 || row.score > Number(assessment.max_score))) return toast.error("Marks must be between 0 and the assessment maximum.");
+    if (rows.some((row) => !Number.isFinite(row.score) || row.score < 0 || row.score > Number(assessment.max_score))) return toast.error("Every entered mark must be a valid number between 0 and the assessment maximum.");
     const { error } = await db.from("school_student_marks").upsert(rows, { onConflict: "assessment_id,student_membership_id" });
     if (error) return toast.error(error.message);
     toast.success("Draft marks saved.");
@@ -347,6 +354,22 @@ export default function SchoolTeacherPortal() {
 
   const submitAssessment = async () => {
     if (!selectedAssessmentId) return toast.error("Choose an assessment first.");
+    const assessment = assessments.find((item) => item.id === selectedAssessmentId);
+    if (!assessment) return toast.error("The selected assessment is unavailable. Refresh and try again.");
+    const students = assignedStudents.filter((student) => student.section_id === assessment.section_id);
+    const missingStudents = students.filter((student) => {
+      const input = markValues[student.id];
+      const saved = marks.find((mark) => mark.assessment_id === assessment.id && mark.student_membership_id === student.id);
+      return (input === undefined || input.trim() === "") && !saved;
+    });
+    if (missingStudents.length) return toast.error(`Complete marks for all students first (${missingStudents.length} remaining).`);
+    const invalidStudents = students.filter((student) => {
+      const input = markValues[student.id];
+      const saved = marks.find((mark) => mark.assessment_id === assessment.id && mark.student_membership_id === student.id);
+      const score = input !== undefined && input.trim() !== "" ? Number(input) : Number(saved?.score);
+      return !Number.isFinite(score) || score < 0 || score > Number(assessment.max_score);
+    });
+    if (invalidStudents.length) return toast.error("Correct invalid or out-of-range marks before submitting.");
     const { error } = await db.rpc("school_submit_assessment", { p_assessment_id: selectedAssessmentId });
     if (error) return toast.error(error.message);
     toast.success("Assessment and marks submitted to the authorized academic leader for review.");
