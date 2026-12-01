@@ -359,7 +359,7 @@ const TeacherPortal: React.FC = () => {
   const fetchClassStudents = async (classId: string) => {
     try {
       // Use the secure RPC function to get class students
-      const { data, error } = await supabase.rpc('get_class_students', {
+      const { data, error } = await db.rpc('get_class_students', {
         _class_id: classId
       });
       
