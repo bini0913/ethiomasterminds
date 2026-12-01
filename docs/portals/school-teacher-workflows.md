@@ -102,7 +102,7 @@ Attendance history could select a submitted/locked session and the same lock sta
 - Rejected feedback is cleared on resubmission, and review status transitions are guarded.
 - Teacher grading/return uses a server RPC, requires the assigned subject teacher, validates grade against homework maximum and feedback length, and prevents edits to student response/attachment fields.
 - Students can submit a written response and optional attachment; the private storage bucket limits file size/type and binds object paths to school, homework and student.
-- Student upload and teacher viewing use assignment/section-scoped storage policies and short-lived signed URLs; student resubmission is restricted to returned work, and submitted work is locked while awaiting grading.
+- Student upload and teacher viewing use assignment/section-scoped storage policies and short-lived signed URLs; read access also requires the attachment to be linked to a submission. Student resubmission is restricted to returned work, and submitted work is locked while awaiting grading.
 - UI shows maximum points, supports edit/resubmit for draft/rejected assignments, validates grade range and feedback, and shows submission counts.
 - Added pgTAP privilege/guard checks, static workflow contracts and CI integration.
 
