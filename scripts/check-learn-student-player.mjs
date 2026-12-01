@@ -7,6 +7,7 @@ const player = read("../src/pages/LearnLessonPage.tsx");
 const road = read("../src/components/learn/LearnJourneyRoad.tsx");
 const studio = read("../src/pages/LearnContentStudioPage.tsx");
 const migration = read("../supabase/migrations/20261130140000_learn_student_player_v4.sql");
+const masteryMigration = read("../supabase/migrations/20261201120000_learn_mastery_progression_v5.sql");
 const today = read("../src/components/learn/LearnTodayPanel.tsx");
 const styles = read("../src/index.css");
 const contract = read("../docs/learn-lesson-content-contract-v2.md");
@@ -32,6 +33,10 @@ assert.ok(contract.includes('"schemaVersion": 2'), "Structured lesson contract m
 assert.ok(road.includes("roadPath(nodes.length)") && road.includes("motion.path"), "Learning road must render a connected animated SVG track");
 assert.ok(road.includes('else state = "available"'), "Published lessons must remain explorable instead of strict sequential locks");
 assert.ok(road.includes("answeredCount >= 5") && road.includes("accuracy >= 0.8"), "Road mastery must require completed lessons and minimum question evidence");
+assert.ok(masteryMigration.includes("v_attempted >= 5") && masteryMigration.includes("v_right::numeric / NULLIF(v_attempted, 0) >= 0.8"), "Server mastery must use the same five-distinct-question and 80% evidence threshold as the road");
+assert.ok(masteryMigration.includes("v_done = v_total") && masteryMigration.includes("v_lessons_done"), "Server mastery must require all current published lessons to be completed");
+assert.ok(masteryMigration.includes("bool_or(a.is_correct)") && masteryMigration.includes("GROUP BY a.lesson_id, a.lesson_version, a.block_index"), "Mastery evidence must count distinct questions and retain best-ever correctness per question");
+assert.ok(masteryMigration.includes("learn_student_topic_progress.challenge_completed OR EXCLUDED.challenge_completed"), "Once earned, topic mastery must not be erased by later retries");
 assert.ok(today.includes("MAX_DAILY_LESSON_GOAL = 10") && today.includes("localStorage"), "Daily learning goal must be adjustable and persisted on the device");
 assert.ok(player.includes("useReducedMotion") && player.includes("Topic practice complete"), "Lesson transitions must respect reduced motion and avoid claiming mastery from a single lesson score");
 assert.ok(styles.includes(".learn-node-active") && styles.includes("@media (prefers-reduced-motion: reduce)"), "Learn motion styles must include an accessible reduced-motion fallback");
