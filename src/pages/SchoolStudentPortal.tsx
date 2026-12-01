@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   LayoutDashboard, GraduationCap, ClipboardList, CalendarCheck, ShieldCheck,
-  Library, BookOpen, Megaphone, MessageSquare, Send, RefreshCw, FileText,
+  Library, BookOpen, Megaphone, MessageSquare, Send, RefreshCw, FileText, Upload,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -67,6 +67,8 @@ export default function SchoolStudentPortal() {
   const [newContactId, setNewContactId] = useState("");
   const [messageDraft, setMessageDraft] = useState("");
   const [homeworkDrafts, setHomeworkDrafts] = useState<Record<string, string>>({});
+  const [homeworkFiles, setHomeworkFiles] = useState<Record<string, File | null>>({});
+  const [homeworkUploading, setHomeworkUploading] = useState<Record<string, boolean>>({});
 
   const load = useCallback(async () => {
     if (!schoolId || !studentId) return;
@@ -82,7 +84,7 @@ export default function SchoolStudentPortal() {
       db.from("school_attendance_records").select("id,session_id,attendance_status,note,created_at").eq("school_id", schoolId).eq("student_membership_id", studentId).order("created_at", { ascending: false }).limit(300),
       db.from("school_behavior_reports").select("id,report_type,severity,description,review_note,reviewed_at,created_at,status").eq("school_id", schoolId).eq("student_membership_id", studentId).eq("status", "approved").order("reviewed_at", { ascending: false }),
       db.from("school_homework_assignments").select("id,title,subject_name,instructions,due_at,status,created_at").eq("school_id", schoolId).eq("section_id", activeMembership?.section_id).eq("status", "approved").order("due_at", { ascending: true }),
-      db.from("school_homework_submissions").select("id,homework_id,response_text,status,grade,feedback,submitted_at").eq("school_id", schoolId).eq("student_membership_id", studentId),
+      db.from("school_homework_submissions").select("id,homework_id,response_text,attachment_path,status,grade,feedback,submitted_at").eq("school_id", schoolId).eq("student_membership_id", studentId),
       db.from("library_books").select("id,title,author,subject,description,pdf_path,school_review_status,status").eq("school_id", schoolId).eq("school_section_id", activeMembership?.section_id).eq("school_review_status", "approved").eq("status", "approved").order("created_at", { ascending: false }),
       db.from("quizzes").select("id,title,description,subject,difficulty,time_limit,school_review_status,is_approved").eq("school_id", schoolId).eq("school_section_id", activeMembership?.section_id).eq("school_review_status", "approved").eq("is_approved", true).order("created_at", { ascending: false }),
       db.from("school_announcements").select("id,title,body,audience_type,created_at,status").eq("school_id", schoolId).eq("status", "published").order("created_at", { ascending: false }).limit(100),
@@ -133,20 +135,52 @@ export default function SchoolStudentPortal() {
   const memberName = (membershipId: string) => contacts.find((contact) => contact.contact_membership_id === membershipId)?.contact_name || (membershipId === studentId ? studentName : "School contact");
 
   const submitHomework = async (item: any) => {
-    const response = homeworkDrafts[item.id] ?? submissions.find((submission) => submission.homework_id === item.id)?.response_text ?? "";
-    if (!response.trim()) return toast.error("Write your homework response before submitting.");
     const existing = submissions.find((submission) => submission.homework_id === item.id);
-    const payload = {
-      school_id: schoolId, homework_id: item.id, student_membership_id: studentId,
-      response_text: response.trim(), status: "submitted", submitted_at: new Date().toISOString(),
-    };
-    const query = existing
-      ? db.from("school_homework_submissions").update({ response_text: payload.response_text, status: "submitted", submitted_at: payload.submitted_at }).eq("id", existing.id)
-      : db.from("school_homework_submissions").insert(payload);
-    const { error } = await query;
-    if (error) return toast.error(error.message);
-    toast.success("Homework submitted to your teacher.");
-    await load();
+    const response = homeworkDrafts[item.id] ?? existing?.response_text ?? "";
+    const file = homeworkFiles[item.id] ?? null;
+    if (!response.trim() && !file && !existing?.attachment_path) return toast.error("Write a response or attach a file before submitting.");
+    if (file && (!["application/pdf","image/jpeg","image/png","image/webp","text/plain","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/msword"].includes(file.type) || file.size > 10 * 1024 * 1024)) {
+      return toast.error("Attachment must be a supported file type and no larger than 10 MB.");
+    }
+    if (existing?.status === "submitted" || existing?.status === "graded") return toast.error("Wait for teacher feedback before submitting again.");
+    setHomeworkUploading((current) => ({ ...current, [item.id]: true }));
+    let uploadedPath: string | null = null;
+    try {
+      if (file) {
+        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").replace(/^\.+/, "") || "attachment";
+        const objectPath = `${schoolId}/${item.id}/${studentId}/${crypto.randomUUID()}-${safeName}`;
+        const { error: uploadError } = await db.storage.from("school-homework-attachments").upload(objectPath, file, { contentType: file.type, upsert: false });
+        if (uploadError) throw uploadError;
+        uploadedPath = objectPath;
+      }
+      const attachmentPath = uploadedPath || existing?.attachment_path || null;
+      const payload = {
+        school_id: schoolId, homework_id: item.id, student_membership_id: studentId,
+        response_text: response.trim() || null, attachment_path: attachmentPath,
+        status: "submitted", submitted_at: new Date().toISOString(),
+      };
+      const query = existing
+        ? db.from("school_homework_submissions").update({ response_text: payload.response_text, attachment_path: payload.attachment_path, status: payload.status, submitted_at: payload.submitted_at }).eq("id", existing.id)
+        : db.from("school_homework_submissions").insert(payload);
+      const { error } = await query;
+      if (error) throw error;
+      if (uploadedPath && existing?.attachment_path && existing.attachment_path !== uploadedPath) {
+        await db.storage.from("school-homework-attachments").remove([existing.attachment_path]);
+      }
+      setHomeworkFiles((current) => ({ ...current, [item.id]: null }));
+      toast.success("Homework submitted to your teacher.");
+      await load();
+    } catch (error: any) {
+      if (uploadedPath) await db.storage.from("school-homework-attachments").remove([uploadedPath]);
+      toast.error(error?.message || "Homework submission failed. Please retry.");
+    } finally {
+      setHomeworkUploading((current) => ({ ...current, [item.id]: false }));
+    }
+  };
+  const openHomeworkAttachment = async (path: string) => {
+    const { data, error } = await db.storage.from("school-homework-attachments").createSignedUrl(path, 60);
+    if (error || !data?.signedUrl) return toast.error(error?.message || "Attachment is unavailable.");
+    window.open(data.signedUrl, "_blank", "noopener,noreferrer");
   };
 
   const createConversation = async (event: React.FormEvent) => {
@@ -245,7 +279,7 @@ export default function SchoolStudentPortal() {
   const renderHomework = () => (
     <div className="space-y-5">
       <SchoolPageHeading title="Homework & assignments" description="Read approved assignments and submit your work to the teacher." />
-      {homework.length ? <div className="space-y-3">{homework.map((item) => { const submission = submissions.find((row) => row.homework_id === item.id); return <SchoolPanel key={item.id} title={item.title} description={`${item.subject_name} · Due ${item.due_at ? new Date(item.due_at).toLocaleString() : "No due date"}`}><p className="whitespace-pre-wrap text-sm text-slate-700">{item.instructions}</p><div className="mt-3"><SchoolStatus value={submission?.status || "not_submitted"} /></div><SchoolField label="Your response"><textarea className={schoolTextareaClass} rows={4} disabled={submission?.status === "graded"} value={homeworkDrafts[item.id] ?? submission?.response_text ?? ""} onChange={(event) => setHomeworkDrafts((current) => ({ ...current, [item.id]: event.target.value }))} placeholder="Write your homework response…" /></SchoolField><div className="mt-3 flex flex-wrap items-center justify-between gap-2">{submission?.feedback && <p className="text-xs text-slate-600">Teacher feedback: {submission.feedback}</p>}{submission?.grade !== null && submission?.grade !== undefined && <p className="text-xs font-semibold text-slate-700">Grade: {submission.grade}</p>}<SchoolPrimaryButton onClick={() => void submitHomework(item)} disabled={submission?.status === "graded"}>{submission?.status === "graded" ? "Already graded" : "Submit homework"}</SchoolPrimaryButton></div></SchoolPanel>; })}</div> : <SchoolEmptyState title="No homework assigned" description="Approved homework from your teachers will appear here." />}
+      {homework.length ? <div className="space-y-3">{homework.map((item) => { const submission = submissions.find((row) => row.homework_id === item.id); return <SchoolPanel key={item.id} title={item.title} description={`${item.subject_name} · Due ${item.due_at ? new Date(item.due_at).toLocaleString() : "No due date"}`}><p className="whitespace-pre-wrap text-sm text-slate-700">{item.instructions}</p><div className="mt-3"><SchoolStatus value={submission?.status || "not_submitted"} /></div><SchoolField label="Your response"><textarea className={schoolTextareaClass} rows={4} disabled={submission?.status === "submitted" || submission?.status === "graded"} value={homeworkDrafts[item.id] ?? submission?.response_text ?? ""} onChange={(event) => setHomeworkDrafts((current) => ({ ...current, [item.id]: event.target.value }))} placeholder="Write your homework response…" /></SchoolField><SchoolField label="Attachment (optional, max 10 MB)"><input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.txt,.doc,.docx" disabled={submission?.status === "submitted" || submission?.status === "graded"} className={schoolInputClass + " py-2"} onChange={(event) => setHomeworkFiles((current) => ({ ...current, [item.id]: event.target.files?.[0] ?? null }))} />{homeworkFiles[item.id] && <p className="mt-1 text-xs text-slate-500">Selected: {homeworkFiles[item.id]?.name}</p>}{submission?.attachment_path && !homeworkFiles[item.id] && <button type="button" onClick={() => void openHomeworkAttachment(submission.attachment_path)} className="mt-2 inline-flex items-center text-xs font-semibold text-blue-700 hover:underline"><FileText className="mr-1 h-3.5 w-3.5" />View current attachment</button>}</SchoolField><div className="mt-3 flex flex-wrap items-center justify-between gap-2">{submission?.feedback && <p className="text-xs text-slate-600">Teacher feedback: {submission.feedback}</p>}{submission?.grade !== null && submission?.grade !== undefined && <p className="text-xs font-semibold text-slate-700">Grade: {submission.grade}</p>}<SchoolPrimaryButton onClick={() => void submitHomework(item)} disabled={submission?.status === "graded" || submission?.status === "submitted" || homeworkUploading[item.id]}>{homeworkUploading[item.id] ? "Uploading & submitting…" : submission?.status === "graded" ? "Already graded" : submission?.status === "submitted" ? "Submitted — awaiting teacher" : "Submit homework"}</SchoolPrimaryButton></div></SchoolPanel>; })}</div> : <SchoolEmptyState title="No homework assigned" description="Approved homework from your teachers will appear here." />}
     </div>
   );
 
