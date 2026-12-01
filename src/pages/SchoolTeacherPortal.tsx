@@ -163,7 +163,7 @@ export default function SchoolTeacherPortal() {
       db.from("school_memberships").select("id,user_id,school_role,status,grade_label,section_id,school_username,student_number").eq("school_id", schoolId).eq("school_role", "student"),
       db.from("school_assessments").select("id,title,section_id,subject_name,term_id,category_id,max_score,status,review_feedback,created_at").eq("school_id", schoolId).eq("created_by_membership_id", activeMembership.id).order("created_at", { ascending: false }),
       db.from("school_student_marks").select("id,assessment_id,student_membership_id,score,status,teacher_note").eq("school_id", schoolId).eq("entered_by_membership_id", activeMembership.id),
-      db.from("school_homework_assignments").select("id,title,section_id,subject_name,due_at,total_points,status,review_feedback,created_at").eq("school_id", schoolId).eq("teacher_membership_id", activeMembership.id).order("created_at", { ascending: false }),
+      db.from("school_homework_assignments").select("id,title,section_id,subject_name,instructions,due_at,total_points,status,review_feedback,created_at").eq("school_id", schoolId).eq("teacher_membership_id", activeMembership.id).order("created_at", { ascending: false }),
       db.from("school_attendance_sessions").select("id,section_id,attendance_date,recorded_by_membership_id,status,submitted_at").eq("school_id", schoolId).order("attendance_date", { ascending: false }).limit(60),
       db.from("school_behavior_reports").select("id,student_membership_id,section_id,reported_by_membership_id,report_type,severity,description,status,review_note,created_at").eq("school_id", schoolId).order("created_at", { ascending: false }).limit(100),
       db.from("quizzes").select("id,title,subject,grade,school_section_id,school_review_status,school_review_feedback,created_at").eq("school_id", schoolId).eq("school_teacher_membership_id", activeMembership.id).order("created_at", { ascending: false }),
@@ -217,7 +217,7 @@ export default function SchoolTeacherPortal() {
           toast.error(submissionError.message);
         } else {
           setSubmissionsError(null);
-          setSubmissions(submissionRows ?? []);
+          setSubmissions((submissionRows ?? []).map((submission: any) => ({ ...submission, total_points: (homeworkRes.data ?? []).find((item: any) => item.id === submission.homework_id)?.total_points ?? 100 })));
         }
       } else { setSubmissionsError(null); setSubmissions([]); }
       const sessionIds = (sessionsRes.data ?? []).map((session: any) => session.id);
