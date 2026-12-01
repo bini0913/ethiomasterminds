@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { CheckCircle2, Lightbulb, Loader2, Sigma, X, XCircle, Trophy, Target, Flame } from "lucide-react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useUser } from "@/context/UserContext";
@@ -21,6 +21,7 @@ export default function LearnLessonPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const challengeMode = params.get("mode") === "challenge";
+  const reduceMotion = useReducedMotion();
   const [lesson, setLesson] = useState<Lesson | null>(null);
   const [topicTitle, setTopicTitle] = useState("");
   const [unitTitle, setUnitTitle] = useState("");
@@ -117,7 +118,7 @@ export default function LearnLessonPage() {
       return <div className="space-y-5">
         <p className="text-xs font-extrabold uppercase tracking-wider text-primary">{challengeMode?"Challenge question":"Practice question"}</p>
         <h2 className="text-2xl font-extrabold leading-snug">{block.prompt}</h2>
-        <div className="grid gap-3" role="radiogroup">{(block.options||[]).map((option:any,i:number)=>{
+        <div className="grid gap-3" role="radiogroup" aria-label="Answer choices">{(block.options||[]).map((option:any,i:number)=>{
           const selected=choices[index]===option.id;
           const isRight=r&&option.id===r.correct_option;
           const isWrong=r&&selected&&!r.is_correct;
@@ -137,13 +138,13 @@ export default function LearnLessonPage() {
   if(done){
     const total=questionResults.length;
     const acc=total?Math.round((correctCount/total)*100):null;
-    return <div className="mx-auto flex min-h-[75vh] max-w-md flex-col items-center justify-center gap-6 px-4 text-center">
-      <motion.div initial={{scale:0.4,rotate:-12,opacity:0}} animate={{scale:1,rotate:0,opacity:1}} transition={{type:"spring",stiffness:220,damping:14}} className="flex h-28 w-28 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_8px_0_hsl(var(--primary)/0.5)]"><Trophy className="h-14 w-14"/></motion.div>
-      <motion.div initial={{y:12,opacity:0}} animate={{y:0,opacity:1}} transition={{delay:0.2}}>
-        <h1 className="text-3xl font-extrabold">{challengeMode?(acc!==null&&acc>=70?"Topic mastered!":"Challenge finished"):"Lesson complete!"}</h1>
-        <p className="mt-2 text-muted-foreground">{challengeMode?(acc!==null&&acc>=70?"You scored enough to master this topic.":"Score 70% or more to master this topic. Review and try again."):`${lesson.title} is done. Your road is updated.`}</p>
+    return <div className="learn-lesson-completion mx-auto flex min-h-[75vh] max-w-md flex-col items-center justify-center gap-6 px-4 py-8 text-center">
+      <motion.div initial={reduceMotion ? false : {scale:0.4,rotate:-12,opacity:0}} animate={{scale:1,rotate:0,opacity:1}} transition={reduceMotion ? {duration:0} : {type:"spring",stiffness:220,damping:14}} className="flex h-28 w-28 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_8px_0_hsl(var(--primary)/0.5)]"><Trophy className="h-14 w-14"/></motion.div>
+      <motion.div initial={reduceMotion ? false : {y:12,opacity:0}} animate={{y:0,opacity:1}} transition={reduceMotion ? {duration:0} : {delay:0.2}}>
+        <h1 className="text-3xl font-extrabold">{challengeMode?"Topic practice complete":"Lesson complete!"}</h1>
+        <p className="mt-2 leading-6 text-muted-foreground">{challengeMode?"Your topic status is calculated from completed lessons and evidence across the published topic questions.":`${lesson.title} is complete. Your learning road has been updated.`}</p>
       </motion.div>
-      <motion.div initial={{y:12,opacity:0}} animate={{y:0,opacity:1}} transition={{delay:0.35}} className="grid w-full grid-cols-2 gap-3">
+      <motion.div initial={reduceMotion ? false : {y:12,opacity:0}} animate={{y:0,opacity:1}} transition={reduceMotion ? {duration:0} : {delay:0.35}} className="grid w-full grid-cols-2 gap-3">
         <div className="rounded-2xl border-2 border-primary/30 p-4"><Target className="mx-auto h-5 w-5 text-primary"/><p className="mt-1 text-2xl font-extrabold tabular-nums">{acc===null?"—":`${acc}%`}</p><p className="text-xs font-semibold uppercase text-muted-foreground">Accuracy</p></div>
         <div className="rounded-2xl border-2 border-accent/40 p-4"><Flame className="mx-auto h-5 w-5 text-accent"/><p className="mt-1 text-2xl font-extrabold tabular-nums">{correctCount}/{total}</p><p className="text-xs font-semibold uppercase text-muted-foreground">Correct</p></div>
       </motion.div>
@@ -151,8 +152,8 @@ export default function LearnLessonPage() {
     </div>;
   }
 
-  return <div className="mx-auto flex min-h-[80vh] max-w-2xl flex-col pb-40">
-    <header className="sticky top-0 z-10 flex items-center gap-3 bg-background/90 py-3 backdrop-blur">
+  return <div className="learn-lesson-shell mx-auto flex min-h-[80vh] max-w-2xl flex-col px-3 pb-44 sm:px-4">
+    <header className="learn-lesson-header sticky top-0 z-20 -mx-3 flex items-center gap-3 border-b border-border/70 bg-background/90 px-3 py-3 backdrop-blur-xl sm:-mx-4 sm:px-4">
       <button type="button" aria-label="Close lesson" onClick={()=>navigate(-1)} className="rounded-full p-2 text-muted-foreground hover:bg-muted"><X className="h-6 w-6"/></button>
       <div className="h-4 flex-1 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
         <motion.div className="h-full rounded-full bg-primary" animate={{width:`${Math.max(progress,4)}%`}} transition={{type:"spring",stiffness:120,damping:20}}/>
@@ -161,7 +162,7 @@ export default function LearnLessonPage() {
     </header>
     <div className="mt-2 text-xs font-semibold text-muted-foreground">{challengeMode?`${topicTitle} · Challenge`:`${unitTitle?unitTitle+" · ":""}${lesson.title}`}</div>
     {step===0&&!challengeMode&&lesson.learning_objectives?.length>0&&<div className="mt-4 rounded-2xl bg-muted/50 p-4 text-sm"><p className="font-bold">What you will learn</p><ul className="mt-2 list-disc space-y-1 pl-5">{lesson.learning_objectives.map((item,i)=><li key={i}>{item}</li>)}</ul></div>}
-    <div className="mt-6 flex-1">
+    <div className="learn-lesson-content mt-5 flex-1 rounded-3xl border border-border/70 bg-card p-4 shadow-sm sm:mt-6 sm:p-7">
       <AnimatePresence mode="wait">
         {active?<motion.div key={step} initial={{opacity:0,x:40}} animate={{opacity:1,x:0}} exit={{opacity:0,x:-40}} transition={{duration:0.22}}>{renderBlock(active)}</motion.div>
         :<p className="py-10 text-center text-muted-foreground">No {challengeMode?"published questions":"lesson content"} are available in this lesson yet.</p>}
@@ -169,7 +170,7 @@ export default function LearnLessonPage() {
       {step===visible.length-1&&<p className="mt-10 text-xs text-muted-foreground">Source: {lesson.source_reference}</p>}
     </div>
 
-    <div className={`fixed inset-x-0 bottom-0 z-30 border-t-2 transition-colors ${result?(result.is_correct?"border-primary/30 bg-primary/10":"border-destructive/30 bg-destructive/10"):"border-border bg-background"} backdrop-blur`}>
+    <div className={`learn-lesson-feedback fixed inset-x-0 bottom-0 z-30 border-t border-border/80 shadow-[0_-12px_32px_hsl(var(--foreground)/.08)] transition-colors ${result?(result.is_correct?"border-primary/30 bg-primary/10":"border-destructive/30 bg-destructive/10"):"border-border bg-background"} backdrop-blur`}>
       <div className="mx-auto max-w-2xl px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <AnimatePresence>
           {result&&<motion.div initial={{y:30,opacity:0}} animate={{y:0,opacity:1}} exit={{y:30,opacity:0}} className="mb-3 flex gap-3">
