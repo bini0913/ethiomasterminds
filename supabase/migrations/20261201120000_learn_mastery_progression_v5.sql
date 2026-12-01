@@ -60,10 +60,10 @@ BEGIN
     CASE WHEN COALESCE(p_completed, false) THEN now() END
   )
   ON CONFLICT (user_id, lesson_id, lesson_version) DO UPDATE
-  SET current_block = GREATEST(public.learn_student_lesson_progress.current_block, EXCLUDED.current_block),
-      completed = public.learn_student_lesson_progress.completed OR EXCLUDED.completed,
+  SET current_block = GREATEST(learn_student_lesson_progress.current_block, EXCLUDED.current_block),
+      completed = learn_student_lesson_progress.completed OR EXCLUDED.completed,
       last_opened_at = now(),
-      completed_at = COALESCE(public.learn_student_lesson_progress.completed_at, EXCLUDED.completed_at);
+      completed_at = COALESCE(learn_student_lesson_progress.completed_at, EXCLUDED.completed_at);
 
   SELECT count(*) INTO v_total
   FROM public.learn_published_lessons
@@ -113,12 +113,12 @@ BEGIN
   )
   ON CONFLICT (user_id, topic_id) DO UPDATE
   SET lessons_completed = EXCLUDED.lessons_completed,
-      challenge_completed = public.learn_student_topic_progress.challenge_completed OR EXCLUDED.challenge_completed,
+      challenge_completed = learn_student_topic_progress.challenge_completed OR EXCLUDED.challenge_completed,
       completed_at = CASE
         WHEN EXCLUDED.lessons_completed
-          AND (public.learn_student_topic_progress.challenge_completed OR EXCLUDED.challenge_completed)
-          THEN COALESCE(public.learn_student_topic_progress.completed_at, now())
-        ELSE public.learn_student_topic_progress.completed_at
+          AND (learn_student_topic_progress.challenge_completed OR EXCLUDED.challenge_completed)
+          THEN COALESCE(learn_student_topic_progress.completed_at, now())
+        ELSE learn_student_topic_progress.completed_at
       END,
       updated_at = now();
 
@@ -237,12 +237,12 @@ BEGIN
     now()
   )
   ON CONFLICT (user_id, topic_id) DO UPDATE
-  SET challenge_completed = public.learn_student_topic_progress.challenge_completed OR EXCLUDED.challenge_completed,
+  SET challenge_completed = learn_student_topic_progress.challenge_completed OR EXCLUDED.challenge_completed,
       completed_at = CASE
         WHEN public.learn_student_topic_progress.lessons_completed
-          AND (public.learn_student_topic_progress.challenge_completed OR EXCLUDED.challenge_completed)
-          THEN COALESCE(public.learn_student_topic_progress.completed_at, now())
-        ELSE public.learn_student_topic_progress.completed_at
+          AND (learn_student_topic_progress.challenge_completed OR EXCLUDED.challenge_completed)
+          THEN COALESCE(learn_student_topic_progress.completed_at, now())
+        ELSE learn_student_topic_progress.completed_at
       END,
       updated_at = now();
 
