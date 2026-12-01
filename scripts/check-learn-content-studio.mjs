@@ -6,7 +6,8 @@ const app = read("../src/App.tsx");
 const page = read("../src/pages/LearnContentStudioPage.tsx");
 const migration = read("../supabase/migrations/20261130110000_learn_curriculum_foundation.sql");
 const publicationMigration = read("../supabase/migrations/20261130120000_learn_published_content_snapshots.sql");
-const lessonContract = read("../docs/learn-lesson-content-contract-v1.md");
+const publicationAccessMigration = read("../supabase/migrations/20261130130000_learn_publication_access_hardening.sql");
+const lessonContract = read("../docs/learn-lesson-content-contract-v2.md");
 
 assert.ok(app.includes('path="/learn/studio"'), "Content Studio must have a route");
 assert.ok(app.includes('allowedRoles={["teacher", "admin", "super_admin", "extreme_admin"]}'), "Content Studio must be limited to authorized content roles");
@@ -18,16 +19,19 @@ assert.ok(page.includes('from("learn_content_revisions")'), "Content Studio must
 assert.ok(page.includes("row.created_by === user?.id"), "Authors must not review their own content");
 assert.ok(page.includes('source_verification: "verified"'), "Only the admin workflow should verify unit sources");
 assert.ok(page.includes('status: "draft"'), "New content must begin as a draft");
-assert.ok(page.includes('schemaVersion: 1, format: "markdown", body:'), "Lesson authoring must use the documented V1 content contract");
+assert.ok(page.includes('schemaVersion: 2, format: "blocks", blocks:'), "Lesson authoring must use the structured V2 content contract");
 assert.ok(migration.includes("Authors cannot review their own content"), "Database must enforce independent review");
 assert.ok(migration.includes("A teacher approval for the current version is required"), "Database must enforce approval before publishing");
 assert.ok(migration.includes("Only an administrator can verify a curriculum source"), "Database must enforce source verification permissions");
 assert.ok(publicationMigration.includes("CREATE TABLE public.learn_content_publications"), "Published versions must be preserved as immutable snapshots");
 assert.ok(publicationMigration.includes("CREATE OR REPLACE VIEW public.learn_published_lessons"), "Student lesson content must read from published snapshots");
-assert.ok(publicationMigration.includes("security_invoker = true"), "Published views must respect underlying RLS");
+assert.ok(publicationMigration.includes("security_invoker = true"), "Initial publication views must explicitly declare their original invoker mode");
+assert.ok(publicationAccessMigration.includes("REVOKE ALL ON TABLE public.learn_content_publications"), "Raw publication snapshots must not be directly readable");
+assert.ok(publicationAccessMigration.includes("ALTER VIEW public.learn_published_lessons SET (security_invoker = false)"), "Student access must be limited to the curated published view projection");
+assert.ok(publicationAccessMigration.includes("TO authenticated"), "Only authenticated users may read published content views");
 assert.ok(publicationMigration.includes("Published content is immutable"), "Published content must require a draft revision before editing");
 assert.ok(publicationMigration.includes("learn_validate_content_submission"), "Database must enforce lesson completeness before review");
-assert.ok(lessonContract.includes('"schemaVersion": 1'), "Lesson content schema must be documented");
+assert.ok(lessonContract.includes('"schemaVersion": 2'), "Structured lesson content schema must be documented");
 assert.ok(page.includes("Students will continue seeing the last published snapshot"), "Published content revisions must not remove the live student version");
 assert.ok(page.includes("at least one learning objective"), "The editor must require learning objectives for units and lessons");
 

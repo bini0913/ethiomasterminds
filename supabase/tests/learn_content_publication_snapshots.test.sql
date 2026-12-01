@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(12);
+SELECT plan(13);
 
 SELECT has_table('public', 'learn_content_publications', 'publication snapshots table exists');
 SELECT ok(
@@ -8,8 +8,16 @@ SELECT ok(
   'publication snapshots enforce row-level security'
 );
 SELECT ok(
-  has_table_privilege('authenticated', 'public.learn_content_publications', 'SELECT'),
-  'authenticated students can read published snapshots'
+  NOT has_table_privilege('authenticated', 'public.learn_content_publications', 'SELECT'),
+  'authenticated students cannot read raw publication snapshots directly'
+);
+SELECT ok(
+  has_table_privilege('authenticated', 'public.learn_published_curricula', 'SELECT')
+  AND has_table_privilege('authenticated', 'public.learn_published_units', 'SELECT')
+  AND has_table_privilege('authenticated', 'public.learn_published_topics', 'SELECT')
+  AND has_table_privilege('authenticated', 'public.learn_published_lessons', 'SELECT')
+  AND NOT has_table_privilege('anon', 'public.learn_published_curricula', 'SELECT'),
+  'only authenticated users can read the curated published views'
 );
 SELECT ok(
   NOT has_table_privilege('authenticated', 'public.learn_content_publications', 'INSERT')
