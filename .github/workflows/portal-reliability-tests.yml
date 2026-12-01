@@ -54,6 +54,9 @@ jobs:
       - name: Verify Learn Content Studio contracts
         run: npm run check:learn-content-studio
 
+      - name: Verify Learn student lesson player contracts
+        run: npm run check:learn-student-player
+
       - name: Verify School Manager workflow contracts
         run: npm run check:school-manager
 
@@ -205,7 +208,7 @@ jobs:
           run_id = int(os.environ["GITHUB_RUN_ID"])
           db_port = 40000 + (run_id % 10000)
           shadow_port = 50000 + (run_id % 10000)
-          contents += f"\\n[db]\\nport = {db_port}\\nshadow_port = {shadow_port}\\n"
+          contents += f"\n[db]\nport = {db_port}\nshadow_port = {shadow_port}\n"
           config.write_text(contents)
           print(f"Using isolated Supabase database ports {db_port} and {shadow_port}.")
           PY
