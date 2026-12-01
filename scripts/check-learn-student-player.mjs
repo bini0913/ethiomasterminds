@@ -17,9 +17,13 @@ assert.ok(player.includes('from("learn_published_lessons")'), "Student player mu
 assert.ok(player.includes('learn_save_lesson_progress'), "Lesson progress must be saved through the database RPC");
 assert.ok(player.includes('learn_submit_lesson_answer'), "Question answers must be validated by the database RPC");
 assert.ok(player.includes('block.type==="question"'), "Challenge mode must focus on question blocks");
+assert.ok(player.includes('eq("topic_id",challengeTopicId)') && player.includes("questionPool"), "Boss Challenge must assemble questions from every published lesson in the selected topic");
+assert.ok(player.includes("p_lesson_id:question.lessonId") && player.includes("p_block_index:question.index"), "Topic challenge answers must be checked against their original published lesson and block");
 assert.ok(road.includes('from("learn_published_lessons")'), "Road must only show published lessons");
 assert.ok(road.includes('learn_student_lesson_progress') && road.includes('learn_student_lesson_attempts'), "Road must recalculate completion from current lesson versions and question attempts");
 assert.ok(road.includes('mode=challenge'), "Road must provide a separate question point");
+assert.ok(road.includes("challengeQuestionCount") && road.includes("topicId=${node.topic.id}") && road.includes("questions across this topic"), "Boss Challenge must advertise and open the full topic question pool");
+assert.ok(road.includes("challengeCompleted = questionKeys.length > 0 && answeredCount >= questionKeys.length"), "Boss Challenge must show completion after the entire published topic question pool is answered");
 assert.ok(studio.includes('schemaVersion: 2, format: "blocks", blocks:'), "Content Studio must author structured blocks");
 assert.ok(migration.includes("ENABLE ROW LEVEL SECURITY"), "Student progress and attempts must use RLS");
 assert.ok(migration.includes("block - ARRAY['answerKey','explanation','correctOption']"), "Published lessons must not expose answer keys or explanations");

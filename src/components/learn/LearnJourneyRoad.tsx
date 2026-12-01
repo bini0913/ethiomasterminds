@@ -120,6 +120,7 @@ export default function LearnJourneyRoad({ topics }: { topics: Topic[] }) {
       // distinct published questions answered with 80% accuracy. Completion alone is not mastery.
       const mastered = lessonsDone && answeredCount >= 5 && accuracy >= 0.8;
       const needsReview = lessonsDone && answeredCount >= 5 && accuracy < 0.6;
+      const challengeCompleted = questionKeys.length > 0 && answeredCount >= questionKeys.length;
       const nodes: RoadNode[] = topicLessons.map((lesson) => {
         total++;
         const isDone = completedKeys.has(`${lesson.id}:${lesson.version}`);
@@ -131,14 +132,15 @@ export default function LearnJourneyRoad({ topics }: { topics: Topic[] }) {
         return { key: lesson.id, kind: "lesson", lesson, topic, state, questionCount: questionIndexes(lesson).length };
       });
       const challengeLesson = topicLessons.find((lesson) => questionIndexes(lesson).length);
-      if (challengeLesson) {
+      const challengeQuestionCount = topicLessons.reduce((count, lesson) => count + questionIndexes(lesson).length, 0);
+      if (challengeLesson && challengeQuestionCount > 0) {
         nodes.push({
           key: `${topic.id}:challenge`,
           kind: "challenge",
           lesson: challengeLesson,
           topic,
-          state: mastered ? "mastered" : needsReview ? "review" : lessonsDone ? "available" : "locked",
-          questionCount: questionIndexes(challengeLesson).length,
+          state: mastered ? "mastered" : needsReview ? "review" : challengeCompleted ? "completed" : lessonsDone ? "available" : "locked",
+          questionCount: challengeQuestionCount,
         });
       }
       return { topic, nodes, mastered, needsReview, lessonCount: topicLessons.length, answeredCount, accuracy };
@@ -150,7 +152,9 @@ export default function LearnJourneyRoad({ topics }: { topics: Topic[] }) {
   if (!topics.length) return <Card><CardContent className="p-5 text-sm text-muted-foreground">Topics will appear here when they are published.</CardContent></Card>;
 
   const percent = totals.total ? Math.round((totals.completed / totals.total) * 100) : 0;
-  const openNode = (node: RoadNode) => navigate(`/learn/lesson/${node.lesson.id}${node.kind === "challenge" ? "?mode=challenge" : ""}`);
+  const openNode = (node: RoadNode) => navigate(node.kind === "challenge"
+    ? `/learn/lesson/${node.lesson.id}?mode=challenge&topicId=${node.topic.id}`
+    : `/learn/lesson/${node.lesson.id}`);
 
   return <section className="learn-journey space-y-7" aria-label="Your learning road">
     <div className="learn-road-summary flex items-center justify-between gap-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
@@ -238,7 +242,7 @@ export default function LearnJourneyRoad({ topics }: { topics: Topic[] }) {
                         <button type="button" aria-label="Close details" onClick={() => setOpenKey(null)} className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><X className="h-4 w-4" /></button>
                       </div>
                       <p className="mt-2 text-xs leading-5 text-muted-foreground">
-                        {node.kind === "challenge" ? `${node.questionCount} questions in this lesson's practice set` : `${node.lesson.estimated_minutes ? `${node.lesson.estimated_minutes} min` : "Short lesson"}${node.questionCount ? ` · ${node.questionCount} practice question${node.questionCount === 1 ? "" : "s"}` : ""}`}
+                        {node.kind === "challenge" ? `${node.questionCount} questions across this topic` : `${node.lesson.estimated_minutes ? `${node.lesson.estimated_minutes} min` : "Short lesson"}${node.questionCount ? ` · ${node.questionCount} practice question${node.questionCount === 1 ? "" : "s"}` : ""}`}
                       </p>
                       {node.state === "locked"
                         ? <p className="mt-3 flex items-center gap-2 rounded-xl bg-muted p-3 text-xs font-medium text-muted-foreground"><LockKeyhole className="h-4 w-4 shrink-0" />Complete the topic lessons to unlock this practice.</p>
