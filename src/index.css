@@ -1199,3 +1199,12 @@
     transition-duration: .01ms !important;
   }
 }
+
+
+/* Gentle active-node pulse; disabled when the user requests reduced motion. */
+@keyframes learn-road-pulse {
+  0%, 100% { box-shadow: 0 5px 0 hsl(var(--primary) / .35), 0 0 0 0 hsl(var(--primary) / .16); }
+  50% { box-shadow: 0 5px 0 hsl(var(--primary) / .35), 0 0 0 10px hsl(var(--primary) / 0); }
+}
+.learn-node-active { animation: learn-road-pulse 2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .learn-node-active { animation: none; } }
