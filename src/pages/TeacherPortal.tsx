@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { useUser } from '@/context/UserContext';
 import { supabase } from '@/integrations/supabase/client';
+import { db } from '@/integrations/untypedClient';
 import { toast } from 'sonner';
 import { sendRemoteNotifications } from '@/lib/staffNotifications';
 import BackButton from '@/components/ui/BackButton';
@@ -253,13 +254,13 @@ const TeacherPortal: React.FC = () => {
     }
 
     const results = await Promise.all(classes.map(async (cls) => {
-      const { data, error } = await supabase.rpc('get_class_students', { _class_id: cls.id });
+      const { data, error } = await db.rpc('get_class_students', { _class_id: cls.id });
       if (error) {
         console.error(`Failed to load students for ${cls.name}:`, error);
         return [] as Array<{ student: Student; className: string; classId: string }>;
       }
-      return (data || []).map((student: ClassStudentRpcRow) => ({
-        student: normalizeClassStudent(student),
+      return (data || []).map((student: any) => ({
+        student: normalizeClassStudent({ ...student, student_id: student.student_id || student.id }),
         className: cls.name,
         classId: cls.id,
       }));
@@ -369,7 +370,7 @@ const TeacherPortal: React.FC = () => {
         return;
       }
 
-      setClassStudents((data || []).map((student: ClassStudentRpcRow) => normalizeClassStudent(student)));
+      setClassStudents((data || []).map((student: any) => normalizeClassStudent({ ...student, student_id: student.student_id || student.id })));
     } catch (err) {
       console.error('Error fetching class students:', err);
       setClassStudents([]);
@@ -440,7 +441,7 @@ const TeacherPortal: React.FC = () => {
 
       setSearchingStudents(true);
     try {
-      const { data, error } = await supabase.rpc('find_student_by_username', {
+      const { data, error } = await db.rpc('find_student_by_username', {
         _username: query.trim()
       });
 
