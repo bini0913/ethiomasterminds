@@ -50,3 +50,7 @@ console.log("Learn student player checks passed.");
 
 const learnHome = read("../src/pages/LearnPage.tsx");
 assert.ok(learnHome.includes('aria-label="Learn subjects"'), "Learn home must provide the subject switcher");
+
+assert.ok(road.includes("setLoadError(true)") && road.includes("Try again"), "Roadmap query failures must show a retry state without changing saved progress");
+
+assert.ok(styles.includes("contain: layout;") && !styles.includes("contain: layout paint"), "Road previews must not be clipped by paint containment");

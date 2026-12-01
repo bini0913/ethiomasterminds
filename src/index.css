@@ -1094,7 +1094,7 @@
   box-shadow: 0 12px 32px hsl(var(--foreground) / .07), 0 2px 6px hsl(var(--foreground) / .035);
 }
 .learn-road-canvas {
-  contain: layout paint;
+  contain: layout;
   -webkit-tap-highlight-color: transparent;
 }
 .learn-road-canvas > svg path {
@@ -1120,7 +1120,7 @@
 }
 @media (max-width: 420px) {
   .learn-road-canvas { padding-inline: .5rem; }
-  .learn-road-canvas li[style*="left"] > [role="dialog"] { max-width: calc(100vw - 2.5rem); }
+  .learn-road-canvas li[style*="left"] > [role="group"] { max-width: calc(100vw - 2.5rem); }
 }
 @media (prefers-reduced-motion: reduce) {
   .learn-journey *,

@@ -46,26 +46,50 @@ function NodeIcon({ node }: { node: RoadNode }) {
 export default function LearnJourneyRoad({ topics }: { topics: Topic[] }) {
   const { user } = useUser(); const navigate = useNavigate(); const reduceMotion = useReducedMotion();
   const [lessons, setLessons] = useState<Lesson[]>([]); const [progressRows, setProgressRows] = useState<LessonProgress[]>([]); const [attemptRows, setAttemptRows] = useState<QuestionAttempt[]>([]);
-  const [loading, setLoading] = useState(true); const [openKey, setOpenKey] = useState<string | null>(null); const [openTopic, setOpenTopic] = useState<string | null>(topics[0]?.id || null);
+  const [loading, setLoading] = useState(true); const [loadError, setLoadError] = useState(false); const [reloadKey, setReloadKey] = useState(0); const [openKey, setOpenKey] = useState<string | null>(null); const [openTopic, setOpenTopic] = useState<string | null>(topics[0]?.id || null);
   useEffect(() => {
-    if (!user?.id || !topics.length) { setLessons([]); setProgressRows([]); setAttemptRows([]); setLoading(false); return; }
+    setOpenTopic((current) => topics.some((topic) => topic.id === current) ? current : topics[0]?.id || null);
+    setOpenKey(null);
+  }, [topics]);
+  useEffect(() => {
+    if (!user?.id || !topics.length) { setLessons([]); setProgressRows([]); setAttemptRows([]); setLoadError(false); setLoading(false); return; }
     let active = true;
     const load = async () => {
-      setLoading(true); const client = db as any;
-      const lessonResponse = await client.from("learn_published_lessons").select("id,topic_id,title,sequence_number,content,version,estimated_minutes").in("topic_id", topics.map((topic) => topic.id)).order("sequence_number", { ascending: true });
-      if (!active) return;
-      const published = (lessonResponse.data || []) as Lesson[]; setLessons(published); const ids = published.map((lesson) => lesson.id);
-      if (ids.length && !lessonResponse.error) {
-        const [progress, attempts] = await Promise.all([
-          client.from("learn_student_lesson_progress").select("lesson_id,lesson_version,completed").eq("user_id", user.id).in("lesson_id", ids),
-          client.from("learn_student_lesson_attempts").select("lesson_id,lesson_version,block_index,is_correct").eq("user_id", user.id).in("lesson_id", ids),
-        ]);
-        if (!active) return; setProgressRows((progress.data || []) as LessonProgress[]); setAttemptRows((attempts.data || []) as QuestionAttempt[]);
-      } else { setProgressRows([]); setAttemptRows([]); }
-      setLoading(false);
+      setLoading(true);
+      setLoadError(false);
+      const client = db as any;
+      try {
+        const lessonResponse = await client.from("learn_published_lessons").select("id,topic_id,title,sequence_number,content,version,estimated_minutes").in("topic_id", topics.map((topic) => topic.id)).order("sequence_number", { ascending: true });
+        if (lessonResponse.error) throw lessonResponse.error;
+        const published = (lessonResponse.data || []) as Lesson[];
+        const ids = published.map((lesson) => lesson.id);
+        let nextProgress: LessonProgress[] = [];
+        let nextAttempts: QuestionAttempt[] = [];
+        if (ids.length) {
+          const [progress, attempts] = await Promise.all([
+            client.from("learn_student_lesson_progress").select("lesson_id,lesson_version,completed").eq("user_id", user.id).in("lesson_id", ids),
+            client.from("learn_student_lesson_attempts").select("lesson_id,lesson_version,block_index,is_correct").eq("user_id", user.id).in("lesson_id", ids),
+          ]);
+          if (progress.error) throw progress.error;
+          if (attempts.error) throw attempts.error;
+          nextProgress = (progress.data || []) as LessonProgress[];
+          nextAttempts = (attempts.data || []) as QuestionAttempt[];
+        }
+        if (!active) return;
+        setLessons(published);
+        setProgressRows(nextProgress);
+        setAttemptRows(nextAttempts);
+      } catch (error) {
+        if (!active) return;
+        console.error("Learn roadmap load failed:", error);
+        setLoadError(true);
+      } finally {
+        if (active) setLoading(false);
+      }
     };
-    void load(); return () => { active = false; };
-  }, [topics, user?.id]);
+    void load();
+    return () => { active = false; };
+  }, [topics, user?.id, reloadKey]);
 
   const { sections, totals, nextNode } = useMemo(() => {
     const completedKeys = new Set(progressRows.filter((row) => row.completed).map((row) => `${row.lesson_id}:${row.lesson_version}`));
@@ -92,6 +116,7 @@ export default function LearnJourneyRoad({ topics }: { topics: Topic[] }) {
   }, [attemptRows, lessons, progressRows, topics]);
 
   if (loading) return <div className="flex items-center gap-2 rounded-2xl border border-border bg-card px-4 py-5 text-sm text-muted-foreground" role="status"><Loader2 className="h-4 w-4 animate-spin" />Building your learning road…</div>;
+  if (loadError) return <Card><CardContent className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between"><p className="text-sm text-muted-foreground">Your learning road could not be loaded. Your saved progress has not been changed.</p><Button variant="outline" onClick={() => setReloadKey((value) => value + 1)}>Try again</Button></CardContent></Card>;
   if (!topics.length) return <Card><CardContent className="p-5 text-sm text-muted-foreground">Topics will appear here when they are published.</CardContent></Card>;
   const percent = totals.total ? Math.round((totals.completed / totals.total) * 100) : 0; const openNode = (node: RoadNode) => navigate(node.kind === "challenge" ? `/learn/lesson/${node.lesson.id}?mode=challenge&topicId=${node.topic.id}` : `/learn/lesson/${node.lesson.id}`); const nextLabel = nextNode?.state === "review" ? "Review topic" : nextNode?.state === "active" ? "Continue learning" : "Start learning";
 
