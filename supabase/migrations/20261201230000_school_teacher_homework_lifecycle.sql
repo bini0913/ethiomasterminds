@@ -283,6 +283,10 @@ ON storage.objects FOR SELECT TO authenticated
 USING (
   bucket_id='school-homework-attachments'
   AND EXISTS (
+    SELECT 1 FROM public.school_homework_submissions linked_submission
+    WHERE linked_submission.attachment_path=name
+  )
+  AND EXISTS (
     SELECT 1 FROM public.school_homework_assignments homework
     WHERE homework.id=(storage.foldername(name))[2]::uuid
       AND homework.school_id=(storage.foldername(name))[1]::uuid
