@@ -13,6 +13,7 @@ import { getAcademicProfile, resolveAcademicGrade } from "@/lib/academicProfile"
 
 type Lesson = { id: string; topic_id: string; title: string; sequence_number: number; learning_objectives: string[]; estimated_minutes: number | null; content: Record<string, any>; source_reference: string; version: number };
 type Block = Record<string, any> & { type: string };
+type ChallengeQuestion = { block: Block; index: number; lessonId: string; sourceReference: string };
 const getBlocks = (content: Record<string, any>): Block[] => content.schemaVersion === 2 && Array.isArray(content.blocks) ? content.blocks : content.schemaVersion === 1 && typeof content.body === "string" ? [{ type: "markdown", body: content.body }] : [];
 
 export default function LearnLessonPage() {
@@ -21,26 +22,67 @@ export default function LearnLessonPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const challengeMode = params.get("mode") === "challenge";
+  const challengeTopicId = params.get("topicId") || "";
   const reduceMotion = useReducedMotion();
   const [lesson, setLesson] = useState<Lesson | null>(null);
+  const [challengeQuestions, setChallengeQuestions] = useState<ChallengeQuestion[]>([]);
   const [topicTitle, setTopicTitle] = useState("");
   const [unitTitle, setUnitTitle] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [step, setStep] = useState(0);
-  const [choices, setChoices] = useState<Record<number,string>>({});
+  const [choices, setChoices] = useState<Record<string,string>>({});
   const [done, setDone] = useState(false);
-  const [results, setResults] = useState<Record<number,{is_correct:boolean;correct_option:string;explanation:string}>>({});
+  const [results, setResults] = useState<Record<string,{is_correct:boolean;correct_option:string;explanation:string}>>({});
   const blocks = useMemo(() => lesson ? getBlocks(lesson.content) : [], [lesson]);
-  const visible = useMemo(() => blocks.map((block,index)=>({block,index})).filter(({block})=>!challengeMode || block.type==="question"),[blocks,challengeMode]);
+  const visible = useMemo(() => challengeTopicId
+    ? challengeQuestions.map((question) => ({ ...question, key: `${question.lessonId}:${question.index}` }))
+    : blocks.map((block,index)=>({block,index,lessonId:lesson?.id || "",sourceReference:lesson?.source_reference || "",key:String(index)})).filter(({block})=>!challengeMode || block.type==="question"),
+  [blocks,challengeMode,challengeQuestions,challengeTopicId,lesson]);
 
   const load = useCallback(async () => {
-    if (!user?.id || !lessonId) return;
+    if (!user?.id || (!lessonId && !challengeTopicId)) return;
     setLoading(true);
     try {
     const client = db as any;
     const profile = await getAcademicProfile(user.id);
     if (!profile) { navigate("/academic/setup", { replace: true }); setLoading(false); return; }
+
+    if (challengeTopicId) {
+      const { data: topic } = await client.from("learn_published_topics").select("title,unit_id").eq("id",challengeTopicId).maybeSingle();
+      if (!topic?.unit_id) { toast.error("This topic is not available as published content."); navigate("/learn",{replace:true}); setLoading(false); return; }
+      const { data: unit } = await client.from("learn_published_units").select("title,grade_level,curriculum_id").eq("id",topic.unit_id).maybeSingle();
+      const studentGrade = resolveAcademicGrade(user.grade, profile.grade, 9);
+      const curriculumCode = String(profile.curriculum || "").trim().toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"");
+      const { data: curriculum } = await client.from("learn_published_curricula").select("id").eq("code",curriculumCode).maybeSingle();
+      if (!unit || Number(unit.grade_level) !== studentGrade || !curriculum || unit.curriculum_id !== curriculum.id) {
+        toast.error("This topic does not belong to your selected grade and curriculum.");
+        navigate("/learn",{replace:true}); setLoading(false); return;
+      }
+      const { data: lessonRows, error: lessonsError } = await client.from("learn_published_lessons")
+        .select("id,topic_id,title,sequence_number,learning_objectives,estimated_minutes,content,source_reference,version")
+        .eq("topic_id",challengeTopicId)
+        .order("sequence_number",{ascending:true});
+      if (lessonsError) throw lessonsError;
+      const topicLessons = (lessonRows || []) as Lesson[];
+      const questionPool: ChallengeQuestion[] = topicLessons.flatMap((topicLesson) =>
+        getBlocks(topicLesson.content)
+          .map((block,index) => ({ block,index,lessonId:topicLesson.id,sourceReference:topicLesson.source_reference }))
+          .filter((item) => item.block.type === "question")
+      );
+      if (!topicLessons.length || !questionPool.length) {
+        toast.error("This topic does not have published challenge questions yet.");
+        navigate("/learn",{replace:true}); setLoading(false); return;
+      }
+      setLesson(topicLessons[0]);
+      setChallengeQuestions(questionPool);
+      setTopicTitle(topic.title || "");
+      setUnitTitle(unit.title || "");
+      setStep(0);
+      setLoading(false);
+      return;
+    }
+
     const { data, error } = await client.from("learn_published_lessons").select("id,topic_id,title,sequence_number,learning_objectives,estimated_minutes,content,source_reference,version").eq("id",lessonId).maybeSingle();
     if (error || !data) { toast.error("This lesson is not available as published content."); navigate("/learn",{replace:true}); setLoading(false); return; }
     const { data: topic } = await client.from("learn_published_topics").select("title,unit_id").eq("id",data.topic_id).maybeSingle();
@@ -54,6 +96,7 @@ export default function LearnLessonPage() {
       navigate("/learn",{replace:true}); setLoading(false); return;
     }
     setLesson(data as Lesson);
+    setChallengeQuestions([]);
     setTopicTitle(topic.title || "");
     setUnitTitle(unit.title || "");
     const { data: progress } = await client.from("learn_student_lesson_progress").select("current_block,completed,lesson_version").eq("user_id",user.id).eq("lesson_id",lessonId);
@@ -64,7 +107,7 @@ export default function LearnLessonPage() {
       toast.error(error instanceof Error ? error.message : "The lesson could not be loaded. Check your connection.");
       setLoading(false);
     }
-  },[challengeMode,lessonId,navigate,user?.grade,user?.id]);
+  },[challengeMode,challengeTopicId,lessonId,navigate,user?.grade,user?.id]);
 
   useEffect(()=>{void load();},[load]);
 
@@ -73,13 +116,13 @@ export default function LearnLessonPage() {
     const {error}=await (db as any).rpc("learn_save_lesson_progress",{p_lesson_id:lesson.id,p_lesson_version:lesson.version,p_current_block:position,p_completed:completed});
     if(error)throw error;
   };
-  const checkAnswer=async(index:number)=>{
-    if(!lesson||!choices[index])return;
+  const checkAnswer=async(question:{lessonId:string;index:number;key:string})=>{
+    if(!choices[question.key])return;
     setSaving(true);
-    const {data,error}=await (db as any).rpc("learn_submit_lesson_answer",{p_lesson_id:lesson.id,p_block_index:index,p_selected_option:choices[index]});
+    const {data,error}=await (db as any).rpc("learn_submit_lesson_answer",{p_lesson_id:question.lessonId,p_block_index:question.index,p_selected_option:choices[question.key]});
     setSaving(false);
     if(error){toast.error(error.message||"Could not check your answer.");return;}
-    setResults((current)=>({...current,[index]:data}));
+    setResults((current)=>({...current,[question.key]:data}));
   };
   const move=async(next:number)=>{
     if(next<0||next>=visible.length)return;
@@ -97,14 +140,14 @@ export default function LearnLessonPage() {
   const active=visible[step];
   const progress=visible.length?Math.round(((done?visible.length:step)/visible.length)*100):0;
   const isQuestion=active?.block.type==="question";
-  const result=active?results[active.index]:undefined;
-  const questionResults=visible.filter(v=>v.block.type==="question").map(v=>results[v.index]).filter(Boolean);
+  const result=active?results[active.key]:undefined;
+  const questionResults=visible.filter(v=>v.block.type==="question").map(v=>results[v.key]).filter(Boolean);
   const correctCount=questionResults.filter(r=>r!.is_correct).length;
   const letters=["A","B","C","D","E","F"];
-  const resetQuestion=(index:number)=>{setResults(c=>{const n={...c};delete n[index];return n;});setChoices(c=>{const n={...c};delete n[index];return n;});};
+  const resetQuestion=(key:string)=>{setResults(c=>{const n={...c};delete n[key];return n;});setChoices(c=>{const n={...c};delete n[key];return n;});};
   const goNext=()=>{ if(step<visible.length-1) void move(step+1); else if(challengeMode) setDone(true); else void finish(); };
 
-  const renderBlock=({block,index}:{block:Block;index:number})=>{
+  const renderBlock=({block,index,key}:{block:Block;index:number;key:string})=>{
     if(block.type==="markdown")return <div className="prose prose-slate dark:prose-invert max-w-none text-lg"><ReactMarkdown remarkPlugins={[remarkGfm]}>{String(block.body||"")}</ReactMarkdown></div>;
     if(block.type==="heading")return <h2 className="text-3xl font-extrabold tracking-tight">{block.text}</h2>;
     if(block.type==="paragraph")return <p className="text-lg leading-8">{block.text}</p>;
@@ -114,7 +157,7 @@ export default function LearnLessonPage() {
     if(block.type==="callout")return <aside className="flex gap-3 rounded-3xl border-2 border-primary/25 bg-primary/5 p-5 text-base"><Lightbulb className="mt-0.5 h-5 w-5 shrink-0 text-primary"/><span>{block.text}</span></aside>;
     if(block.type==="divider")return <hr className="border-border"/>;
     if(block.type==="question"){
-      const r=results[index];
+      const r=results[key];
       return <div className="space-y-5">
         <p className="text-xs font-extrabold uppercase tracking-wider text-primary">{challengeMode?"Challenge question":"Practice question"}</p>
         <h2 className="text-2xl font-extrabold leading-snug">{block.prompt}</h2>
@@ -160,14 +203,14 @@ export default function LearnLessonPage() {
       </div>
       <span className="w-10 text-right text-xs font-bold tabular-nums text-muted-foreground">{step+1}/{visible.length||1}</span>
     </header>
-    <div className="mt-2 text-xs font-semibold text-muted-foreground">{challengeMode?`${topicTitle} · Challenge`:`${unitTitle?unitTitle+" · ":""}${lesson.title}`}</div>
+    <div className="mt-2 text-xs font-semibold text-muted-foreground">{challengeMode?`${topicTitle} · Topic challenge`:`${unitTitle?unitTitle+" · ":""}${lesson.title}`}</div>
     {step===0&&!challengeMode&&lesson.learning_objectives?.length>0&&<div className="mt-4 rounded-2xl bg-muted/50 p-4 text-sm"><p className="font-bold">What you will learn</p><ul className="mt-2 list-disc space-y-1 pl-5">{lesson.learning_objectives.map((item,i)=><li key={i}>{item}</li>)}</ul></div>}
     <div className="learn-lesson-content mt-5 flex-1 rounded-3xl border border-border/70 bg-card p-4 shadow-sm sm:mt-6 sm:p-7">
       <AnimatePresence mode="wait">
         {active?<motion.div key={step} initial={reduceMotion ? false : {opacity:0,x:40}} animate={{opacity:1,x:0}} exit={reduceMotion ? undefined : {opacity:0,x:-40}} transition={reduceMotion ? {duration:0} : {duration:0.22}}>{renderBlock(active)}</motion.div>
         :<p className="py-10 text-center text-muted-foreground">No {challengeMode?"published questions":"lesson content"} are available in this lesson yet.</p>}
       </AnimatePresence>
-      {step===visible.length-1&&<p className="mt-10 text-xs text-muted-foreground">Source: {lesson.source_reference}</p>}
+      {step===visible.length-1&&<p className="mt-10 text-xs text-muted-foreground">Source: {active.sourceReference}</p>}
     </div>
 
     <div className={`learn-lesson-feedback fixed inset-x-0 bottom-0 z-30 border-t border-border/80 shadow-[0_-12px_32px_hsl(var(--foreground)/.08)] transition-colors ${result?(result.is_correct?"border-primary/30 bg-primary/10":"border-destructive/30 bg-destructive/10"):"border-border bg-background"} backdrop-blur`}>
@@ -181,9 +224,9 @@ export default function LearnLessonPage() {
           </motion.div>}
         </AnimatePresence>
         <div className="flex gap-3">
-          {result&&!result.is_correct&&!challengeMode&&<Button variant="outline" size="lg" className="flex-1 font-extrabold uppercase" onClick={()=>resetQuestion(active!.index)}>Try again</Button>}
+          {result&&!result.is_correct&&!challengeMode&&<Button variant="outline" size="lg" className="flex-1 font-extrabold uppercase" onClick={()=>resetQuestion(active!.key)}>Try again</Button>}
           {isQuestion&&!result
-            ?<Button size="lg" className="flex-1 font-extrabold uppercase tracking-wide" disabled={!choices[active!.index]||saving} onClick={()=>void checkAnswer(active!.index)}>{saving?<Loader2 className="h-4 w-4 animate-spin"/>:"Check"}</Button>
+            ?<Button size="lg" className="flex-1 font-extrabold uppercase tracking-wide" disabled={!choices[active!.index]||saving} onClick={()=>void checkAnswer(active!)}>{saving?<Loader2 className="h-4 w-4 animate-spin"/>:"Check"}</Button>
             :<Button size="lg" variant={result&&!result.is_correct?"destructive":"default"} className="flex-1 font-extrabold uppercase tracking-wide" disabled={saving||!active} onClick={goNext}>{saving?<Loader2 className="h-4 w-4 animate-spin"/>:step<visible.length-1?"Continue":challengeMode?"See results":"Finish lesson"}</Button>}
         </div>
       </div>
