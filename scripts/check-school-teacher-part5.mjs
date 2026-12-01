@@ -1,6 +1,7 @@
 import fs from "node:fs";
 
 const portal = fs.readFileSync("src/pages/SchoolTeacherPortal.tsx", "utf8");
+const studentPortal = fs.readFileSync("src/pages/SchoolStudentPortal.tsx", "utf8");
 const migration = fs.readFileSync("supabase/migrations/20261201230000_school_teacher_homework_lifecycle.sql", "utf8");
 const test = fs.readFileSync("supabase/tests/school_teacher_homework_part5.test.sql", "utf8");
 const workflow = fs.readFileSync(".github/workflows/portal-reliability-tests.yml", "utf8");
@@ -18,6 +19,9 @@ const checks = [
   ["Grading uses RPC, checks teacher assignment and score maximum", portal.includes("school_teacher_grade_homework") && migration.includes("Grade must be between 0 and") && migration.includes("v_homework.total_points")],
   ["Backend submission trigger validates score and feedback bounds", migration.includes("NEW.grade > v_homework.total_points") && migration.includes("length(NEW.feedback)>5000")],
   ["Student response fields remain teacher-immutable", migration.includes("Teachers can grade submissions but cannot edit student responses")],
+  ["Student upload UI supports private attachment submission and signed viewing", studentPortal.includes("school-homework-attachments") && studentPortal.includes("createSignedUrl") && studentPortal.includes("crypto.randomUUID") && studentPortal.includes("10 * 1024 * 1024")],
+  ["Teacher UI downloads attachments through short-lived signed URL", portal.includes("school-homework-attachments") && portal.includes("createSignedUrl(path, 60)") && portal.includes("Open private student attachment")],
+  ["Storage bucket private with scoped read/upload/delete policies", migration.includes("public=false") && migration.includes("School homework attachment read scoped") && migration.includes("School students upload own homework attachments") && migration.includes("School students delete unreferenced own homework attachments")],
   ["Homework Part 5 database test asserts RPC privileges and guards", test.includes("authenticated can use atomic homework create/submit RPC") && test.includes("grading RPC enforces assignment maximum")],
   ["Part 5 contract script is registered", packageJson.scripts["check:school-teacher-part5"] === "node scripts/check-school-teacher-part5.mjs"],
   ["Part 5 contract is included in portal reliability CI", workflow.includes("check:school-teacher-part5")],
