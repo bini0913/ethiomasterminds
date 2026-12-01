@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(24);
+SELECT plan(25);
 SELECT ok(to_regclass('public.school_homework_assignments') IS NOT NULL, 'homework assignments table exists');
 SELECT ok(to_regclass('public.school_homework_submissions') IS NOT NULL, 'homework submission table exists');
 SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.school_homework_assignments'::regclass), 'homework assignment RLS enabled');
@@ -25,5 +25,6 @@ SELECT ok(to_regclass('public.school_homework_grade_history') IS NOT NULL, 'grad
 SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.school_homework_grade_history'::regclass), 'grade history table has RLS');
 SELECT ok(EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='school_homework_grade_history' AND policyname='school_homework_grade_history_admin_read'), 'grade history reads are restricted to school leadership');
 SELECT ok(pg_get_functiondef('public.school_teacher_grade_homework(uuid,numeric,text)'::regprocedure) LIKE '%school_homework_grade_history%' AND pg_get_functiondef('public.school_teacher_grade_homework(uuid,numeric,text)'::regprocedure) LIKE '%app.school_homework_grade%', 'grading RPC records revisions and enables guarded trigger transition');
+SELECT ok(NOT has_table_privilege('authenticated','public.school_homework_grade_history','INSERT'), 'authenticated cannot alter grade history directly');
 SELECT * FROM finish();
 ROLLBACK;
