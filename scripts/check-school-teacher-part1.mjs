@@ -25,7 +25,7 @@ const checks = [
   ["core teacher load exposes retryable error state", portal.includes("setLoadError") && portal.includes("Try again") && portal.includes("void load()")],
   ["evaluations are optional and do not block the core teacher workspace", portal.includes("evaluationsRes.error") && portal.includes("Performance evaluations are temporarily unavailable")],
   ["teacher leave self-service is integrated", portal.includes("SchoolStaffLeaveWorkspace") && portal.includes('case "my_leave"')],
-  ["teacher foundation audit documentation covers role and scope boundaries", docs.toLowerCase().includes("assignment-based scope") && docs.includes("Individual Teacher Portal") && docs.includes("Part 1 — foundation")],
+  ["teacher foundation audit documentation covers role and scope boundaries", docs.toLowerCase().includes("active assignments") && docs.includes("Individual Teacher Portal") && docs.includes("Part 1 — foundation")],
   ["teacher foundation contract is included in portal CI", workflow.includes("check:school-teacher-part1")],
 ];
 
