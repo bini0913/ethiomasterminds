@@ -112,6 +112,8 @@ export default function SchoolTeacherPortal() {
   const [homeworkSectionId, setHomeworkSectionId] = useState("");
   const [homeworkSubject, setHomeworkSubject] = useState("");
   const [homeworkDueAt, setHomeworkDueAt] = useState("");
+  const [homeworkTotalPoints, setHomeworkTotalPoints] = useState("100");
+  const [editingHomeworkId, setEditingHomeworkId] = useState("");
   const [selectedHomeworkId, setSelectedHomeworkId] = useState("");
   const [gradeValues, setGradeValues] = useState<Record<string, string>>({});
   const [gradeFeedback, setGradeFeedback] = useState<Record<string, string>>({});
@@ -161,7 +163,7 @@ export default function SchoolTeacherPortal() {
       db.from("school_memberships").select("id,user_id,school_role,status,grade_label,section_id,school_username,student_number").eq("school_id", schoolId).eq("school_role", "student"),
       db.from("school_assessments").select("id,title,section_id,subject_name,term_id,category_id,max_score,status,review_feedback,created_at").eq("school_id", schoolId).eq("created_by_membership_id", activeMembership.id).order("created_at", { ascending: false }),
       db.from("school_student_marks").select("id,assessment_id,student_membership_id,score,status,teacher_note").eq("school_id", schoolId).eq("entered_by_membership_id", activeMembership.id),
-      db.from("school_homework_assignments").select("id,title,section_id,subject_name,due_at,status,review_feedback,created_at").eq("school_id", schoolId).eq("teacher_membership_id", activeMembership.id).order("created_at", { ascending: false }),
+      db.from("school_homework_assignments").select("id,title,section_id,subject_name,due_at,total_points,status,review_feedback,created_at").eq("school_id", schoolId).eq("teacher_membership_id", activeMembership.id).order("created_at", { ascending: false }),
       db.from("school_attendance_sessions").select("id,section_id,attendance_date,recorded_by_membership_id,status,submitted_at").eq("school_id", schoolId).order("attendance_date", { ascending: false }).limit(60),
       db.from("school_behavior_reports").select("id,student_membership_id,section_id,reported_by_membership_id,report_type,severity,description,status,review_note,created_at").eq("school_id", schoolId).order("created_at", { ascending: false }).limit(100),
       db.from("quizzes").select("id,title,subject,grade,school_section_id,school_review_status,school_review_feedback,created_at").eq("school_id", schoolId).eq("school_teacher_membership_id", activeMembership.id).order("created_at", { ascending: false }),
@@ -420,30 +422,51 @@ export default function SchoolTeacherPortal() {
   const createHomework = async (event: React.FormEvent) => {
     event.preventDefault();
     const section = sections.find((item) => item.id === homeworkSectionId);
-    if (!section || !homeworkTitle.trim() || !homeworkInstructions.trim() || !homeworkSubject) return toast.error("Complete the homework details.");
-    const { data, error } = await db.from("school_homework_assignments").insert({
-      school_id: schoolId, section_id: section.id, teacher_membership_id: activeMembership?.id,
-      subject_name: homeworkSubject, title: homeworkTitle.trim(), instructions: homeworkInstructions.trim(),
-      due_at: homeworkDueAt || null, status: "draft",
-    }).select("id").single();
-    if (error || !data) return toast.error(error?.message || "Homework draft could not be created.");
-    const { error: submitError } = await db.rpc("school_submit_homework", { p_homework_id: data.id });
-    if (submitError) return toast.error(submitError.message);
-    setHomeworkTitle(""); setHomeworkInstructions(""); setHomeworkDueAt("");
-    toast.success("Homework submitted for authorized academic leader approval.");
+    const totalPoints = Number(homeworkTotalPoints);
+    if (!section || !assignmentsForSection(homeworkSectionId).some((assignment) => assignment.assignment_kind === "subject" && assignment.subject_name === homeworkSubject)
+      || !homeworkTitle.trim() || !homeworkInstructions.trim()) return toast.error("Choose an assigned section and subject and complete the homework details.");
+    if (homeworkTitle.trim().length < 2 || homeworkTitle.trim().length > 180 || homeworkInstructions.trim().length > 8000) return toast.error("Title must be 2–180 characters and instructions at most 8000 characters.");
+    if (!Number.isFinite(totalPoints) || totalPoints <= 0 || totalPoints > 10000) return toast.error("Maximum points must be greater than 0 and no more than 10000.");
+    if (editingHomeworkId) {
+      const { error } = await db.rpc("school_teacher_update_submit_homework", {
+        p_homework_id: editingHomeworkId, p_title: homeworkTitle.trim(),
+        p_instructions: homeworkInstructions.trim(), p_due_at: homeworkDueAt || null,
+        p_total_points: totalPoints,
+      });
+      if (error) return toast.error(error.message);
+      toast.success("Homework updated and resubmitted for approval.");
+    } else {
+      const { data, error } = await db.rpc("school_teacher_create_submit_homework", {
+        p_section_id: section.id, p_subject_name: homeworkSubject,
+        p_title: homeworkTitle.trim(), p_instructions: homeworkInstructions.trim(),
+        p_due_at: homeworkDueAt || null, p_total_points: totalPoints,
+      });
+      if (error || !data) return toast.error(error?.message || "Homework could not be created and submitted.");
+      toast.success("Homework submitted for authorized academic leader approval.");
+    }
+    setHomeworkTitle(""); setHomeworkInstructions(""); setHomeworkDueAt(""); setHomeworkTotalPoints("100"); setEditingHomeworkId("");
     await load();
+  };
+  const editHomework = (item: any) => {
+    setEditingHomeworkId(item.id); setHomeworkTitle(item.title || "");
+    setHomeworkSectionId(item.section_id); setHomeworkSubject(item.subject_name);
+    setHomeworkInstructions(item.instructions || ""); setHomeworkDueAt(item.due_at ? new Date(item.due_at).toISOString().slice(0,16) : "");
+    setHomeworkTotalPoints(String(item.total_points ?? 100));
   };
 
   const gradeSubmission = async (submission: any) => {
     const gradeText = gradeValues[submission.id] ?? (submission.grade === null || submission.grade === undefined ? "" : String(submission.grade));
     if (gradeText === undefined) return toast.error("Enter a grade, or clear the field to return the work for corrections.");
     const grade = gradeText.trim() === "" ? null : Number(gradeText);
-    if (grade !== null && (!Number.isFinite(grade) || grade < 0)) return toast.error("Enter a valid non-negative grade.");
-    const { error } = await db.from("school_homework_submissions").update({
-      grade, feedback: gradeFeedback[submission.id] || null,
-    }).eq("id", submission.id);
+    const max = Number(submission.total_points ?? 100);
+    if (grade !== null && (!Number.isFinite(grade) || grade < 0 || grade > max)) return toast.error(`Grade must be between 0 and ${max}.`);
+    const feedback = gradeFeedback[submission.id] ?? submission.feedback ?? "";
+    if (feedback.length > 5000) return toast.error("Feedback is limited to 5000 characters.");
+    const { error } = await db.rpc("school_teacher_grade_homework", {
+      p_submission_id: submission.id, p_grade: grade, p_feedback: feedback.trim() || null,
+    });
     if (error) return toast.error(error.message);
-    toast.success("Homework feedback saved.");
+    toast.success(grade === null ? "Work returned for corrections with feedback." : "Grade and feedback saved.");
     await load();
   };
 
@@ -738,15 +761,16 @@ export default function SchoolTeacherPortal() {
           <SchoolField label="Section"><select className={schoolSelectClass} value={homeworkSectionId} onChange={(event) => setHomeworkSectionId(event.target.value)}><option value="">Choose section</option>{assignedSections.map((section) => <option key={section.id} value={section.id}>{sectionLabel(section.id)}</option>)}</select></SchoolField>
           <SchoolField label="Subject"><select className={schoolSelectClass} value={homeworkSubject} onChange={(event) => setHomeworkSubject(event.target.value)}><option value="">Choose subject</option>{assignmentsForSection(homeworkSectionId).filter((assignment) => assignment.assignment_kind === "subject").map((assignment) => <option key={assignment.id} value={assignment.subject_name}>{assignment.subject_name}</option>)}</select></SchoolField>
           <SchoolField label="Due date"><input type="datetime-local" className={schoolInputClass} value={homeworkDueAt} onChange={(event) => setHomeworkDueAt(event.target.value)} /></SchoolField>
+          <SchoolField label="Maximum points"><input type="number" min="0.01" max="10000" step="0.01" className={schoolInputClass} value={homeworkTotalPoints} onChange={(event) => setHomeworkTotalPoints(event.target.value)} /></SchoolField>
           <div className="md:col-span-2"><SchoolField label="Instructions"><textarea className={schoolTextareaClass} rows={4} value={homeworkInstructions} onChange={(event) => setHomeworkInstructions(event.target.value)} /></SchoolField></div>
-          <div className="md:col-span-2"><SchoolPrimaryButton type="submit">Submit homework for approval</SchoolPrimaryButton></div>
+          <div className="md:col-span-2 flex flex-wrap gap-2"><SchoolPrimaryButton type="submit">{editingHomeworkId ? "Resubmit updated homework" : "Submit homework for approval"}</SchoolPrimaryButton>{editingHomeworkId && <SchoolSecondaryButton onClick={() => { setEditingHomeworkId(""); setHomeworkTitle(""); setHomeworkInstructions(""); setHomeworkDueAt(""); setHomeworkTotalPoints("100"); }}>Cancel edit</SchoolSecondaryButton>}</div>
         </form>
       </SchoolPanel>
       <SchoolPanel title="Your homework">
-        {homework.length ? <div className="space-y-3">{homework.map((item) => <div key={item.id} className="rounded-lg border border-slate-200 p-3"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-sm font-semibold text-slate-800">{item.title}</p><p className="mt-1 text-xs text-slate-500">{sectionLabel(item.section_id)} · {item.subject_name} · Due {item.due_at ? new Date(item.due_at).toLocaleString() : "No due date"}</p></div><SchoolStatus value={item.status} /></div>{item.review_feedback && <p className="mt-2 rounded-md bg-amber-50 p-2 text-xs text-amber-800">Manager feedback: {item.review_feedback}</p>}<button type="button" onClick={() => setSelectedHomeworkId(item.id)} className="mt-3 text-xs font-semibold text-blue-700 hover:underline">View student submissions ({submissions.filter((submission) => submission.homework_id === item.id).length})</button></div>)}</div> : <SchoolEmptyState title="No homework assignments" description="Create homework above." />}
+        {homework.length ? <div className="space-y-3">{homework.map((item) => <div key={item.id} className="rounded-lg border border-slate-200 p-3"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-sm font-semibold text-slate-800">{item.title}</p><p className="mt-1 text-xs text-slate-500">{sectionLabel(item.section_id)} · {item.subject_name} · Due {item.due_at ? new Date(item.due_at).toLocaleString() : "No due date"}</p></div><SchoolStatus value={item.status} /><span className="text-xs text-slate-500">Max: {item.total_points ?? 100} points</span></div>{item.review_feedback && <p className="mt-2 rounded-md bg-amber-50 p-2 text-xs text-amber-800">Manager feedback: {item.review_feedback}</p>}{(item.status === "draft" || item.status === "rejected") && <button type="button" onClick={() => editHomework(item)} className="mr-3 mt-3 text-xs font-semibold text-blue-700 hover:underline">Edit & resubmit</button>}<button type="button" onClick={() => setSelectedHomeworkId(item.id)} className="mt-3 text-xs font-semibold text-blue-700 hover:underline">View student submissions ({submissions.filter((submission) => submission.homework_id === item.id).length})</button></div>)}</div> : <SchoolEmptyState title="No homework assignments" description="Create homework above." />}
       </SchoolPanel>
       {selectedHomeworkId && <SchoolPanel title="Student submissions" action={<button type="button" onClick={() => setSelectedHomeworkId("")} className="text-xs font-semibold text-slate-500 hover:text-slate-800">Close</button>}>
-        {submissionsError ? <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">{submissionsError} <button type="button" onClick={() => void load()} className="ml-2 font-semibold underline">Retry</button></div> : submissions.filter((submission) => submission.homework_id === selectedHomeworkId).length ? <div className="space-y-3">{submissions.filter((submission) => submission.homework_id === selectedHomeworkId).map((submission) => <div key={submission.id} className="rounded-md border border-slate-100 p-3"><div className="flex items-center justify-between gap-3"><p className="text-sm font-semibold text-slate-800">{memberName(submission.student_membership_id)}</p><SchoolStatus value={submission.status} /></div><p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{submission.response_text || "No written response"}</p>{submission.attachment_path && <p className="mt-1 text-xs text-slate-500">Attachment: {submission.attachment_path}</p>}<div className="mt-3 grid gap-2 sm:grid-cols-[120px_minmax(0,1fr)_auto]"><input type="number" min="0" className={schoolInputClass} placeholder="Grade" value={gradeValues[submission.id] ?? submission.grade ?? ""} onChange={(event) => setGradeValues((current) => ({ ...current, [submission.id]: event.target.value }))} /><input className={schoolInputClass} placeholder="Feedback" value={gradeFeedback[submission.id] ?? submission.feedback ?? ""} onChange={(event) => setGradeFeedback((current) => ({ ...current, [submission.id]: event.target.value }))} /><SchoolSecondaryButton onClick={() => void gradeSubmission(submission)}>Save feedback</SchoolSecondaryButton></div></div>)}</div> : <SchoolEmptyState title="No submissions yet" description="Student submissions appear after homework is approved." />}
+        {submissionsError ? <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">{submissionsError} <button type="button" onClick={() => void load()} className="ml-2 font-semibold underline">Retry</button></div> : submissions.filter((submission) => submission.homework_id === selectedHomeworkId).length ? <div className="space-y-3">{submissions.filter((submission) => submission.homework_id === selectedHomeworkId).map((submission) => <div key={submission.id} className="rounded-md border border-slate-100 p-3"><div className="flex items-center justify-between gap-3"><p className="text-sm font-semibold text-slate-800">{memberName(submission.student_membership_id)}</p><SchoolStatus value={submission.status} /></div><p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{submission.response_text || "No written response"}</p>{submission.attachment_path && <p className="mt-1 text-xs text-slate-500">Attachment: {submission.attachment_path}</p>}<div className="mt-3 grid gap-2 sm:grid-cols-[120px_minmax(0,1fr)_auto]"><input type="number" min="0" max={submission.total_points ?? 100} step="0.01" className={schoolInputClass} placeholder={`Grade / ${submission.total_points ?? 100}`} value={gradeValues[submission.id] ?? submission.grade ?? ""} onChange={(event) => setGradeValues((current) => ({ ...current, [submission.id]: event.target.value }))} /><input className={schoolInputClass} placeholder="Feedback" value={gradeFeedback[submission.id] ?? submission.feedback ?? ""} onChange={(event) => setGradeFeedback((current) => ({ ...current, [submission.id]: event.target.value }))} /><SchoolSecondaryButton onClick={() => void gradeSubmission(submission)}>Save feedback</SchoolSecondaryButton></div></div>)}</div> : <SchoolEmptyState title="No submissions yet" description="Student submissions appear after homework is approved." />}
       </SchoolPanel>}
     </div>
   );
