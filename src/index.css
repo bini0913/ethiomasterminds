@@ -1078,3 +1078,57 @@
     margin-bottom: .5rem;
   }
 }
+
+
+/* Master Minds Learn experience: consistent depth, motion and accessible focus. */
+.learn-journey {
+  --learn-node-size: 4.125rem;
+  isolation: isolate;
+}
+.learn-topic-journey {
+  box-shadow: 0 2px 10px hsl(var(--foreground) / .035), 0 1px 2px hsl(var(--foreground) / .04);
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+.learn-topic-journey:hover {
+  border-color: hsl(var(--primary) / .28);
+  box-shadow: 0 12px 32px hsl(var(--foreground) / .07), 0 2px 6px hsl(var(--foreground) / .035);
+}
+.learn-road-canvas {
+  contain: layout paint;
+  -webkit-tap-highlight-color: transparent;
+}
+.learn-road-canvas > svg path {
+  vector-effect: non-scaling-stroke;
+}
+.learn-node-active {
+  animation: learn-node-breathe 2.4s ease-in-out infinite;
+}
+@keyframes learn-node-breathe {
+  0%, 100% { box-shadow: 0 5px 0 hsl(var(--primary) / .35), 0 0 0 7px hsl(var(--primary) / .08); }
+  50% { box-shadow: 0 5px 0 hsl(var(--primary) / .35), 0 0 0 12px hsl(var(--primary) / .025); }
+}
+.learn-road-summary {
+  box-shadow: 0 2px 12px hsl(var(--foreground) / .035);
+}
+.learn-journey :where(button) {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.learn-journey :where(button:focus-visible) {
+  outline: 3px solid hsl(var(--ring));
+  outline-offset: 4px;
+}
+@media (max-width: 420px) {
+  .learn-road-canvas { padding-inline: .5rem; }
+  .learn-road-canvas li[style*="left"] > [role="dialog"] { max-width: calc(100vw - 2.5rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .learn-journey *,
+  .learn-journey *::before,
+  .learn-journey *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
