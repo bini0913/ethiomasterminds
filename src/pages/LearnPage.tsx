@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
-  ArrowLeft, ArrowUpRight, BookOpen, BrainCircuit, GraduationCap,
-  LibraryBig, Loader2, Map, Sparkles, Target, CheckCircle2, Clock3,
+  ArrowLeft, ArrowUpRight, BookOpen, GraduationCap, Loader2, Map, CheckCircle2,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -59,13 +58,7 @@ const formatSubject = (value: string) => value.trim().toLowerCase() === "math"
   ? "Mathematics"
   : value.trim().replace(/\b\w/g, (letter) => letter.toUpperCase());
 
-const formatDate = (value: string | null) => {
-  if (!value) return "Practice date unavailable";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "Practice date unavailable"
-    : date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
-};
+
 
 export default function LearnPage() {
   const { user } = useUser();
