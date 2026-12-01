@@ -232,6 +232,15 @@ export default function LearnPage() {
         <Button variant="outline" onClick={() => navigate("/academic/setup")}><GraduationCap className="mr-2 h-4 w-4"/>Edit subjects</Button>
       </header>
 
+      {subjects.length > 1 && <nav aria-label="Learn subjects" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+        {subjects.map((subject) => {
+          const isActive = normalizeSubject(subject) === normalizeSubject(activeSubject || "");
+          return <button key={subject} type="button" onClick={() => openSubject(subject)} aria-current={isActive ? "page" : undefined} className={`min-h-11 shrink-0 rounded-full border px-4 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${isActive ? "border-primary bg-primary text-primary-foreground shadow-sm" : "border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground"}`}>
+            {formatSubject(subject)}
+          </button>;
+        })}
+      </nav>}
+
       {!activeSubject ? (
         <>
           <LearnTodayPanel />
@@ -240,7 +249,7 @@ export default function LearnPage() {
               <div className="max-w-2xl">
                 <Badge variant="outline" className="mb-3 border-primary/25 bg-background/70 text-primary">Your learning space</Badge>
                 <h2 className="text-xl font-bold sm:text-2xl">Choose a subject. Build understanding.</h2>
-                <p className="mt-2 text-sm leading-6 text-muted-foreground">Explore verified curriculum units alongside your recorded practice activity.</p>
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">Verified curriculum units, structured lessons, and your recorded practice activity.</p>
               </div>
               <div className="learn-home-hero-icon flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary"><BookOpen className="h-7 w-7"/></div>
             </div>
