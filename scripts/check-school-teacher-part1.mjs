@@ -10,7 +10,7 @@ const workflow = fs.readFileSync(".github/workflows/portal-reliability-tests.yml
 
 const checks = [
   ["School Teacher portal is separate from Individual Teacher portal", portal.includes("export default function SchoolTeacherPortal") && !portal.includes('from "@/pages/TeacherPortal"')],
-  ["assignment query is school and teacher-membership scoped", portal.includes('from("school_teacher_assignments")') && portal.includes('.eq("school_id", schoolId)') && portal.includes('.eq("teacher_membership_id", activeMembership.id)')]],
+  ["assignment query is school and teacher-membership scoped", portal.includes('from("school_teacher_assignments")') && portal.includes('.eq("school_id", schoolId)') && portal.includes('.eq("teacher_membership_id", activeMembership.id)')],
   ["teacher section list derives from active returned assignments", portal.includes("const assignedSectionIds = useMemo") && portal.includes("assignments.map((assignment) => assignment.section_id)") && portal.includes("const assignedSections = sections.filter((section) => assignedSectionIds.includes(section.id))")],
   ["student register filters active students to assigned sections", portal.includes('members.filter((member) => member.status === "active" && assignedSectionIds.includes(member.section_id))')],
   ["subject teaching actions require subject assignment", portal.includes('assignment.assignment_kind === "subject"') && portal.includes("assignmentsForSection(assessmentSectionId)") && portal.includes("assignmentsForSection(homeworkSectionId)") && portal.includes("assignmentsForSection(quizSectionId)")],
@@ -26,7 +26,7 @@ const checks = [
   ["evaluations are optional and do not block the core teacher workspace", portal.includes("evaluationsRes.error") && portal.includes("Performance evaluations are temporarily unavailable")],
   ["teacher leave self-service is integrated", portal.includes("SchoolStaffLeaveWorkspace") && portal.includes('case "my_leave"')],
   ["teacher foundation audit documentation covers role and scope boundaries", docs.includes("Assignment-based scope") && docs.includes("Individual Teacher Portal") && docs.includes("Part 1 — foundation")],
-  ["teacher foundation contract is included in portal CI", workflow.includes("check:school-teacher-part1")]],
+  ["teacher foundation contract is included in portal CI", workflow.includes("check:school-teacher-part1")],
 ];
 
 const failures = checks.filter(([, ok]) => !ok).map(([name]) => name);
