@@ -764,10 +764,7 @@ export type Database = {
       }
       learning_dna: {
         Row: {
-          activity_summary: Json
-          ai_insights: Json
           created_at: string
-          data_coverage: Json
           id: string
           last_analyzed_at: string | null
           learning_style: string | null
@@ -779,10 +776,7 @@ export type Database = {
           weaknesses: Json | null
         }
         Insert: {
-          activity_summary?: Json
-          ai_insights?: Json
           created_at?: string
-          data_coverage?: Json
           id?: string
           last_analyzed_at?: string | null
           learning_style?: string | null
@@ -794,10 +788,7 @@ export type Database = {
           weaknesses?: Json | null
         }
         Update: {
-          activity_summary?: Json
-          ai_insights?: Json
           created_at?: string
-          data_coverage?: Json
           id?: string
           last_analyzed_at?: string | null
           learning_style?: string | null
@@ -989,7 +980,6 @@ export type Database = {
           difficulty: string | null
           finished_at: string | null
           game_mode: string | null
-          has_password: boolean
           host_id: string
           id: string
           max_players: number
@@ -1006,7 +996,6 @@ export type Database = {
           difficulty?: string | null
           finished_at?: string | null
           game_mode?: string | null
-          has_password?: boolean
           host_id: string
           id?: string
           max_players?: number
@@ -1023,7 +1012,6 @@ export type Database = {
           difficulty?: string | null
           finished_at?: string | null
           game_mode?: string | null
-          has_password?: boolean
           host_id?: string
           id?: string
           max_players?: number
@@ -2778,7 +2766,7 @@ export type Database = {
       }
       finalize_match: { Args: { p_room_id: string }; Returns: Json }
       find_student_by_username: {
-        Args: { _username: string }
+        Args: { search_username: string }
         Returns: {
           avatar: string
           id: string
@@ -2789,11 +2777,15 @@ export type Database = {
         }[]
       }
       get_class_students: {
-        Args: { _class_id: string }
+        Args: { class_uuid: string }
         Returns: {
-          student_id: string
+          avatar: string
+          id: string
+          joined_at: string
+          level: number
           name: string
           username: string
+          xp: number
         }[]
       }
       get_dashboard_data: { Args: { p_user_id: string }; Returns: Json }
@@ -2821,26 +2813,6 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
-      }
-      create_chat_group: {
-        Args: { p_description?: string; p_group_type?: string; p_name: string }
-        Returns: Database["public"]["Tables"]["chat_groups"]["Row"]
-      }
-      join_chat_group: { Args: { p_group_id: string }; Returns: boolean }
-      leave_chat_group: { Args: { p_group_id: string }; Returns: boolean }
-      add_chat_group_member: {
-        Args: { p_group_id: string; p_user_id: string }
-        Returns: boolean
-      }
-      send_group_message: {
-        Args: {
-          p_attachment_url?: string
-          p_content: string
-          p_group_id: string
-          p_message_type?: string
-          p_reply_to_id?: string
-        }
-        Returns: Database["public"]["Tables"]["group_messages"]["Row"]
       }
       is_room_member: {
         Args: { p_room_id: string; p_user_id: string }
@@ -2886,7 +2858,7 @@ export type Database = {
       update_user_streak: { Args: { p_user_id: string }; Returns: Json }
     }
     Enums: {
-      app_role: "student" | "teacher" | "admin" | "manager" | "finance" | "parent" | "super_admin" | "extreme_admin"
+      app_role: "student" | "teacher" | "admin" | "manager"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -3014,7 +2986,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["student", "teacher", "admin", "manager", "finance", "parent", "super_admin", "extreme_admin"],
+      app_role: ["student", "teacher", "admin", "manager"],
     },
   },
 } as const
