@@ -99,6 +99,9 @@ jobs:
       - name: Verify School Teacher Part 3 assessment and marks lifecycle contracts
         run: npm run check:school-teacher-part3
 
+      - name: Verify School Teacher Part 4 atomic quiz authoring contracts
+        run: npm run check:school-teacher-part4
+
       - name: Verify Vice Director Part 1 coordination workspace contracts
         run: npm run check:vice-director-part1
 
