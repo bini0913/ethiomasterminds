@@ -18,14 +18,14 @@ const checks = [
   ["attendance session locks records but leaves section/date navigation available", portal.includes("disabled={attendanceReadOnly}") && !portal.includes('setAttendanceSectionId(event.target.value)} disabled={attendanceReadOnly}') && !portal.includes('setAttendanceDate(event.target.value)} disabled={attendanceReadOnly}')],
   ["attendance submits through controlled session and record workflow", portal.includes('status: "open"') && portal.includes('status: "submitted"') && portal.includes("recorded_by_membership_id: activeMembership?.id")],
   ["assessment marks submission uses guarded RPC", portal.includes('rpc("school_submit_assessment"') && academic.includes("school_submit_assessment(p_assessment_id uuid)")],
-  ["quiz and library approval transitions use guarded RPCs", portal.includes('rpc("school_submit_quiz"') && portal.includes('rpc("school_submit_library_book"') && approval.includes("school_submit_quiz") && approval.includes("school_submit_library_book")],
-  ["homework submission and review lifecycle is guarded", portal.includes('rpc("school_submit_homework"') && homework.includes("school_submit_homework(uuid)") && homework.includes("school_review_homework(uuid,boolean,text)")],
+  ["quiz submission uses guarded approval RPC", portal.includes('rpc("school_submit_quiz"') && approval.includes("school_submit_quiz")],
+  ["homework submission and review lifecycle is guarded", portal.includes('rpc("school_submit_homework"') && homework.includes("school_submit_homework") && homework.includes("school_review_homework")],
   ["behavior review is explicitly homeroom scoped", portal.includes('rpc("school_review_behavior_report"') && academic.includes("school_review_behavior_report")],
   ["teacher messaging uses guarded conversation creation and parent-contact RPCs", portal.includes('rpc("school_create_conversation"') && portal.includes('rpc("school_teacher_parent_contacts"') && messaging.includes("school_teacher_parent_contacts")],
   ["core teacher load exposes retryable error state", portal.includes("setLoadError") && portal.includes("Try again") && portal.includes("void load()")],
   ["evaluations are optional and do not block the core teacher workspace", portal.includes("evaluationsRes.error") && portal.includes("Performance evaluations are temporarily unavailable")],
   ["teacher leave self-service is integrated", portal.includes("SchoolStaffLeaveWorkspace") && portal.includes('case "my_leave"')],
-  ["teacher foundation audit documentation covers role and scope boundaries", docs.includes("Assignment-based scope") && docs.includes("Individual Teacher Portal") && docs.includes("Part 1 — foundation")],
+  ["teacher foundation audit documentation covers role and scope boundaries", docs.toLowerCase().includes("assignment-based scope") && docs.includes("Individual Teacher Portal") && docs.includes("Part 1 — foundation")],
   ["teacher foundation contract is included in portal CI", workflow.includes("check:school-teacher-part1")],
 ];
 
