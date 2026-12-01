@@ -91,13 +91,32 @@ Attendance history could select a submitted/locked session and the same lock sta
 - Academic review rejection → teacher correction/resubmission → approval → student visibility tests.
 - Confirm quiz assignment/submission/scoring lifecycle does not reveal answer keys before completion.
 
+## Part 5 — homework, submissions and grading
+
+### Delivered teacher-side lifecycle
+- Homework create-and-submit now uses one guarded server RPC rather than separate client inserts and submit calls.
+- Creation binds the authenticated teacher to an active membership and an exact subject/section assignment; title, instructions and maximum score are validated server-side.
+- Homework stores a maximum score (default 100, configurable up to 10000) used by grading and UI validation.
+- Draft and rejected homework can be edited and resubmitted through a guarded RPC. Details remain immutable outside that edit transition.
+- Rejected feedback is cleared on resubmission, and review status transitions are guarded.
+- Teacher grading/return uses a server RPC, requires the assigned subject teacher, validates grade against homework maximum and feedback length, and prevents edits to student response/attachment fields.
+- UI shows maximum points, supports edit/resubmit for draft/rejected assignments, validates grade range and feedback, and shows submission counts.
+- Added pgTAP privilege/guard checks, static workflow contracts and CI integration.
+
+### Remaining Part 5 verification
+- Clean database migration reset and pgTAP execution.
+- Student portal submission lifecycle and secure attachment storage/download review; this PR does not claim attachment security or upload UI is complete.
+- Signed-in tests for authorized teacher, cross-section teacher, other-school user, rejected homework edit/resubmission, grading bounds and returned-work resubmission.
+- Verify grade locking/correction policy and attachment access after transfer/deactivation.
+- Mobile/tablet usability for submission review and grading.
+
 ## Roadmap after Part 1
 
 1. **Part 1 — Foundation, assignment scope and permission audit:** complete the code audit, fix foundation defects, and establish CI contracts.
 2. **Part 2 — Dashboard and teaching workspace:** review real dashboard signals, section/student roster completeness, schedules and operational task visibility.
 3. **Part 3 — Assessments and marks:** guardrails and tests added; lifecycle and reviewer E2E verification remains.
 4. **Part 4 — Questions and quizzes:** atomic server-side quiz authoring RPC and validation implemented; approval/rejection/resubmission and access-control E2E verification remains.
-5. **Part 5 — Homework:** teacher assignment, student submissions, attachment security, grading/feedback, returned work and overdue visibility.
+5. **Part 5 — Homework:** teacher-side atomic creation/edit/resubmission, maximum score and guarded grading/return implemented; student submission and secure attachment workflow verification remains.
 6. **Part 6 — Attendance:** homeroom-only, duplicate protection, date navigation, record locking, authorized corrections and parent notifications.
 7. **Part 7 — Behavior:** scoped reporting, homeroom review/follow-up, privacy and audit history.
 8. **Part 8 — Resources:** upload/preview/download, secure storage, metadata integrity, approval and student access.
