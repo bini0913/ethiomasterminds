@@ -381,36 +381,39 @@ export default function SchoolTeacherPortal() {
   const createQuiz = async (event: React.FormEvent) => {
     event.preventDefault();
     if (activeMembership?.question_submission_suspended) return toast.error(activeMembership.question_submission_suspension_reason || "Question submissions are temporarily suspended by the School Manager.");
-    const section = sections.find((item) => item.id === quizSectionId);
     const assigned = assignmentsForSection(quizSectionId).some((assignment) => assignment.assignment_kind === "subject" && assignment.subject_name === quizSubject);
-    if (!section || !assigned || !quizTitle.trim() || !quizQuestions.length) return toast.error("Choose an assigned subject and complete the quiz title.");
-    if (quizQuestions.some((question) => !question.question_text.trim() || !question.option_a.trim() || !question.option_b.trim() || !question.correct_answer)) return toast.error("Every question needs text, at least two options, and a correct answer.");
-    const { data: quiz, error: quizError } = await db.from("quizzes").insert({
-      title: quizTitle.trim(), description: quizDescription.trim(), subject: quizSubject,
-      grade: section.grade_label, difficulty: quizDifficulty, time_limit: Number(quizTimeLimit) || 20,
-      created_by: user?.id, is_approved: false, is_public: false,
-      school_id: schoolId, school_section_id: section.id,
-      school_teacher_membership_id: activeMembership?.id, school_review_status: "draft",
-    }).select("id").single();
-    if (quizError || !quiz) return toast.error(quizError?.message || "Quiz draft could not be created.");
-    const questionRows = quizQuestions.map((question, index) => {
-      const options = [question.option_a, question.option_b, question.option_c, question.option_d].filter((option) => option.trim());
-      return {
-        quiz_id: quiz.id, question_text: question.question_text.trim(), options,
-        correct_answer: question.correct_answer, question_type: "Multiple Choice",
-        points: Number(question.points) || 10, order_index: index,
-        explanation: question.explanation.trim() || null,
-      };
+    const timeLimit = Number(quizTimeLimit);
+    if (!assigned || !quizTitle.trim() || quizTitle.trim().length > 160) return toast.error("Choose an assigned subject and provide a quiz title (up to 160 characters).");
+    if (!Number.isInteger(timeLimit) || timeLimit < 1 || timeLimit > 240) return toast.error("Time limit must be between 1 and 240 minutes.");
+    if (quizQuestions.length < 1 || quizQuestions.length > 40) return toast.error("A quiz must contain between 1 and 40 questions.");
+    const invalidQuestion = quizQuestions.find((question) => {
+      const options = [question.option_a, question.option_b, question.option_c, question.option_d].map((option) => option.trim()).filter(Boolean);
+      const correct = question.correct_answer.trim();
+      return !question.question_text.trim() || question.question_text.trim().length > 4000
+        || options.length < 2 || options.length > 4
+        || new Set(options).size !== options.length || !options.includes(correct)
+        || !Number.isInteger(Number(question.points)) || Number(question.points) < 1 || Number(question.points) > 100;
     });
-    const { error: questionError } = await db.from("questions").insert(questionRows);
-    if (questionError) {
-      toast.error("Quiz draft was created, but its questions could not be saved: " + questionError.message);
-      return;
-    }
-    const { error: submitError } = await db.rpc("school_submit_quiz", { p_quiz_id: quiz.id });
-    if (submitError) return toast.error(submitError.message);
+    if (invalidQuestion) return toast.error("Each question needs text, 2–4 unique options, a correct option, and 1–100 points.");
+    const questionPayload = quizQuestions.map((question) => ({
+      question_text: question.question_text.trim(),
+      options: [question.option_a, question.option_b, question.option_c, question.option_d].map((option) => option.trim()).filter(Boolean),
+      correct_answer: question.correct_answer.trim(),
+      points: Number(question.points),
+      explanation: question.explanation.trim(),
+    }));
+    const { data: quizId, error } = await db.rpc("school_teacher_create_and_submit_quiz", {
+      p_title: quizTitle.trim(),
+      p_description: quizDescription.trim(),
+      p_section_id: quizSectionId,
+      p_subject_name: quizSubject,
+      p_difficulty: quizDifficulty,
+      p_time_limit: timeLimit,
+      p_questions: questionPayload,
+    });
+    if (error || !quizId) return toast.error(error?.message || "Quiz could not be created and submitted.");
     setQuizTitle(""); setQuizDescription(""); setQuizQuestions([blankQuestion()]);
-    toast.success("Quiz submitted to an authorized academic leader for approval.");
+    toast.success("Quiz and questions saved together and submitted for academic review.");
     await load();
   };
 
