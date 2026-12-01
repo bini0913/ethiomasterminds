@@ -585,21 +585,47 @@ export default function SchoolTeacherPortal() {
     return () => { cancelled = true; };
   }, [selectedConversationId, schoolId, db]);
 
+  const today = new Date().toLocaleDateString("en-CA");
+  const assessmentsNeedingAction = assessments.filter((item) => ["draft", "rejected"].includes(item.status));
+  const homeworkNeedingAction = homework.filter((item) => ["draft", "rejected", "pending"].includes(item.status));
+  const submissionsNeedingGrading = submissions.filter((item) => item.grade === null || item.grade === undefined);
+  const overdueTasks = tasks.filter((task) => task.due_date && task.due_date < today && !["verified", "cancelled", "completed"].includes(task.status));
+  const dueSoonTasks = tasks.filter((task) => task.due_date && task.due_date >= today && task.due_date <= new Date(Date.now() + 7 * 86400000).toLocaleDateString("en-CA") && !["verified", "cancelled", "completed"].includes(task.status));
   const renderOverview = () => (
     <div className="space-y-6">
-      <SchoolPageHeading title="Teacher workspace" description="Your assigned classes, academic work, student support, and school communications." action={<SchoolSecondaryButton onClick={() => void load()}><RefreshCw className="mr-2 h-4 w-4" />Refresh</SchoolSecondaryButton>} />
+      <SchoolPageHeading title="Teacher workspace" description="A focused overview of assigned teaching, academic work, student support, and school responsibilities." action={<SchoolSecondaryButton onClick={() => void load()}><RefreshCw className="mr-2 h-4 w-4" />Refresh</SchoolSecondaryButton>} />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <SchoolMetric label="Assigned sections" value={assignedSections.length} detail="Classes you are responsible for" icon={School} />
-        <SchoolMetric label="Active students" value={assignedStudents.length} detail="Students in your assigned sections" icon={School} />
-        <SchoolMetric label="Assessments" value={assessments.length} detail="Your assessment records" icon={ClipboardCheck} />
-        <SchoolMetric label="Homework awaiting review" value={pendingHomeworkCount} detail="Draft, returned, or pending approval" icon={ClipboardList} />
-        <SchoolMetric label="Quizzes awaiting approval" value={pendingQuizCount} detail="Your quiz submissions" icon={BookOpen} />
-        <SchoolMetric label="Homeroom sections" value={homeroomSections.length} detail="Sections where you record daily attendance" icon={CalendarCheck} />
-        <SchoolMetric label="Behavior reports" value={behaviorReports.length} detail="Reports you have submitted" icon={ShieldCheck} />
-        <SchoolMetric label="Assigned tasks" value={tasks.filter((task) => !["verified", "cancelled"].includes(task.status)).length} detail="School follow-up work" icon={ClipboardList} />
+        <SchoolMetric label="Assigned sections" value={assignedSections.length} detail="Sections from active teacher assignments" icon={School} />
+        <SchoolMetric label="Active students" value={assignedStudents.length} detail="Active students in your assigned sections" icon={School} />
+        <SchoolMetric label="Assessments" value={assessments.length} detail="Assessments you created" icon={ClipboardCheck} />
+        <SchoolMetric label="Assessment action needed" value={assessmentsNeedingAction.length} detail="Draft or returned assessments" icon={ClipboardCheck} />
+        <SchoolMetric label="Homework action needed" value={homeworkNeedingAction.length} detail="Draft, returned or pending review" icon={ClipboardList} />
+        <SchoolMetric label="Submissions to grade" value={submissionsNeedingGrading.length} detail="Student work without a recorded grade" icon={ClipboardList} />
+        <SchoolMetric label="Homeroom sections" value={homeroomSections.length} detail="Assigned sections with attendance authority" icon={CalendarCheck} />
+        <SchoolMetric label="Tasks overdue" value={overdueTasks.length} detail="Assigned tasks past due and still open" icon={ClipboardList} />
       </div>
-      <SchoolPanel title="Your class responsibilities">
-        {assignments.length ? <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Section</th><th className="pb-2">Subject / role</th><th className="pb-2">Assignment</th></tr></thead><tbody className="divide-y divide-slate-100">{assignments.map((assignment) => <tr key={assignment.id}><td className="py-3 font-medium text-slate-800">{sectionLabel(assignment.section_id)}</td><td className="py-3 text-slate-600">{assignment.subject_name}</td><td className="py-3 capitalize text-slate-600">{assignment.assignment_kind}</td></tr>)}</tbody></table></div> : <SchoolEmptyState title="No class assignments" description="The School Manager or Admin must assign your subjects and sections before you can access class records." />}
+      <SchoolPanel title="Today's teaching focus" description="Action counts are calculated from your loaded school records. Select a workflow to continue.">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {[
+            { title: "Assessment drafts and returned work", count: assessmentsNeedingAction.length, page: "assessments", detail: "Complete, correct or resubmit assessments." },
+            { title: "Homework workflow", count: homeworkNeedingAction.length, page: "homework", detail: "Review draft, returned and pending homework." },
+            { title: "Student work to grade", count: submissionsNeedingGrading.length, page: "homework", detail: "Grade submissions and give feedback." },
+            { title: "Overdue staff tasks", count: overdueTasks.length, page: "tasks", detail: "Update outstanding tasks past their deadline." },
+            { title: "Tasks due soon", count: dueSoonTasks.length, page: "tasks", detail: "Open tasks due within the next seven days." },
+            { title: "Student support", count: behaviorReportsForReview.length, page: "behavior", detail: "Review behavior reports for your homeroom sections." },
+          ].map((item) => (
+            <button key={item.title} type="button" onClick={() => setPage(item.page)} className="flex min-h-[112px] flex-col items-start rounded-lg border border-slate-200 bg-white p-4 text-left transition hover:border-blue-300 hover:bg-blue-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+              <div className="flex w-full items-center justify-between gap-3"><span className="text-sm font-medium text-slate-800">{item.title}</span><span className="rounded-full bg-slate-100 px-2.5 py-1 text-sm font-semibold tabular-nums text-slate-700">{item.count}</span></div>
+              <p className="mt-2 text-xs leading-5 text-slate-500">{item.detail}</p>
+            </button>
+          ))}
+        </div>
+      </SchoolPanel>
+      <SchoolPanel title="Your teaching assignments" description="Assignment-derived scope. No unassigned sections are shown or selectable here.">
+        {assignments.length ? <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Section</th><th className="pb-2">Subject / role</th><th className="pb-2">Assignment</th><th className="pb-2">Students</th></tr></thead><tbody className="divide-y divide-slate-100">{assignments.map((assignment) => <tr key={assignment.id}><td className="py-3 font-medium text-slate-800">{sectionLabel(assignment.section_id)}</td><td className="py-3 text-slate-600">{assignment.subject_name || "—"}</td><td className="py-3 capitalize text-slate-600">{assignment.assignment_kind}</td><td className="py-3 tabular-nums text-slate-600">{assignedStudents.filter((student) => student.section_id === assignment.section_id).length}</td></tr>)}</tbody></table></div> : <SchoolEmptyState title="No class assignments" description="The School Manager or Admin must assign your subjects and sections before you can access class records." />}
+      </SchoolPanel>
+      <SchoolPanel title="Upcoming and outstanding tasks" description="Tasks are shown only when assigned to your teacher membership.">
+        {tasks.filter((task) => !["verified", "cancelled", "completed"].includes(task.status)).length ? <div className="space-y-2">{tasks.filter((task) => !["verified", "cancelled", "completed"].includes(task.status)).slice(0, 6).map((task) => <div key={task.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-slate-100 p-3"><div className="min-w-0"><p className="font-medium text-slate-800">{task.title}</p><p className="mt-1 text-xs text-slate-500">{task.due_date ? `Due ${task.due_date}` : "No due date"} · {task.priority || "Normal"} priority</p></div><SchoolStatus status={task.status} /><SchoolSecondaryButton onClick={() => setPage("tasks")}>Open tasks</SchoolSecondaryButton></div>)}</div> : <SchoolEmptyState title="No outstanding tasks" description="You are up to date with currently assigned tasks." />}
       </SchoolPanel>
     </div>
   );
