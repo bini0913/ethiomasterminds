@@ -251,7 +251,7 @@ const QuizView: React.FC<QuizViewProps> = ({ quiz, onComplete, onExit, allowXP =
             p_avg_time: avgTime
           }),
           supabase.rpc('update_user_streak', { p_user_id: user!.id }),
-          supabase.rpc('check_achievements', { p_user_id: user!.id })
+          supabase.rpc('check_achievements', { _user_id: user!.id })
         ]);
         followUpResults.forEach((result) => {
           if (result.error) console.warn("A secondary quiz analytics update failed:", result.error);

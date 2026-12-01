@@ -219,7 +219,7 @@ export default function LearnPage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 pb-6">
+    <div className="learn-home mx-auto max-w-6xl space-y-6 pb-8">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex items-start gap-3">
           {(activeSubject || selectedUnit) && <Button variant="ghost" size="icon" onClick={selectedUnit ? () => setSearchParams({ subject: activeSubject || "" }) : backToSubjects} aria-label={selectedUnit ? "Back to units" : "Back to subjects"}><ArrowLeft className="h-5 w-5"/></Button>}
@@ -235,14 +235,14 @@ export default function LearnPage() {
       {!activeSubject ? (
         <>
           <LearnTodayPanel />
-          <section className="rounded-3xl border border-primary/15 bg-gradient-to-br from-primary/10 via-card to-card p-5 sm:p-7">
+          <section className="learn-home-hero relative overflow-hidden rounded-3xl border border-primary/15 bg-gradient-to-br from-primary/10 via-card to-card p-5 shadow-sm sm:p-7">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="max-w-2xl">
                 <Badge variant="outline" className="mb-3 border-primary/25 bg-background/70 text-primary">Your learning space</Badge>
                 <h2 className="text-xl font-bold sm:text-2xl">Choose a subject. Build understanding.</h2>
                 <p className="mt-2 text-sm leading-6 text-muted-foreground">Explore verified curriculum units alongside your recorded practice activity.</p>
               </div>
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary"><BookOpen className="h-7 w-7"/></div>
+              <div className="learn-home-hero-icon flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary"><BookOpen className="h-7 w-7"/></div>
             </div>
           </section>
 
@@ -254,7 +254,7 @@ export default function LearnPage() {
               </div>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {summaries.map((summary) => (
-                  <button key={summary.subject} type="button" onClick={() => openSubject(summary.subject)} className="group min-h-[150px] rounded-2xl border border-border bg-card p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <button key={summary.subject} type="button" onClick={() => openSubject(summary.subject)} className="learn-subject-card group min-h-[156px] rounded-2xl border border-border bg-card p-4 text-left shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     <div className="flex items-start justify-between gap-3"><span className="relative flex h-12 w-12 items-center justify-center"><svg viewBox="0 0 36 36" className="absolute inset-0 h-12 w-12 -rotate-90"><circle cx="18" cy="18" r="15.5" fill="none" className="stroke-muted" strokeWidth="3.5"/><circle cx="18" cy="18" r="15.5" fill="none" className="stroke-primary" strokeWidth="3.5" strokeLinecap="round" strokeDasharray={`${((summary.accuracy || 0) / 100) * 97.4} 97.4`}/></svg><BookOpen className="h-5 w-5 text-primary"/></span><ArrowUpRight className="h-4 w-4 text-muted-foreground transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary"/></div>
                     <h3 className="mt-4 font-bold">{formatSubject(summary.subject)}</h3>
                     <p className="mt-1 text-xs text-muted-foreground">{summary.topicsPracticed ? `${summary.topicsPracticed} practiced topics · ${summary.questionsAttempted} questions attempted` : "Ready when you are — no practice recorded yet."}</p>
@@ -295,7 +295,7 @@ export default function LearnPage() {
 
           <section className="space-y-4">
             <div className="flex items-center gap-2"><Map className="h-5 w-5 text-primary"/><div><h2 className="font-bold">Curriculum units</h2><p className="text-xs text-muted-foreground">Published units for your selected curriculum and grade.</p></div></div>
-            {subjectUnits.length ? <div className="grid gap-3 sm:grid-cols-2">{subjectUnits.map((unit) => <button key={unit.id} type="button" onClick={() => openUnit(unit.id)} className="rounded-2xl border border-border bg-card p-4 text-left transition hover:border-primary/40 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><div className="flex items-center justify-between gap-2"><Badge variant="outline">{unit.unit_code}</Badge><ArrowUpRight className="h-4 w-4 text-muted-foreground"/></div><h3 className="mt-3 font-bold">{unit.title}</h3><p className="mt-1 text-sm text-muted-foreground line-clamp-2">{unit.description || "Open the unit to review its objectives, topics and textbook reference."}</p><p className="mt-3 text-xs text-muted-foreground">{unit.topics?.length || 0} published topics</p></button>)}</div> : <Card><CardContent className="space-y-2 p-5"><h3 className="font-semibold">{curriculumAvailable ? "No published units for this subject yet" : "Curriculum content is being prepared"}</h3><p className="text-sm text-muted-foreground">{curriculumAvailable ? "This curriculum is connected, but no verified units for this subject and grade have been published yet." : "There is not yet a published curriculum for this profile. Units will appear only after their source has been checked and the content approved."}</p></CardContent></Card>}
+            {subjectUnits.length ? <div className="grid gap-3 sm:grid-cols-2">{subjectUnits.map((unit) => <button key={unit.id} type="button" onClick={() => openUnit(unit.id)} className="learn-unit-card rounded-2xl border border-border bg-card p-4 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><div className="flex items-center justify-between gap-2"><Badge variant="outline">{unit.unit_code}</Badge><ArrowUpRight className="h-4 w-4 text-muted-foreground"/></div><h3 className="mt-3 font-bold">{unit.title}</h3><p className="mt-1 text-sm text-muted-foreground line-clamp-2">{unit.description || "Open the unit to review its objectives, topics and textbook reference."}</p><p className="mt-3 text-xs text-muted-foreground">{unit.topics?.length || 0} published topics</p></button>)}</div> : <Card><CardContent className="space-y-2 p-5"><h3 className="font-semibold">{curriculumAvailable ? "No published units for this subject yet" : "Curriculum content is being prepared"}</h3><p className="text-sm text-muted-foreground">{curriculumAvailable ? "This curriculum is connected, but no verified units for this subject and grade have been published yet." : "There is not yet a published curriculum for this profile. Units will appear only after their source has been checked and the content approved."}</p></CardContent></Card>}
           </section>
 
           <section className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">

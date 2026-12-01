@@ -339,7 +339,7 @@ const UserProfilePage = () => {
 
       const [statsRes, analyticsRes, recentResultsRes, userAchievementsRes, achievementHistoryRes, seasonResultsRes, userTitlesRes, privacyRes, allStoreItemsRes, profileRes] = await Promise.all([
         isOwnProfile
-          ? supabase.rpc("get_user_stats", { p_user_id: userId })
+          ? supabase.rpc("get_user_stats", { _user_id: userId })
           : Promise.resolve({ data: null, error: null }),
         supabase.from("analytics").select("strong_topics,weak_topics").eq("user_id", userId),
         supabase

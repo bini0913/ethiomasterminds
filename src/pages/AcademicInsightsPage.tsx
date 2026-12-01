@@ -81,7 +81,7 @@ const AcademicInsightsPage: React.FC = () => {
         const activityStart = new Date();
         activityStart.setDate(activityStart.getDate() - 29);
         const [statsRes, topicsRes, streakRes, activityRes] = await Promise.all([
-          supabase.rpc("get_user_stats", { p_user_id: user.id }),
+          supabase.rpc("get_user_stats", { _user_id: user.id }),
           topicQuery,
           // A student with no recorded streak yet is a valid empty state.
           supabase.from("user_streaks").select("*").eq("user_id", user.id).maybeSingle(),
