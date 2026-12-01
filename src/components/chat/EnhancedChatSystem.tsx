@@ -13,6 +13,7 @@ import {
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
+import { db } from '@/integrations/untypedClient';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import ReportButton from '@/components/social/ReportButton';
 import BlockUserButton from '@/components/social/BlockUserButton';
@@ -284,7 +285,7 @@ const EnhancedChatSystem: React.FC<EnhancedChatSystemProps> = ({
     }
 
     try {
-      const { error } = await supabase.rpc('send_group_message', {
+      const { error } = await db.rpc('send_group_message', {
         p_group_id: activeChat,
         p_content: filtered,
         p_message_type: type,
@@ -305,7 +306,7 @@ const EnhancedChatSystem: React.FC<EnhancedChatSystemProps> = ({
     if (!newGroupName.trim() || currentUserId === 'guest') return;
 
     try {
-      const { error } = await supabase.rpc('create_chat_group', {
+      const { error } = await db.rpc('create_chat_group', {
         p_name: newGroupName.trim(),
         p_group_type: 'group',
       });
