@@ -158,6 +158,28 @@ BEGIN
 END;
 $$;
 
+-- Auditable grade history supports teacher corrections without losing prior feedback.
+CREATE TABLE IF NOT EXISTS public.school_homework_grade_history (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  school_id uuid NOT NULL REFERENCES public.schools(id) ON DELETE RESTRICT,
+  homework_submission_id uuid NOT NULL REFERENCES public.school_homework_submissions(id) ON DELETE RESTRICT,
+  teacher_membership_id uuid NOT NULL REFERENCES public.school_memberships(id) ON DELETE RESTRICT,
+  previous_grade numeric(7,2),
+  previous_feedback text,
+  new_grade numeric(7,2),
+  new_feedback text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS school_homework_grade_history_submission_idx
+  ON public.school_homework_grade_history(homework_submission_id,created_at DESC);
+ALTER TABLE public.school_homework_grade_history ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS school_homework_grade_history_admin_read ON public.school_homework_grade_history;
+CREATE POLICY school_homework_grade_history_admin_read
+ON public.school_homework_grade_history FOR SELECT TO authenticated
+USING (public._is_extreme_admin() OR public.is_school_manager_or_admin(school_id));
+REVOKE ALL ON public.school_homework_grade_history FROM anon, authenticated;
+GRANT SELECT ON public.school_homework_grade_history TO authenticated;
+
 CREATE OR REPLACE FUNCTION public.school_teacher_grade_homework(
   p_submission_id uuid,
   p_grade numeric,
@@ -180,14 +202,17 @@ BEGIN
      OR NOT public.school_can_teach_subject(v_homework.section_id,v_homework.subject_name) THEN
     RAISE EXCEPTION 'Only the assigned subject teacher can grade this submission';
   END IF;
-  IF v_submission.status='graded' THEN RAISE EXCEPTION 'Graded submissions are locked; use the authorized correction workflow'; END IF;
   IF p_grade IS NOT NULL AND (p_grade < 0 OR p_grade > v_homework.total_points) THEN
     RAISE EXCEPTION 'Grade must be between 0 and the homework maximum (%)',v_homework.total_points;
   END IF;
   IF p_feedback IS NOT NULL AND length(p_feedback)>5000 THEN RAISE EXCEPTION 'Feedback is limited to 5000 characters'; END IF;
+  INSERT INTO public.school_homework_grade_history(school_id,homework_submission_id,teacher_membership_id,previous_grade,previous_feedback,new_grade,new_feedback)
+  VALUES(v_submission.school_id,v_submission.id,v_teacher_id,v_submission.grade,v_submission.feedback,p_grade,nullif(trim(p_feedback),''));
+  PERFORM set_config('app.school_homework_grade','true',true);
   UPDATE public.school_homework_submissions
   SET grade=p_grade, feedback=nullif(trim(p_feedback),''), updated_at=now()
   WHERE id=p_submission_id;
+  PERFORM set_config('app.school_homework_grade','',true);
   RETURN true;
 END;
 $$;
@@ -242,6 +267,9 @@ BEGIN
 
   IF v_actor IS NOT NULL AND v_actor=v_homework.teacher_membership_id
      AND public.school_can_teach_subject(v_homework.section_id,v_homework.subject_name) THEN
+    IF current_setting('app.school_homework_grade',true) <> 'true' THEN
+      RAISE EXCEPTION 'Teacher grading changes must use the audited grading RPC';
+    END IF;
     IF NEW.homework_id IS DISTINCT FROM OLD.homework_id
        OR NEW.student_membership_id IS DISTINCT FROM OLD.student_membership_id
        OR NEW.response_text IS DISTINCT FROM OLD.response_text
