@@ -162,12 +162,12 @@ export default function LearnLessonPage() {
         <p className="text-xs font-extrabold uppercase tracking-wider text-primary">{challengeMode?"Challenge question":"Practice question"}</p>
         <h2 className="text-2xl font-extrabold leading-snug">{block.prompt}</h2>
         <div className="grid gap-3" role="radiogroup" aria-label="Answer choices">{(block.options||[]).map((option:any,i:number)=>{
-          const selected=choices[index]===option.id;
+          const selected=choices[key]===option.id;
           const isRight=r&&option.id===r.correct_option;
           const isWrong=r&&selected&&!r.is_correct;
           const tone=isRight?"border-primary bg-primary/10 shadow-[0_4px_0_hsl(var(--primary)/0.5)]":isWrong?"border-destructive bg-destructive/10 shadow-[0_4px_0_hsl(var(--destructive)/0.5)]":selected?"border-primary bg-primary/5 shadow-[0_4px_0_hsl(var(--primary)/0.45)]":"border-border bg-card shadow-[0_4px_0_hsl(var(--border))]";
           const badge=isRight?"bg-primary text-primary-foreground border-primary":isWrong?"bg-destructive text-destructive-foreground border-destructive":selected?"bg-primary text-primary-foreground border-primary":"bg-background text-muted-foreground border-border";
-          return <button key={option.id} type="button" role="radio" aria-checked={selected} disabled={Boolean(r)} onClick={()=>setChoices(c=>({...c,[index]:option.id}))} className={`flex min-h-14 items-center gap-4 rounded-2xl border-2 p-3 text-left text-base font-semibold transition-all active:translate-y-1 active:shadow-none disabled:cursor-default ${tone}`}>
+          return <button key={option.id} type="button" role="radio" aria-checked={selected} disabled={Boolean(r)} onClick={()=>setChoices(c=>({...c,[key]:option.id}))} className={`flex min-h-14 items-center gap-4 rounded-2xl border-2 p-3 text-left text-base font-semibold transition-all active:translate-y-1 active:shadow-none disabled:cursor-default ${tone}`}>
             <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 text-sm font-extrabold ${badge}`}>{letters[i]||i+1}</span>
             <span>{option.text}</span>
           </button>;})}
@@ -226,7 +226,7 @@ export default function LearnLessonPage() {
         <div className="flex gap-3">
           {result&&!result.is_correct&&!challengeMode&&<Button variant="outline" size="lg" className="flex-1 font-extrabold uppercase" onClick={()=>resetQuestion(active!.key)}>Try again</Button>}
           {isQuestion&&!result
-            ?<Button size="lg" className="flex-1 font-extrabold uppercase tracking-wide" disabled={!choices[active!.index]||saving} onClick={()=>void checkAnswer(active!)}>{saving?<Loader2 className="h-4 w-4 animate-spin"/>:"Check"}</Button>
+            ?<Button size="lg" className="flex-1 font-extrabold uppercase tracking-wide" disabled={!choices[active!.key]||saving} onClick={()=>void checkAnswer(active!)}>{saving?<Loader2 className="h-4 w-4 animate-spin"/>:"Check"}</Button>
             :<Button size="lg" variant={result&&!result.is_correct?"destructive":"default"} className="flex-1 font-extrabold uppercase tracking-wide" disabled={saving||!active} onClick={goNext}>{saving?<Loader2 className="h-4 w-4 animate-spin"/>:step<visible.length-1?"Continue":challengeMode?"See results":"Finish lesson"}</Button>}
         </div>
       </div>
