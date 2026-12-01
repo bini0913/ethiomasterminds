@@ -85,7 +85,7 @@ const ParentDashboard: React.FC = () => {
       db.from("parent_tasks").select("*").eq("student_id", user.id).order("created_at", { ascending: false }),
       db.from("parent_messages").select("*").eq("student_id", user.id).order("created_at", { ascending: false }).limit(20),
       db.from("parent_goals").select("*").eq("student_id", user.id).maybeSingle(),
-      supabase.rpc("get_public_leaderboard", { limit_count: 500, timeframe: "all" }),
+      supabase.rpc("get_public_leaderboard", { _limit: 500 }),
       supabase.from("class_students").select("class_id").eq("student_id", user.id).limit(1),
       db.from("early_activity_progress").select("activity_id,skill,attempts,correct_answers,completions,xp_earned").eq("user_id", user.id),
     ]);
