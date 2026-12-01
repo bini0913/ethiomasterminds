@@ -58,6 +58,8 @@ assert.ok(styles.includes("contain: layout;") && !styles.includes("contain: layo
 const subjectLanding = read("../src/components/learn/LearnSubjectLanding.tsx");
 assert.ok(learnHome.includes("LearnSubjectLanding"), "Subject pages must use the redesigned learning landing");
 assert.ok(subjectLanding.includes("Awaiting approved content") && subjectLanding.includes("There are no published units"), "Empty curriculum must clearly explain the real no-content state");
+assert.ok(subjectLanding.includes("has not been published yet") && subjectLanding.includes("course is not published yet"), "Empty state must not imply curriculum authoring or review is already underway");
+assert.ok(!subjectLanding.includes("We are preparing") && !subjectLanding.includes("Being reviewed") && !subjectLanding.includes("course is being prepared"), "Empty state must use accurate unpublished-content wording");
 assert.ok(subjectLanding.includes("Verified curriculum") && subjectLanding.includes("Reviewed lessons") && subjectLanding.includes("Topic challenges"), "Empty state must preview real learning stages without inventing lessons");
 assert.ok(subjectLanding.includes("practiceRows.map") && subjectLanding.includes("Previous practice"), "Existing practice history must remain accessible in a secondary section");
 assert.ok(subjectLanding.includes("onOpenUnit(unit.id)") && subjectLanding.includes("units.map"), "Published units must remain selectable when they exist");
