@@ -3,6 +3,7 @@ import fs from "node:fs";
 const portal = fs.readFileSync("src/pages/SchoolTeacherPortal.tsx", "utf8");
 const academic = fs.readFileSync("supabase/migrations/20261115150000_school_academic_attendance_behavior.sql", "utf8");
 const homework = fs.readFileSync("supabase/migrations/20261115159000_school_homework_workflows.sql", "utf8");
+const homeworkPart5 = fs.readFileSync("supabase/migrations/20261201230000_school_teacher_homework_lifecycle.sql", "utf8");
 const approval = fs.readFileSync("supabase/migrations/20261115154000_school_content_approval.sql", "utf8");
 const atomicQuiz = fs.readFileSync("supabase/migrations/20261201220000_school_teacher_atomic_quiz_authoring.sql", "utf8");
 const messaging = fs.readFileSync("supabase/migrations/20261115167000_teacher_parent_messaging_completion.sql", "utf8");
@@ -20,7 +21,7 @@ const checks = [
   ["attendance submits through controlled session and record workflow", portal.includes('status: "open"') && portal.includes('status: "submitted"') && portal.includes("recorded_by_membership_id: activeMembership?.id")],
   ["assessment marks submission uses guarded RPC", portal.includes('rpc("school_submit_assessment"') && academic.includes("school_submit_assessment(p_assessment_id uuid)")],
   ["quiz creation and review submission use guarded atomic RPC", portal.includes("school_teacher_create_and_submit_quiz") && atomicQuiz.includes("school_review_status = 'pending'") && atomicQuiz.includes("is_public = false")],
-  ["homework submission and review lifecycle is guarded", portal.includes('rpc("school_submit_homework"') && homework.includes("school_submit_homework") && homework.includes("school_review_homework")],
+  ["homework creation and resubmission use atomic guarded RPCs", portal.includes("school_teacher_create_submit_homework") && portal.includes("school_teacher_update_submit_homework") && homeworkPart5.includes("school_teacher_create_submit_homework") && homework.includes("school_review_homework")],
   ["behavior review is explicitly homeroom scoped", portal.includes('rpc("school_review_behavior_report"') && academic.includes("school_review_behavior_report")],
   ["teacher messaging uses guarded conversation creation and parent-contact RPCs", portal.includes('rpc("school_create_conversation"') && portal.includes('rpc("school_teacher_parent_contacts"') && messaging.includes("school_teacher_parent_contacts")],
   ["core teacher load exposes retryable error state", portal.includes("setLoadError") && portal.includes("Try again") && portal.includes("void load()")],
