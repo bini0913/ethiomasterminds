@@ -216,15 +216,15 @@ BEGIN
   END IF;
 
   IF v_student.user_id=auth.uid() THEN
-    IF OLD.status='graded' OR NEW.school_id IS DISTINCT FROM OLD.school_id
+    IF OLD.status <> 'returned' OR NEW.school_id IS DISTINCT FROM OLD.school_id
        OR NEW.homework_id IS DISTINCT FROM OLD.homework_id
        OR NEW.student_membership_id IS DISTINCT FROM OLD.student_membership_id
        OR NEW.grade IS DISTINCT FROM OLD.grade
        OR NEW.feedback IS DISTINCT FROM OLD.feedback
        OR NEW.graded_by_membership_id IS DISTINCT FROM OLD.graded_by_membership_id
        OR NEW.graded_at IS DISTINCT FROM OLD.graded_at
-       OR NEW.status NOT IN ('submitted','returned') THEN
-      RAISE EXCEPTION 'Students may update only ungraded homework responses; teacher grading is protected';
+       OR NEW.status <> 'submitted' THEN
+      RAISE EXCEPTION 'Students may resubmit only returned homework; teacher grading is protected';
     END IF;
     NEW.submitted_at:=now();
     RETURN NEW;
@@ -258,3 +258,89 @@ REVOKE ALL ON FUNCTION public.school_teacher_grade_homework(uuid,numeric,text) F
 GRANT EXECUTE ON FUNCTION public.school_teacher_create_submit_homework(uuid,text,text,text,timestamptz,numeric) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.school_teacher_update_submit_homework(uuid,text,text,timestamptz,numeric) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.school_teacher_grade_homework(uuid,numeric,text) TO authenticated;
+-- Private homework attachments with membership/assignment-scoped access.
+INSERT INTO storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
+VALUES (
+  'school-homework-attachments','school-homework-attachments',false,10485760,
+  ARRAY['application/pdf','image/jpeg','image/png','image/webp','text/plain','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/msword']
+)
+ON CONFLICT (id) DO UPDATE SET public=false,file_size_limit=10485760,
+  allowed_mime_types=EXCLUDED.allowed_mime_types;
+
+DROP POLICY IF EXISTS "School homework attachment read scoped" ON storage.objects;
+CREATE POLICY "School homework attachment read scoped"
+ON storage.objects FOR SELECT TO authenticated
+USING (
+  bucket_id='school-homework-attachments'
+  AND EXISTS (
+    SELECT 1 FROM public.school_homework_assignments homework
+    WHERE homework.id=(storage.foldername(name))[2]::uuid
+      AND homework.school_id=(storage.foldername(name))[1]::uuid
+      AND homework.status='approved'
+      AND (
+        EXISTS (
+          SELECT 1 FROM public.school_memberships student
+          WHERE student.id=(storage.foldername(name))[3]::uuid
+            AND student.school_id=homework.school_id
+            AND student.user_id=auth.uid()
+            AND student.school_role='student'
+            AND student.status='active'
+            AND student.section_id=homework.section_id
+        )
+        OR EXISTS (
+          SELECT 1 FROM public.school_memberships teacher
+          JOIN public.school_teacher_assignments assignment
+            ON assignment.teacher_membership_id=teacher.id
+           AND assignment.school_id=teacher.school_id
+          WHERE teacher.school_id=homework.school_id
+            AND teacher.user_id=auth.uid()
+            AND teacher.school_role='teacher'
+            AND teacher.status='active'
+            AND teacher.id=homework.teacher_membership_id
+            AND assignment.section_id=homework.section_id
+            AND assignment.assignment_kind='subject'
+            AND assignment.subject_name=homework.subject_name
+        )
+      )
+  )
+);
+
+DROP POLICY IF EXISTS "School students upload own homework attachments" ON storage.objects;
+CREATE POLICY "School students upload own homework attachments"
+ON storage.objects FOR INSERT TO authenticated
+WITH CHECK (
+  bucket_id='school-homework-attachments'
+  AND EXISTS (
+    SELECT 1 FROM public.school_homework_assignments homework
+    JOIN public.school_memberships student
+      ON student.id=(storage.foldername(name))[3]::uuid
+     AND student.school_id=homework.school_id
+    WHERE homework.id=(storage.foldername(name))[2]::uuid
+      AND homework.school_id=(storage.foldername(name))[1]::uuid
+      AND homework.status='approved'
+      AND student.user_id=auth.uid()
+      AND student.school_role='student'
+      AND student.status='active'
+      AND student.section_id=homework.section_id
+  )
+);
+
+DROP POLICY IF EXISTS "School students delete unreferenced own homework attachments" ON storage.objects;
+CREATE POLICY "School students delete unreferenced own homework attachments"
+ON storage.objects FOR DELETE TO authenticated
+USING (
+  bucket_id='school-homework-attachments'
+  AND EXISTS (
+    SELECT 1 FROM public.school_memberships student
+    WHERE student.id=(storage.foldername(name))[3]::uuid
+      AND student.school_id=(storage.foldername(name))[1]::uuid
+      AND student.user_id=auth.uid()
+      AND student.school_role='student'
+      AND student.status='active'
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM public.school_homework_submissions submission
+    WHERE submission.attachment_path=name
+  )
+);
+
