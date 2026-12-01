@@ -73,12 +73,30 @@ Attendance history could select a submitted/locked session and the same lock sta
 - Regression for transferred students and section roster changes during assessment preparation.
 - Mobile and tablet assessment/mark-entry usability.
 
+## Part 4 — questions and quizzes
+
+### Delivered atomic quiz-authoring workflow
+- Quiz creation is now performed by a single guarded server-side RPC; the browser no longer creates quiz metadata and question rows in separate requests.
+- The RPC binds the caller to an active teacher membership and a matching subject assignment for the selected section.
+- Submission suspension is checked server-side, including the suspension reason.
+- The backend validates quiz title, difficulty, time limit, question count (1–40), question text length, option count (2–4), nonblank/unique options, answer-option membership, and point bounds (1–100).
+- Quiz and question rows are created together; a validation or insert failure rolls back the entire operation.
+- The resulting school quiz is marked pending review, unpublished, and not approved; teacher-authored provenance is recorded.
+- Frontend validation mirrors the server checks for fast feedback but is not relied upon for authorization or integrity.
+- Added pgTAP function privilege/guardrail checks and a static Part 4 checker wired into signed-in portal reliability CI.
+
+### Remaining Part 4 verification
+- Clean database migration reset and pgTAP execution on CI.
+- Signed-in E2E creation with authorized teacher, unauthorized teacher, suspended teacher, invalid question payloads and rollback.
+- Academic review rejection → teacher correction/resubmission → approval → student visibility tests.
+- Confirm quiz assignment/submission/scoring lifecycle does not reveal answer keys before completion.
+
 ## Roadmap after Part 1
 
 1. **Part 1 — Foundation, assignment scope and permission audit:** complete the code audit, fix foundation defects, and establish CI contracts.
 2. **Part 2 — Dashboard and teaching workspace:** review real dashboard signals, section/student roster completeness, schedules and operational task visibility.
 3. **Part 3 — Assessments and marks:** guardrails and tests added; lifecycle and reviewer E2E verification remains.
-4. **Part 4 — Questions and quizzes:** question format coverage, atomic draft creation, approval/rejection/resubmission and access control.
+4. **Part 4 — Questions and quizzes:** atomic server-side quiz authoring RPC and validation implemented; approval/rejection/resubmission and access-control E2E verification remains.
 5. **Part 5 — Homework:** teacher assignment, student submissions, attachment security, grading/feedback, returned work and overdue visibility.
 6. **Part 6 — Attendance:** homeroom-only, duplicate protection, date navigation, record locking, authorized corrections and parent notifications.
 7. **Part 7 — Behavior:** scoped reporting, homeroom review/follow-up, privacy and audit history.
