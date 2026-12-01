@@ -267,7 +267,7 @@ BEGIN
 
   IF v_actor IS NOT NULL AND v_actor=v_homework.teacher_membership_id
      AND public.school_can_teach_subject(v_homework.section_id,v_homework.subject_name) THEN
-    IF current_setting('app.school_homework_grade',true) <> 'true' THEN
+    IF coalesce(current_setting('app.school_homework_grade',true),'') <> 'true' THEN
       RAISE EXCEPTION 'Teacher grading changes must use the audited grading RPC';
     END IF;
     IF NEW.homework_id IS DISTINCT FROM OLD.homework_id
