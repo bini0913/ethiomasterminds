@@ -60,7 +60,8 @@
     "check:learn-content-studio": "node scripts/check-learn-content-studio.mjs",
     "check:vice-director-parts8-9": "node scripts/check-vice-director-parts8-9.mjs",
     "check:learn-student-player": "node scripts/check-learn-student-player.mjs",
-    "check:school-teacher-part1": "node scripts/check-school-teacher-part1.mjs"
+    "check:school-teacher-part1": "node scripts/check-school-teacher-part1.mjs",
+    "check:school-teacher-part2": "node scripts/check-school-teacher-part2.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.5.2",
