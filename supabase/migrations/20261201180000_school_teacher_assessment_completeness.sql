@@ -35,6 +35,7 @@ BEGIN
   SELECT * INTO v_creator FROM public.school_memberships
   WHERE id = NEW.created_by_membership_id AND school_id = NEW.school_id;
   IF NOT FOUND OR v_creator.school_role <> 'teacher' OR v_creator.status <> 'active'
+     OR v_creator.user_id IS DISTINCT FROM auth.uid()
      OR NOT public.school_can_teach_subject(NEW.school_id, NEW.section_id, NEW.subject_name) THEN
     RAISE EXCEPTION 'Assessment creator must be an active teacher assigned to this subject and section';
   END IF;
