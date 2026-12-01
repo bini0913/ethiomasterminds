@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   LayoutDashboard, GraduationCap, ClipboardList, CalendarCheck, ShieldCheck,
-  Library, BookOpen, Megaphone, MessageSquare, Send, RefreshCw, FileText, Upload,
+  Library, BookOpen, Megaphone, MessageSquare, Send, RefreshCw, FileText,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
