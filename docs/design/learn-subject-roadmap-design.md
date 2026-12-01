@@ -11,7 +11,7 @@ The roadmap should feel like a guided journey through a subject, not a table of 
 
 1. **Where am I?** — current subject, grade, unit, topic, and mastery.
 2. **What should I do next?** — one recommended lesson with a single primary action.
-3. **Why should I return?** — daily goal, streak, XP, review queue, and visible progress toward the next milestone.
+3. **Why should I return?** — daily goal, a clear next step, and visible progress. Streaks, XP, gems, and scheduled review appear only after reliable backend data and anti-duplication rules exist.
 
 The experience uses a winding learning road as the visual metaphor, but the road is always backed by real published curriculum, lesson progress, and question attempts. Mastery follows the V5 evidence rules; challenge counts and completion follow the V6 topic-wide question pool. Decorative motion must never imply progress that is not stored.
 
@@ -71,7 +71,7 @@ Use a centered `max-width: 1180px` workspace with a 12-column layout.
 - **Subject switcher:** immediately below header, horizontally scrollable on smaller desktop widths.
 - **Continue card:** 8 columns wide; Today panel 4 columns wide.
 - **Roadmap:** 8 columns wide; the right rail becomes sticky only above `xl`.
-- **Right rail:** Today, review queue, mastery legend, and “Edit subjects” controls.
+- **Right rail:** Today, a mastery legend, and “Edit subjects” controls. A review queue is deferred until review scheduling exists.
 - **Road:** maximum visual width 520px inside the roadmap column, centered. Keep node spacing between 104–120px; never stretch nodes across the entire viewport.
 
 The roadmap is not a full-width zig-zag list. Its surrounding whitespace and chapter cards create rhythm while keeping the next action visually dominant.
@@ -81,7 +81,7 @@ The roadmap is not a full-width zig-zag list. Its surrounding whitespace and cha
 Mobile is the primary learning surface, not a compressed desktop view.
 
 - 16px page padding.
-- Compact top bar with back, subject, streak, and XP.
+- Compact top bar with back navigation and subject context. Streak and XP are deferred until reliable backend data exists.
 - Subject switcher is a horizontal scroll strip with a visible active pill.
 - Continue card remains above the road and takes no more than 220px height.
 - One topic header is visible at a time with a compact progress summary.
@@ -158,14 +158,14 @@ The recommendation must have a plain-language reason such as “Continue where y
 2. Open a preview card with title, type, estimated time, question count, and status reason.
 3. Show one primary action: Continue, Start learning, Review topic, or Practice again.
 4. Keep the preview open until the learner dismisses it or starts the lesson.
-5. On completion, return to the same topic position and celebrate the changed node state.
+5. On completion, return to the same topic position and show the changed, persisted node state.
 
 ## 7. Motion and accessibility
 
 - Current node: a slow 2-second halo pulse, never a bouncing page-wide animation.
 - Path progress: animate once on first render, 600–800ms.
 - Node hover: max 3px lift; node press: max 2px down.
-- Completion: check icon transition and a small confetti-like dot burst only when reduced motion is disabled.
+- Completion: a restrained check transition. Any confetti/reward celebration is deferred until completion rewards are backed by persisted, verified behavior.
 - `prefers-reduced-motion: reduce` disables halo, path drawing, and decorative transitions.
 - All nodes are keyboard reachable with visible focus rings.
 - Every node has an accessible name including lesson title and state.
@@ -204,7 +204,7 @@ Subject colors are accents inside unit headers and icons only. They must not rep
 - `LearnRoadCanvas`
 - `LearnRoadNode`
 - `LearnNodePreview`
-- `LearnReviewQueue`
+- `LearnReviewQueue` (future, only after a real review scheduler exists)
 - `LearnMasteryLegend`
 - `LearnCompletionCelebration`
 
@@ -241,7 +241,7 @@ The existing `LearnJourneyRoad` can become the data/orchestration layer, while v
 
 ## 12. Success criteria
 
-A Grade 9–12 student can open Learn, switch subjects, immediately see the recommended next action, understand their position in the curriculum, open any unlocked lesson without dead ends, identify why a lesson is locked or needs review, and return to the same point after completing a lesson. The page feels motivating and game-like, but every visual state remains honest to stored learning evidence.
+A Grade 9–12 student can open Learn, switch subjects, immediately see the recommended next action, understand their position in the curriculum, open any unlocked lesson without dead ends, identify why a lesson is locked or needs review, and return to the same point after completing a lesson. The page feels motivating and game-like, but every visual state remains honest to stored learning evidence. XP, streaks, gems, and scheduled reviews are not part of this implementation.
 
 
 ## 13. Current implementation boundary (PR #827)

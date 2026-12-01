@@ -34,8 +34,10 @@ assert.ok(migration.includes("learn_student_topic_progress"), "Topic completion 
 assert.ok(migration.includes("learn_assert_student_lesson_access"), "Database RPCs must enforce the student grade and curriculum, not rely on client-side route checks");
 assert.ok(migration.includes("JOIN public.academic_profiles academic ON academic.user_id=auth.uid()"), "Published lesson reads must be scoped to the signed-in student curriculum");
 assert.ok(contract.includes('"schemaVersion": 2'), "Structured lesson contract must be documented");
-assert.ok(road.includes("roadPath(nodes.length)") && road.includes("motion.path"), "Learning road must render a connected animated SVG track");
-assert.ok(road.includes('else state = "available"'), "Published lessons must remain explorable instead of strict sequential locks");
+assert.ok((road.includes("roadPath(section.nodes.length)") || road.includes("roadPath(nodes.length)")) && road.includes("motion.path"), "Learning road must render a connected animated SVG track");
+assert.ok(road.includes(': !assigned ? "active" : "available"') || road.includes('else state = "available"'), "Published lessons must remain explorable instead of strict sequential locks");
+assert.ok(road.includes("openTopic === section.topic.id") && road.includes("aria-expanded={expanded}"), "Topics must be collapsible and expose their expanded state accessibly");
+assert.ok(road.includes("w-[min(17rem,calc(100vw-5rem))]") && road.includes("role=\"group\""), "Node previews must remain viewport-safe and use non-modal semantics");
 assert.ok(road.includes("answeredCount >= 5") && road.includes("accuracy >= 0.8"), "Road mastery must require completed lessons and minimum question evidence");
 assert.ok(masteryMigration.includes("v_attempted >= 5") && masteryMigration.includes("v_right::numeric / NULLIF(v_attempted, 0) >= 0.8"), "Server mastery must use the same five-distinct-question and 80% evidence threshold as the road");
 assert.ok(masteryMigration.includes("v_done = v_total") && masteryMigration.includes("v_lessons_done"), "Server mastery must require all current published lessons to be completed");
@@ -45,3 +47,6 @@ assert.ok(today.includes("MAX_DAILY_LESSON_GOAL = 10") && today.includes("localS
 assert.ok(player.includes("useReducedMotion") && player.includes("Topic practice complete"), "Lesson transitions must respect reduced motion and avoid claiming mastery from a single lesson score");
 assert.ok(styles.includes(".learn-node-active") && styles.includes("@media (prefers-reduced-motion: reduce)"), "Learn motion styles must include an accessible reduced-motion fallback");
 console.log("Learn student player checks passed.");
+
+const learnHome = read("../src/pages/LearnPage.tsx");
+assert.ok(learnHome.includes('aria-label="Learn subjects"'), "Learn home must provide the subject switcher");
