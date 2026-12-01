@@ -101,6 +101,8 @@ Attendance history could select a submitted/locked session and the same lock sta
 - Draft and rejected homework can be edited and resubmitted through a guarded RPC. Details remain immutable outside that edit transition.
 - Rejected feedback is cleared on resubmission, and review status transitions are guarded.
 - Teacher grading/return uses a server RPC, requires the assigned subject teacher, validates grade against homework maximum and feedback length, and prevents edits to student response/attachment fields.
+- Students can submit a written response and optional attachment; the private storage bucket limits file size/type and binds object paths to school, homework and student.
+- Student upload and teacher viewing use assignment/section-scoped storage policies and short-lived signed URLs; student resubmission is restricted to returned work, and submitted work is locked while awaiting grading.
 - UI shows maximum points, supports edit/resubmit for draft/rejected assignments, validates grade range and feedback, and shows submission counts.
 - Added pgTAP privilege/guard checks, static workflow contracts and CI integration.
 
@@ -117,7 +119,7 @@ Attendance history could select a submitted/locked session and the same lock sta
 2. **Part 2 — Dashboard and teaching workspace:** review real dashboard signals, section/student roster completeness, schedules and operational task visibility.
 3. **Part 3 — Assessments and marks:** guardrails and tests added; lifecycle and reviewer E2E verification remains.
 4. **Part 4 — Questions and quizzes:** atomic server-side quiz authoring RPC and validation implemented; approval/rejection/resubmission and access-control E2E verification remains.
-5. **Part 5 — Homework:** teacher-side atomic creation/edit/resubmission, maximum score and guarded grading/return implemented; student submission and secure attachment workflow verification remains.
+5. **Part 5 — Homework:** teacher-side atomic creation/edit/resubmission, maximum score, guarded grading/return, student response submission and private attachments implemented; signed-in E2E verification remains.
 6. **Part 6 — Attendance:** homeroom-only, duplicate protection, date navigation, record locking, authorized corrections and parent notifications.
 7. **Part 7 — Behavior:** scoped reporting, homeroom review/follow-up, privacy and audit history.
 8. **Part 8 — Resources:** upload/preview/download, secure storage, metadata integrity, approval and student access.
