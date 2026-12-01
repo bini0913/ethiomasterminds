@@ -1,0 +1,17 @@
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
+SELECT plan(12);
+SELECT ok(to_regprocedure('public.school_teacher_create_and_submit_quiz(text,text,uuid,text,text,integer,jsonb)') IS NOT NULL, 'atomic teacher quiz authoring RPC exists');
+SELECT ok(has_function_privilege('authenticated', 'public.school_teacher_create_and_submit_quiz(text,text,uuid,text,text,integer,jsonb)', 'execute'), 'authenticated can invoke the quiz authoring RPC');
+SELECT ok(NOT has_function_privilege('anon', 'public.school_teacher_create_and_submit_quiz(text,text,uuid,text,text,integer,jsonb)', 'execute'), 'anonymous users cannot invoke the quiz authoring RPC');
+SELECT ok((SELECT prosecdef FROM pg_proc WHERE oid = 'public.school_teacher_create_and_submit_quiz(text,text,uuid,text,text,integer,jsonb)'::regprocedure), 'quiz authoring runs with guarded security-definer privileges');
+SELECT ok(pg_get_functiondef('public.school_teacher_create_and_submit_quiz(text,text,uuid,text,text,integer,jsonb)'::regprocedure) LIKE '%membership.user_id = v_user_id%', 'RPC binds active teacher identity');
+SELECT ok(pg_get_functiondef('public.school_teacher_create_and_submit_quiz(text,text,uuid,text,text,integer,jsonb)'::regprocedure) LIKE '%assignment.assignment_kind = ''subject''%', 'RPC requires assigned subject/section scope');
+SELECT ok(pg_get_functiondef('public.school_teacher_create_and_submit_quiz(text,text,uuid,text,text,integer,jsonb)'::regprocedure) LIKE '%question_submission_suspended%', 'RPC enforces backend question-submission suspension');
+SELECT ok(pg_get_functiondef('public.school_teacher_create_and_submit_quiz(text,text,uuid,text,text,integer,jsonb)'::regprocedure) LIKE '%between 1 and 40 questions%', 'RPC enforces question-count bounds');
+SELECT ok(pg_get_functiondef('public.school_teacher_create_and_submit_quiz(text,text,uuid,text,text,integer,jsonb)'::regprocedure) LIKE '%must have 2 to 4 options%', 'RPC validates option count');
+SELECT ok(pg_get_functiondef('public.school_teacher_create_and_submit_quiz(text,text,uuid,text,text,integer,jsonb)'::regprocedure) LIKE '%correct answer must match one of its options%', 'RPC validates correct answer membership');
+SELECT ok(pg_get_functiondef('public.school_teacher_create_and_submit_quiz(text,text,uuid,text,text,integer,jsonb)'::regprocedure) LIKE '%school_review_status = ''pending''%', 'RPC submits content to academic review before access');
+SELECT ok(pg_get_functiondef('public.school_teacher_create_and_submit_quiz(text,text,uuid,text,text,integer,jsonb)'::regprocedure) LIKE '%source_kind%', 'RPC records teacher-authored quiz provenance');
+SELECT * FROM finish();
+ROLLBACK;
