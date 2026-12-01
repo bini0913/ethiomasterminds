@@ -12,6 +12,7 @@ import { db } from "@/integrations/untypedClient";
 import { getAcademicProfile, normalizeSubject, resolveAcademicGrade } from "@/lib/academicProfile";
 import { getUserTier } from "@/lib/getUserTier";
 import LearnJourneyRoad from "@/components/learn/LearnJourneyRoad";
+import LearnTodayPanel from "@/components/learn/LearnTodayPanel";
 
 type PracticeRow = {
   subject: string;
@@ -233,6 +234,7 @@ export default function LearnPage() {
 
       {!activeSubject ? (
         <>
+          <LearnTodayPanel />
           <section className="rounded-3xl border border-primary/15 bg-gradient-to-br from-primary/10 via-card to-card p-5 sm:p-7">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="max-w-2xl">
@@ -253,7 +255,7 @@ export default function LearnPage() {
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {summaries.map((summary) => (
                   <button key={summary.subject} type="button" onClick={() => openSubject(summary.subject)} className="group min-h-[150px] rounded-2xl border border-border bg-card p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                    <div className="flex items-start justify-between gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary"><BookOpen className="h-5 w-5"/></span><ArrowUpRight className="h-4 w-4 text-muted-foreground transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary"/></div>
+                    <div className="flex items-start justify-between gap-3"><span className="relative flex h-12 w-12 items-center justify-center"><svg viewBox="0 0 36 36" className="absolute inset-0 h-12 w-12 -rotate-90"><circle cx="18" cy="18" r="15.5" fill="none" className="stroke-muted" strokeWidth="3.5"/><circle cx="18" cy="18" r="15.5" fill="none" className="stroke-primary" strokeWidth="3.5" strokeLinecap="round" strokeDasharray={`${((summary.accuracy || 0) / 100) * 97.4} 97.4`}/></svg><BookOpen className="h-5 w-5 text-primary"/></span><ArrowUpRight className="h-4 w-4 text-muted-foreground transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary"/></div>
                     <h3 className="mt-4 font-bold">{formatSubject(summary.subject)}</h3>
                     <p className="mt-1 text-xs text-muted-foreground">{summary.topicsPracticed ? `${summary.topicsPracticed} practiced topics · ${summary.questionsAttempted} questions attempted` : "Ready when you are — no practice recorded yet."}</p>
                     {summary.accuracy !== null && <p className="mt-2 text-xs font-semibold text-primary">{summary.accuracy}% recorded accuracy</p>}

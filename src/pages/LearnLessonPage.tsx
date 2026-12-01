@@ -2,12 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { ArrowLeft, ArrowRight, CheckCircle2, Lightbulb, Loader2, Send, Sigma } from "lucide-react";
+import { CheckCircle2, Lightbulb, Loader2, Sigma, X, XCircle, Trophy, Target, Flame } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
 import { toast } from "sonner";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
 import { useUser } from "@/context/UserContext";
 import { db } from "@/integrations/untypedClient";
 import { getUserTier } from "@/lib/getUserTier";
@@ -30,6 +28,7 @@ export default function LearnLessonPage() {
   const [saving, setSaving] = useState(false);
   const [step, setStep] = useState(0);
   const [choices, setChoices] = useState<Record<number,string>>({});
+  const [done, setDone] = useState(false);
   const [results, setResults] = useState<Record<number,{is_correct:boolean;correct_option:string;explanation:string}>>({});
   const blocks = useMemo(() => lesson ? getBlocks(lesson.content) : [], [lesson]);
   const visible = useMemo(() => blocks.map((block,index)=>({block,index})).filter(({block})=>!challengeMode || block.type==="question"),[blocks,challengeMode]);
@@ -88,34 +87,105 @@ export default function LearnLessonPage() {
   const finish=async()=>{
     if(!lesson||!blocks.length)return;
     setSaving(true);
-    try{await saveProgress(blocks.length-1,true);toast.success("Lesson completed. Your road is updated.");navigate(-1);}catch{toast.error("Could not save lesson completion.");}finally{setSaving(false);}
+    try{await saveProgress(blocks.length-1,true);setDone(true);}catch{toast.error("Could not save lesson completion.");}finally{setSaving(false);}
   };
 
   if(getUserTier(user?.grade)!=="upper")return null;
   if(loading)return <div className="flex min-h-[55vh] items-center justify-center gap-3 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin"/>Loading lesson…</div>;
   if(!lesson)return null;
   const active=visible[step];
-  const progress=visible.length?Math.round(((step+1)/visible.length)*100):0;
+  const progress=visible.length?Math.round(((done?visible.length:step)/visible.length)*100):0;
+  const isQuestion=active?.block.type==="question";
+  const result=active?results[active.index]:undefined;
+  const questionResults=visible.filter(v=>v.block.type==="question").map(v=>results[v.index]).filter(Boolean);
+  const correctCount=questionResults.filter(r=>r!.is_correct).length;
+  const letters=["A","B","C","D","E","F"];
+  const resetQuestion=(index:number)=>{setResults(c=>{const n={...c};delete n[index];return n;});setChoices(c=>{const n={...c};delete n[index];return n;});};
+  const goNext=()=>{ if(step<visible.length-1) void move(step+1); else if(challengeMode) setDone(true); else void finish(); };
+
   const renderBlock=({block,index}:{block:Block;index:number})=>{
-    if(block.type==="markdown")return <div className="prose prose-slate dark:prose-invert max-w-none"><ReactMarkdown remarkPlugins={[remarkGfm]}>{String(block.body||"")}</ReactMarkdown></div>;
-    if(block.type==="heading")return <h2 className="text-2xl font-bold">{block.text}</h2>;
-    if(block.type==="paragraph")return <p className="text-base leading-8">{block.text}</p>;
-    if(block.type==="example")return <div className="rounded-2xl border border-primary/20 bg-primary/5 p-5"><p className="mb-2 text-xs font-bold uppercase text-primary">{block.title||"Worked example"}</p><ReactMarkdown remarkPlugins={[remarkGfm]}>{String(block.text||"")}</ReactMarkdown></div>;
-    if(block.type==="image")return <figure className="space-y-2"><img src={String(block.url||"")} alt={String(block.alt||"")} className="mx-auto max-h-96 max-w-full rounded-xl border object-contain"/>{block.caption&&<figcaption className="text-center text-sm text-muted-foreground">{block.caption}</figcaption>}</figure>;
-    if(block.type==="formula")return <div className="rounded-xl bg-muted p-5"><div className="flex items-center gap-2 text-sm font-semibold"><Sigma className="h-4 w-4"/>Formula</div><p className="mt-2 overflow-x-auto font-mono text-lg">{block.text}</p>{block.description&&<p className="mt-2 text-sm text-muted-foreground">{block.description}</p>}</div>;
-    if(block.type==="callout")return <aside className="rounded-xl border-l-4 border-primary bg-muted/60 p-4">{block.text}</aside>;
+    if(block.type==="markdown")return <div className="prose prose-slate dark:prose-invert max-w-none text-lg"><ReactMarkdown remarkPlugins={[remarkGfm]}>{String(block.body||"")}</ReactMarkdown></div>;
+    if(block.type==="heading")return <h2 className="text-3xl font-extrabold tracking-tight">{block.text}</h2>;
+    if(block.type==="paragraph")return <p className="text-lg leading-8">{block.text}</p>;
+    if(block.type==="example")return <div className="rounded-3xl border-2 border-primary/25 bg-primary/5 p-6"><p className="mb-2 text-xs font-extrabold uppercase tracking-wider text-primary">{block.title||"Worked example"}</p><div className="prose prose-slate dark:prose-invert max-w-none"><ReactMarkdown remarkPlugins={[remarkGfm]}>{String(block.text||"")}</ReactMarkdown></div></div>;
+    if(block.type==="image")return <figure className="space-y-2"><img src={String(block.url||"")} alt={String(block.alt||"")} className="mx-auto max-h-96 max-w-full rounded-2xl border object-contain"/>{block.caption&&<figcaption className="text-center text-sm text-muted-foreground">{block.caption}</figcaption>}</figure>;
+    if(block.type==="formula")return <div className="rounded-3xl border-2 border-border bg-muted/60 p-6"><div className="flex items-center gap-2 text-sm font-bold"><Sigma className="h-4 w-4"/>Formula</div><p className="mt-3 overflow-x-auto font-mono text-2xl">{block.text}</p>{block.description&&<p className="mt-3 text-sm text-muted-foreground">{block.description}</p>}</div>;
+    if(block.type==="callout")return <aside className="flex gap-3 rounded-3xl border-2 border-primary/25 bg-primary/5 p-5 text-base"><Lightbulb className="mt-0.5 h-5 w-5 shrink-0 text-primary"/><span>{block.text}</span></aside>;
     if(block.type==="divider")return <hr className="border-border"/>;
     if(block.type==="question"){
-      const result=results[index];
-      const correctText=(block.options||[]).find((option:any)=>option.id===result?.correct_option)?.text;
-      return <div className="space-y-4"><Badge variant="outline">Practice question</Badge><h3 className="text-lg font-bold">{block.prompt}</h3><div className="grid gap-2">{(block.options||[]).map((option:any)=><button key={option.id} type="button" disabled={Boolean(result)} onClick={()=>setChoices(current=>({...current,[index]:option.id}))} className={`min-h-12 rounded-xl border p-3 text-left text-sm ${choices[index]===option.id?"border-primary bg-primary/10":"border-border bg-card"}`}>{option.text}</button>)}</div>{!result&&<Button disabled={!choices[index]||saving} onClick={()=>void checkAnswer(index)}><Send className="mr-2 h-4 w-4"/>Check answer</Button>}{result&&<div className={`rounded-xl p-4 ${result.is_correct?"bg-emerald-500/10":"bg-amber-500/10"}`}><p className="font-semibold">{result.is_correct?"Correct — well done.":"Not quite. Review the explanation."}</p>{!result.is_correct&&correctText&&<p className="mt-2 text-sm font-medium">Correct answer: {correctText}</p>}{result.explanation&&<p className="mt-2 text-sm leading-6">{result.explanation}</p>}{!result.is_correct&&<Button className="mt-3" variant="outline" onClick={()=>{setResults(current=>{const next={...current};delete next[index];return next;});setChoices(current=>{const next={...current};delete next[index];return next;});}}>Try again</Button>}</div>}{block.hint&&!result&&<p className="text-sm text-muted-foreground"><Lightbulb className="mr-1 inline h-4 w-4"/>Hint: {block.hint}</p>}</div>;
+      const r=results[index];
+      return <div className="space-y-5">
+        <p className="text-xs font-extrabold uppercase tracking-wider text-primary">{challengeMode?"Challenge question":"Practice question"}</p>
+        <h2 className="text-2xl font-extrabold leading-snug">{block.prompt}</h2>
+        <div className="grid gap-3" role="radiogroup">{(block.options||[]).map((option:any,i:number)=>{
+          const selected=choices[index]===option.id;
+          const isRight=r&&option.id===r.correct_option;
+          const isWrong=r&&selected&&!r.is_correct;
+          const tone=isRight?"border-primary bg-primary/10 shadow-[0_4px_0_hsl(var(--primary)/0.5)]":isWrong?"border-destructive bg-destructive/10 shadow-[0_4px_0_hsl(var(--destructive)/0.5)]":selected?"border-primary bg-primary/5 shadow-[0_4px_0_hsl(var(--primary)/0.45)]":"border-border bg-card shadow-[0_4px_0_hsl(var(--border))]";
+          const badge=isRight?"bg-primary text-primary-foreground border-primary":isWrong?"bg-destructive text-destructive-foreground border-destructive":selected?"bg-primary text-primary-foreground border-primary":"bg-background text-muted-foreground border-border";
+          return <button key={option.id} type="button" role="radio" aria-checked={selected} disabled={Boolean(r)} onClick={()=>setChoices(c=>({...c,[index]:option.id}))} className={`flex min-h-14 items-center gap-4 rounded-2xl border-2 p-3 text-left text-base font-semibold transition-all active:translate-y-1 active:shadow-none disabled:cursor-default ${tone}`}>
+            <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 text-sm font-extrabold ${badge}`}>{letters[i]||i+1}</span>
+            <span>{option.text}</span>
+          </button>;})}
+        </div>
+        {block.hint&&!r&&<p className="text-sm text-muted-foreground"><Lightbulb className="mr-1 inline h-4 w-4"/>Hint: {block.hint}</p>}
+      </div>;
     }
     return <p className="text-sm text-muted-foreground">This lesson block is not supported yet.</p>;
   };
-  return <div className="mx-auto max-w-3xl space-y-5 pb-10">
-    <header className="space-y-3"><Button variant="ghost" onClick={()=>navigate(-1)}><ArrowLeft className="mr-2 h-4 w-4"/>Back to learning road</Button><div className="flex flex-wrap gap-2"><Badge variant="outline">Grade {user?.grade}</Badge>{unitTitle&&<Badge variant="secondary">{unitTitle}</Badge>}{challengeMode&&<Badge>Topic questions</Badge>}</div><div><p className="text-xs font-bold uppercase tracking-wider text-primary">Master Minds · Learn</p><h1 className="mt-1 text-3xl font-extrabold">{challengeMode?"Topic questions":lesson.title}</h1><p className="mt-2 text-sm text-muted-foreground">{topicTitle}{lesson.estimated_minutes? ` · ${lesson.estimated_minutes} min`:""}</p></div><div className="space-y-2"><div className="flex justify-between text-xs text-muted-foreground"><span>{challengeMode?"Challenge progress":"Lesson progress"}</span><span>{progress}%</span></div><Progress value={progress}/></div></header>
-    {!challengeMode&&lesson.learning_objectives?.length>0&&<Card><CardContent className="p-5"><h2 className="font-bold">What you will learn</h2><ul className="mt-3 list-disc space-y-2 pl-5 text-sm">{lesson.learning_objectives.map((item,i)=><li key={i}>{item}</li>)}</ul></CardContent></Card>}
-    {active?<Card><CardContent className="space-y-5 p-5 sm:p-7"><div className="flex justify-between text-xs text-muted-foreground"><span>{challengeMode?"Question":`Part ${active.index+1} of ${blocks.length}`}</span><span>{step+1} / {visible.length}</span></div>{renderBlock(active)}<div className="flex items-center justify-between border-t border-border pt-4"><Button variant="outline" disabled={step===0} onClick={()=>setStep(v=>Math.max(0,v-1))}><ArrowLeft className="mr-2 h-4 w-4"/>Previous</Button>{step<visible.length-1?<Button onClick={()=>void move(step+1)}>Continue <ArrowRight className="ml-2 h-4 w-4"/></Button>:challengeMode?<Button onClick={()=>navigate(-1)}>Return to road</Button>:<Button disabled={saving} onClick={()=>void finish()}><CheckCircle2 className="mr-2 h-4 w-4"/>Complete lesson</Button>}</div></CardContent></Card>:<Card><CardContent className="p-6 text-center text-sm text-muted-foreground">No {challengeMode?"published questions":"lesson content"} are available in this lesson yet.</CardContent></Card>}
-    <div className="rounded-xl bg-muted/50 p-4 text-sm"><p className="font-semibold">Source reference</p><p className="mt-1 text-muted-foreground">{lesson.source_reference}</p></div>
+
+  if(done){
+    const total=questionResults.length;
+    const acc=total?Math.round((correctCount/total)*100):null;
+    return <div className="mx-auto flex min-h-[75vh] max-w-md flex-col items-center justify-center gap-6 px-4 text-center">
+      <motion.div initial={{scale:0.4,rotate:-12,opacity:0}} animate={{scale:1,rotate:0,opacity:1}} transition={{type:"spring",stiffness:220,damping:14}} className="flex h-28 w-28 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_8px_0_hsl(var(--primary)/0.5)]"><Trophy className="h-14 w-14"/></motion.div>
+      <motion.div initial={{y:12,opacity:0}} animate={{y:0,opacity:1}} transition={{delay:0.2}}>
+        <h1 className="text-3xl font-extrabold">{challengeMode?(acc!==null&&acc>=70?"Topic mastered!":"Challenge finished"):"Lesson complete!"}</h1>
+        <p className="mt-2 text-muted-foreground">{challengeMode?(acc!==null&&acc>=70?"You scored enough to master this topic.":"Score 70% or more to master this topic. Review and try again."):`${lesson.title} is done. Your road is updated.`}</p>
+      </motion.div>
+      <motion.div initial={{y:12,opacity:0}} animate={{y:0,opacity:1}} transition={{delay:0.35}} className="grid w-full grid-cols-2 gap-3">
+        <div className="rounded-2xl border-2 border-primary/30 p-4"><Target className="mx-auto h-5 w-5 text-primary"/><p className="mt-1 text-2xl font-extrabold tabular-nums">{acc===null?"—":`${acc}%`}</p><p className="text-xs font-semibold uppercase text-muted-foreground">Accuracy</p></div>
+        <div className="rounded-2xl border-2 border-accent/40 p-4"><Flame className="mx-auto h-5 w-5 text-accent"/><p className="mt-1 text-2xl font-extrabold tabular-nums">{correctCount}/{total}</p><p className="text-xs font-semibold uppercase text-muted-foreground">Correct</p></div>
+      </motion.div>
+      <Button size="lg" className="w-full font-extrabold uppercase tracking-wide" onClick={()=>navigate(-1)}>Back to learning road</Button>
+    </div>;
+  }
+
+  return <div className="mx-auto flex min-h-[80vh] max-w-2xl flex-col pb-40">
+    <header className="sticky top-0 z-10 flex items-center gap-3 bg-background/90 py-3 backdrop-blur">
+      <button type="button" aria-label="Close lesson" onClick={()=>navigate(-1)} className="rounded-full p-2 text-muted-foreground hover:bg-muted"><X className="h-6 w-6"/></button>
+      <div className="h-4 flex-1 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
+        <motion.div className="h-full rounded-full bg-primary" animate={{width:`${Math.max(progress,4)}%`}} transition={{type:"spring",stiffness:120,damping:20}}/>
+      </div>
+      <span className="w-10 text-right text-xs font-bold tabular-nums text-muted-foreground">{step+1}/{visible.length||1}</span>
+    </header>
+    <div className="mt-2 text-xs font-semibold text-muted-foreground">{challengeMode?`${topicTitle} · Challenge`:`${unitTitle?unitTitle+" · ":""}${lesson.title}`}</div>
+    {step===0&&!challengeMode&&lesson.learning_objectives?.length>0&&<div className="mt-4 rounded-2xl bg-muted/50 p-4 text-sm"><p className="font-bold">What you will learn</p><ul className="mt-2 list-disc space-y-1 pl-5">{lesson.learning_objectives.map((item,i)=><li key={i}>{item}</li>)}</ul></div>}
+    <div className="mt-6 flex-1">
+      <AnimatePresence mode="wait">
+        {active?<motion.div key={step} initial={{opacity:0,x:40}} animate={{opacity:1,x:0}} exit={{opacity:0,x:-40}} transition={{duration:0.22}}>{renderBlock(active)}</motion.div>
+        :<p className="py-10 text-center text-muted-foreground">No {challengeMode?"published questions":"lesson content"} are available in this lesson yet.</p>}
+      </AnimatePresence>
+      {step===visible.length-1&&<p className="mt-10 text-xs text-muted-foreground">Source: {lesson.source_reference}</p>}
+    </div>
+
+    <div className={`fixed inset-x-0 bottom-0 z-30 border-t-2 transition-colors ${result?(result.is_correct?"border-primary/30 bg-primary/10":"border-destructive/30 bg-destructive/10"):"border-border bg-background"} backdrop-blur`}>
+      <div className="mx-auto max-w-2xl px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <AnimatePresence>
+          {result&&<motion.div initial={{y:30,opacity:0}} animate={{y:0,opacity:1}} exit={{y:30,opacity:0}} className="mb-3 flex gap-3">
+            {result.is_correct?<CheckCircle2 className="h-8 w-8 shrink-0 text-primary"/>:<XCircle className="h-8 w-8 shrink-0 text-destructive"/>}
+            <div className="min-w-0"><p className={`text-lg font-extrabold ${result.is_correct?"text-primary":"text-destructive"}`}>{result.is_correct?"Excellent!":"Not quite"}</p>
+              {!result.is_correct&&(()=>{const t=(active!.block.options||[]).find((o:any)=>o.id===result.correct_option)?.text;return t?<p className="text-sm font-semibold">Correct answer: {t}</p>:null;})()}
+              {result.explanation&&<p className="mt-1 text-sm leading-6">{result.explanation}</p>}</div>
+          </motion.div>}
+        </AnimatePresence>
+        <div className="flex gap-3">
+          {result&&!result.is_correct&&!challengeMode&&<Button variant="outline" size="lg" className="flex-1 font-extrabold uppercase" onClick={()=>resetQuestion(active!.index)}>Try again</Button>}
+          {isQuestion&&!result
+            ?<Button size="lg" className="flex-1 font-extrabold uppercase tracking-wide" disabled={!choices[active!.index]||saving} onClick={()=>void checkAnswer(active!.index)}>{saving?<Loader2 className="h-4 w-4 animate-spin"/>:"Check"}</Button>
+            :<Button size="lg" variant={result&&!result.is_correct?"destructive":"default"} className="flex-1 font-extrabold uppercase tracking-wide" disabled={saving||!active} onClick={goNext}>{saving?<Loader2 className="h-4 w-4 animate-spin"/>:step<visible.length-1?"Continue":challengeMode?"See results":"Finish lesson"}</Button>}
+        </div>
+      </div>
+    </div>
   </div>;
 }
