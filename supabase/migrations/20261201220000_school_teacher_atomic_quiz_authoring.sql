@@ -101,10 +101,10 @@ BEGIN
     IF jsonb_typeof(v_options) <> 'array' OR jsonb_array_length(v_options) < 2 OR jsonb_array_length(v_options) > 4 THEN
       RAISE EXCEPTION 'Question % must have 2 to 4 options', v_index;
     END IF;
-    IF EXISTS (SELECT 1 FROM jsonb_array_elements(v_options) option WHERE jsonb_typeof(option) <> 'string' OR trim(option #>> '{}') = '') THEN
+    IF EXISTS (SELECT 1 FROM jsonb_array_elements(v_options) AS option(value) WHERE jsonb_typeof(value) <> 'string' OR trim(value #>> '{}') = '') THEN
       RAISE EXCEPTION 'Question % contains a blank or invalid option', v_index;
     END IF;
-    IF (SELECT count(DISTINCT trim(option #>> '{}')) FROM jsonb_array_elements(v_options) option) <> jsonb_array_length(v_options) THEN
+    IF (SELECT count(DISTINCT trim(value #>> '{}')) FROM jsonb_array_elements(v_options) AS option(value)) <> jsonb_array_length(v_options) THEN
       RAISE EXCEPTION 'Question % has duplicate options', v_index;
     END IF;
     IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(v_options) option WHERE trim(option #>> '{}') = v_answer) THEN
