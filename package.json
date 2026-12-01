@@ -62,7 +62,8 @@
     "check:learn-student-player": "node scripts/check-learn-student-player.mjs",
     "check:school-teacher-part1": "node scripts/check-school-teacher-part1.mjs",
     "check:school-teacher-part2": "node scripts/check-school-teacher-part2.mjs",
-    "check:school-teacher-part3": "node scripts/check-school-teacher-part3.mjs"
+    "check:school-teacher-part3": "node scripts/check-school-teacher-part3.mjs",
+    "check:school-teacher-part4": "node scripts/check-school-teacher-part4.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.5.2",
