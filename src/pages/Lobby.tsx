@@ -756,7 +756,7 @@ const Lobby: React.FC = () => {
 
     await refreshRooms();
 
-    const { data: waitingRooms, error: waitingRoomsError } = await supabase
+    const { data: waitingRooms, error: waitingRoomsError } = await db
       .from("multiplayer_rooms")
       .select("id, name, max_players")
       .eq("status", "waiting")

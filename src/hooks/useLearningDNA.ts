@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/integrations/untypedClient";
 
 export interface TopicMastery {
   mastery: number;
@@ -159,7 +160,7 @@ export function useLearningDNA(userId?: string) {
     setError(null);
     try {
       const [{ data, error: queryError }, { count, error: attemptsError }] = await Promise.all([
-        supabase.from("learning_dna").select("*").eq("user_id", userId).maybeSingle(),
+        db.from("learning_dna").select("*").eq("user_id", userId).maybeSingle(),
         supabase.from("question_attempts").select("id", { count: "exact", head: true }).eq("user_id", userId),
       ]);
 

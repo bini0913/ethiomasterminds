@@ -62,7 +62,7 @@ export const RoomProvider = ({ children }: { children: ReactNode }) => {
   const fetchRooms = useCallback(async () => {
     try {
       await cleanupExpiredRooms();
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from('multiplayer_rooms')
         .select('id, name, host_id, max_players, subject, difficulty, question_count, game_mode, status, created_at, current_question, started_at, finished_at, has_password')
         .in('status', ['waiting', 'countdown'])
@@ -199,7 +199,7 @@ export const RoomProvider = ({ children }: { children: ReactNode }) => {
         });
         if (joinError) throw joinError;
 
-        const { data: roomData, error: roomError } = await supabase
+        const { data: roomData, error: roomError } = await db
           .from('multiplayer_rooms')
           .select('id, name, host_id, max_players, subject, difficulty, question_count, game_mode, status, created_at, current_question, started_at, finished_at, has_password')
           .eq('id', roomId)
