@@ -269,6 +269,10 @@
       "title": "Learn Content Studio"
     },
     {
+      "path": "/learn/lesson/:lessonId",
+      "title": "Learn Lesson"
+    },
+    {
       "path": "/learn",
       "title": "Learn"
     }

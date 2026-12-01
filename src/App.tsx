@@ -49,6 +49,7 @@ const SocialHub = lazy(() => import("./pages/SocialHub"));
 const AvatarCreator = lazy(() => import("./pages/AvatarCreator"));
 const AcademicMode = lazy(() => import("./pages/AcademicMode"));
 const LearnPage = lazy(() => import("./pages/LearnPage"));
+const LearnLessonPage = lazy(() => import("./pages/LearnLessonPage"));
 const LearnContentStudioPage = lazy(() => import("./pages/LearnContentStudioPage"));
 const AcademicSetup = lazy(() => import("./pages/AcademicSetup"));
 const FlashcardsPage = lazy(() => import("./pages/FlashcardsPage"));
@@ -436,6 +437,7 @@ const App = () => (
                               <Route path="/revision" element={<ProtectedRoute allowedRoles={["student", "teacher", "admin", "manager", "extreme_admin"]}><TimeTravelRevision /></ProtectedRoute>} />
                               <Route path="/avatar-creator" element={<ProtectedRoute allowedRoles={["student", "teacher", "admin", "manager", "extreme_admin"]}><AvatarCreator /></ProtectedRoute>} />
                               <Route path="/learn/studio" element={<ProtectedRoute allowedRoles={["teacher", "admin", "super_admin", "extreme_admin"]}><LearnContentStudioPage /></ProtectedRoute>} />
+                              <Route path="/learn/lesson/:lessonId" element={<ProtectedRoute allowedRoles={["student"]}><LearnLessonPage /></ProtectedRoute>} />
                               <Route path="/learn" element={<ProtectedRoute allowedRoles={["student"]}><LearnPage /></ProtectedRoute>} />
                               <Route path="/academic" element={<EarlyTierRestrictedRoute><AcademicMode /></EarlyTierRestrictedRoute>} />
                               <Route path="/study-mode" element={<ProtectedRoute allowedRoles={["student", "teacher", "admin", "manager", "extreme_admin"]}><StudyModePage /></ProtectedRoute>} />

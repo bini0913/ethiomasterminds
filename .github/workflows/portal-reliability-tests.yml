@@ -54,6 +54,9 @@ jobs:
       - name: Verify Learn Content Studio contracts
         run: npm run check:learn-content-studio
 
+      - name: Verify Learn student lesson player contracts
+        run: npm run check:learn-student-player
+
       - name: Verify School Manager workflow contracts
         run: npm run check:school-manager
 
