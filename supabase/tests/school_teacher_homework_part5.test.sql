@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(19);
+SELECT plan(20);
 SELECT ok(to_regclass('public.school_homework_assignments') IS NOT NULL, 'homework assignments table exists');
 SELECT ok(to_regclass('public.school_homework_submissions') IS NOT NULL, 'homework submission table exists');
 SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.school_homework_assignments'::regclass), 'homework assignment RLS enabled');
@@ -20,5 +20,6 @@ SELECT ok(EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='storage' AND tablen
 SELECT ok(EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='storage' AND tablename='objects' AND policyname='School students upload own homework attachments'), 'attachment upload policy binds student, school, assignment and section');
 SELECT ok(EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='storage' AND tablename='objects' AND policyname='School students delete unreferenced own homework attachments'), 'attachment delete policy allows only unreferenced student-owned files');
 SELECT ok(pg_get_functiondef('public.school_validate_homework_submission()'::regprocedure) LIKE '%Homework attachment must be a private file uploaded for this student and assignment%', 'submission trigger binds attachment object path to its record');
+SELECT ok((SELECT pg_get_expr(polqual,polrelid) LIKE '%linked_submission%' FROM pg_policy WHERE polname='School homework attachment read scoped' AND polrelid='storage.objects'::regclass), 'private attachment reads require a submission record reference');
 SELECT * FROM finish();
 ROLLBACK;
