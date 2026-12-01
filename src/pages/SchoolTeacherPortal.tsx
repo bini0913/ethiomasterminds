@@ -450,7 +450,7 @@ export default function SchoolTeacherPortal() {
   const editHomework = (item: any) => {
     setEditingHomeworkId(item.id); setHomeworkTitle(item.title || "");
     setHomeworkSectionId(item.section_id); setHomeworkSubject(item.subject_name);
-    setHomeworkInstructions(item.instructions || ""); setHomeworkDueAt(item.due_at ? new Date(item.due_at).toISOString().slice(0,16) : "");
+    setHomeworkInstructions(item.instructions || ""); setHomeworkDueAt(item.due_at ? (() => { const due = new Date(item.due_at); due.setMinutes(due.getMinutes() - due.getTimezoneOffset()); return due.toISOString().slice(0,16); })() : "");
     setHomeworkTotalPoints(String(item.total_points ?? 100));
   };
 
