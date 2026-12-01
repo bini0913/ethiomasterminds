@@ -54,11 +54,30 @@ Attendance history could select a submitted/locked session and the same lock sta
 - A submission without a grade is surfaced as a grading action; final grading authority and submission state continue to rely on existing workflow/backend permissions.
 - Dashboard counts depend on successful loading of the underlying records; the existing retryable load/error behavior remains.
 
+## Part 3 — assessments and marks
+
+### Delivered guardrails
+- Assessment creation now verifies the selected subject is actually assigned to the teacher for the selected section.
+- The selected term must belong to the section's academic year.
+- The grading category must match both the section grade and academic year.
+- Draft mark saving validates finite numeric values within the assessment maximum.
+- The teacher UI checks roster completeness and score validity before submission.
+- A new database consistency trigger validates section/year/term/category alignment and requires the authenticated active teacher creator to hold the matching subject assignment.
+- The guarded submission RPC now requires one mark for every active student in the section and rejects out-of-section/inactive/non-student marks, incorrect mark authors, and scores outside the maximum. Assessment and marks transition together to submitted state.
+- Added pgTAP lifecycle/permission contract coverage and a static Part 3 contract checker wired into signed-in portal CI.
+
+### Still to verify before declaring the assessment workflow complete
+- Database test execution on CI, including migration reset on a clean database.
+- End-to-end teacher creation → draft entry → submission → authorized review → rejection feedback → correction → resubmission → approval.
+- Reviewer scope confirmation: verify the production role/permission matrix for the currently authorized academic leadership.
+- Regression for transferred students and section roster changes during assessment preparation.
+- Mobile and tablet assessment/mark-entry usability.
+
 ## Roadmap after Part 1
 
 1. **Part 1 — Foundation, assignment scope and permission audit:** complete the code audit, fix foundation defects, and establish CI contracts.
 2. **Part 2 — Dashboard and teaching workspace:** review real dashboard signals, section/student roster completeness, schedules and operational task visibility.
-3. **Part 3 — Assessments and marks:** verify lifecycle, validation, category/term alignment, drafts, submission, rejection, correction/resubmission, approval and publication boundaries.
+3. **Part 3 — Assessments and marks:** guardrails and tests added; lifecycle and reviewer E2E verification remains.
 4. **Part 4 — Questions and quizzes:** question format coverage, atomic draft creation, approval/rejection/resubmission and access control.
 5. **Part 5 — Homework:** teacher assignment, student submissions, attachment security, grading/feedback, returned work and overdue visibility.
 6. **Part 6 — Attendance:** homeroom-only, duplicate protection, date navigation, record locking, authorized corrections and parent notifications.
