@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { db } from '@/integrations/untypedClient';
 import { useUser } from './UserContext';
 import { toast } from 'sonner';
 import { useCommunityTerms } from '@/context/CommunityTermsContext';
@@ -327,15 +328,15 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
     let createdGroup: ChatGroup | null = null;
     await runWithCommunityTerms(async () => {
       try {
-        const { data, error } = await supabase.rpc('create_chat_group', {
+        const { data, error } = await db.rpc('create_chat_group', {
           p_name: name,
           p_description: description,
           p_group_type: type,
         });
         if (error) throw error;
         createdGroup = {
-          ...data,
-          group_type: data.group_type as ChatGroup['group_type'],
+          ...(data as unknown as ChatGroup),
+          group_type: (data as unknown as ChatGroup).group_type,
           member_count: 1
         };
         setGroups(prev => [createdGroup as ChatGroup, ...prev]);
@@ -352,7 +353,7 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
     if (!user?.id) return;
     await runWithCommunityTerms(async () => {
       try {
-        const { error } = await supabase.rpc('join_chat_group', { p_group_id: groupId });
+        const { error } = await db.rpc('join_chat_group', { p_group_id: groupId });
         if (error) throw error;
         await fetchGroups();
         toast.success('Joined group!');
@@ -370,7 +371,7 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
     if (!user?.id) return;
 
     try {
-      const { error } = await supabase.rpc('leave_chat_group', {
+      const { error } = await db.rpc('leave_chat_group', {
         p_group_id: groupId,
       });
 
@@ -392,7 +393,7 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
     if (!user?.id || !currentGroup || !content.trim()) return;
     await runWithCommunityTerms(async () => {
       try {
-        const { data: message, error } = await supabase.rpc('send_group_message', {
+        const { data: message, error } = await db.rpc('send_group_message', {
           p_group_id: currentGroup.id,
           p_content: content.trim(),
           p_message_type: 'text',
@@ -419,7 +420,7 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
     if (!user?.id) return;
     await runWithCommunityTerms(async () => {
       try {
-        const { error } = await supabase.rpc('add_chat_group_member', {
+        const { error } = await db.rpc('add_chat_group_member', {
           p_group_id: groupId,
           p_user_id: userId,
         });
