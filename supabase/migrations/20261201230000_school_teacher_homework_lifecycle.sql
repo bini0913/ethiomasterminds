@@ -204,6 +204,16 @@ BEGIN
   SELECT * INTO v_student FROM public.school_memberships
   WHERE id=NEW.student_membership_id AND school_id=NEW.school_id;
   IF v_homework.id IS NULL OR v_student.id IS NULL THEN RAISE EXCEPTION 'Homework and student must belong to the same school'; END IF;
+  IF NEW.attachment_path IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM storage.objects object_row
+    WHERE object_row.bucket_id='school-homework-attachments'
+      AND object_row.name=NEW.attachment_path
+      AND (storage.foldername(object_row.name))[1]=NEW.school_id::text
+      AND (storage.foldername(object_row.name))[2]=NEW.homework_id::text
+      AND (storage.foldername(object_row.name))[3]=NEW.student_membership_id::text
+  ) THEN
+    RAISE EXCEPTION 'Homework attachment must be a private file uploaded for this student and assignment';
+  END IF;
   v_actor := public.school_my_membership_id(NEW.school_id);
 
   IF TG_OP='INSERT' THEN
