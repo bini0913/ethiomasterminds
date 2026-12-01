@@ -95,6 +95,7 @@ Attendance history could select a submitted/locked session and the same lock sta
 
 ### Delivered teacher-side lifecycle
 - Homework create-and-submit now uses one guarded server RPC rather than separate client inserts and submit calls.
+- The workflow uses atomic server-side creation and resubmission to avoid partial assignment state.
 - Creation binds the authenticated teacher to an active membership and an exact subject/section assignment; title, instructions and maximum score are validated server-side.
 - Homework stores a maximum score (default 100, configurable up to 10000) used by grading and UI validation.
 - Draft and rejected homework can be edited and resubmitted through a guarded RPC. Details remain immutable outside that edit transition.
