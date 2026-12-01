@@ -753,9 +753,11 @@ export default function SchoolTeacherPortal() {
   );
 
   const openHomeworkAttachment = async (path: string) => {
+    const popup = window.open("about:blank", "_blank");
+    if (!popup) return toast.error("Allow pop-ups to view the private attachment.");
     const { data, error } = await db.storage.from("school-homework-attachments").createSignedUrl(path, 60);
-    if (error || !data?.signedUrl) return toast.error(error?.message || "Attachment is unavailable.");
-    window.open(data.signedUrl, "_blank", "noopener,noreferrer");
+    if (error || !data?.signedUrl) { popup.close(); return toast.error(error?.message || "Attachment is unavailable."); }
+    popup.location.href = data.signedUrl;
   };
 
   const renderHomework = () => (
