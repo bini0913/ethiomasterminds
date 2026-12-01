@@ -120,6 +120,7 @@ export default function LearnJourneyRoad({ topics }: { topics: Topic[] }) {
       // distinct published questions answered with 80% accuracy. Completion alone is not mastery.
       const mastered = lessonsDone && answeredCount >= 5 && accuracy >= 0.8;
       const needsReview = lessonsDone && answeredCount >= 5 && accuracy < 0.6;
+      const challengeCompleted = questionKeys.length > 0 && answeredCount >= questionKeys.length;
       const nodes: RoadNode[] = topicLessons.map((lesson) => {
         total++;
         const isDone = completedKeys.has(`${lesson.id}:${lesson.version}`);
@@ -138,7 +139,7 @@ export default function LearnJourneyRoad({ topics }: { topics: Topic[] }) {
           kind: "challenge",
           lesson: challengeLesson,
           topic,
-          state: mastered ? "mastered" : needsReview ? "review" : lessonsDone ? "available" : "locked",
+          state: mastered ? "mastered" : needsReview ? "review" : challengeCompleted ? "completed" : lessonsDone ? "available" : "locked",
           questionCount: challengeQuestionCount,
         });
       }
