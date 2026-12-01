@@ -1208,3 +1208,16 @@
 }
 .learn-node-active { animation: learn-road-pulse 2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .learn-node-active { animation: none; } }
+
+
+/* Learn subject landing and honest empty-curriculum roadmap. */
+.learn-subject-landing { min-width: 0; }
+.learn-subject-hero { box-shadow: 0 12px 36px hsl(var(--primary) / .06), 0 2px 8px hsl(var(--foreground) / .035); }
+.learn-subject-hero::after { content: ""; position: absolute; width: 19rem; height: 19rem; right: -8rem; top: -10rem; border: 2rem solid hsl(var(--primary) / .045); border-radius: 9999px; pointer-events: none; }
+.learn-subject-illustration { box-shadow: inset 0 1px 0 hsl(0 0% 100% / .4), 0 8px 24px hsl(var(--foreground) / .04); }
+.learn-empty-curriculum { border-color: hsl(var(--primary) / .16); box-shadow: 0 8px 28px hsl(var(--foreground) / .035); }
+.learn-empty-stage { min-width: 0; transition: border-color .18s ease, background-color .18s ease; }
+.learn-practice-history > summary { min-height: 3.5rem; }
+.learn-practice-history > summary:focus-visible { outline: 3px solid hsl(var(--ring)); outline-offset: 3px; border-radius: .9rem; }
+@media (max-width: 639px) { .learn-subject-hero { border-radius: 1.25rem; } .learn-subject-illustration { max-width: none; } }
+@media (prefers-reduced-motion: reduce) { .learn-empty-stage { transition: none; } }

@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
-  ArrowLeft, ArrowUpRight, BookOpen, BrainCircuit, GraduationCap,
-  LibraryBig, Loader2, Map, Sparkles, Target, CheckCircle2, Clock3,
+  ArrowLeft, ArrowUpRight, BookOpen, GraduationCap, Loader2, Map, CheckCircle2,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,6 +12,7 @@ import { getAcademicProfile, normalizeSubject, resolveAcademicGrade } from "@/li
 import { getUserTier } from "@/lib/getUserTier";
 import LearnJourneyRoad from "@/components/learn/LearnJourneyRoad";
 import LearnTodayPanel from "@/components/learn/LearnTodayPanel";
+import LearnSubjectLanding from "@/components/learn/LearnSubjectLanding";
 
 type PracticeRow = {
   subject: string;
@@ -58,13 +58,7 @@ const formatSubject = (value: string) => value.trim().toLowerCase() === "math"
   ? "Mathematics"
   : value.trim().replace(/\b\w/g, (letter) => letter.toUpperCase());
 
-const formatDate = (value: string | null) => {
-  if (!value) return "Practice date unavailable";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "Practice date unavailable"
-    : date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
-};
+
 
 export default function LearnPage() {
   const { user } = useUser();
@@ -296,44 +290,19 @@ export default function LearnPage() {
         </section>
       ) : (
         <>
-          <section className="grid gap-3 sm:grid-cols-3">
-            <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Topics practised</p><p className="mt-1 text-2xl font-extrabold tabular-nums">{activeSummary?.topicsPracticed || 0}</p></CardContent></Card>
-            <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Questions attempted</p><p className="mt-1 text-2xl font-extrabold tabular-nums">{activeSummary?.questionsAttempted || 0}</p></CardContent></Card>
-            <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Recorded accuracy</p><p className="mt-1 text-2xl font-extrabold tabular-nums">{activeSummary?.accuracy == null ? "—" : `${activeSummary.accuracy}%`}</p></CardContent></Card>
-          </section>
-
-          <section className="space-y-4">
-            <div className="flex items-center gap-2"><Map className="h-5 w-5 text-primary"/><div><h2 className="font-bold">Curriculum units</h2><p className="text-xs text-muted-foreground">Published units for your selected curriculum and grade.</p></div></div>
-            {subjectUnits.length ? <div className="grid gap-3 sm:grid-cols-2">{subjectUnits.map((unit) => <button key={unit.id} type="button" onClick={() => openUnit(unit.id)} className="learn-unit-card rounded-2xl border border-border bg-card p-4 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><div className="flex items-center justify-between gap-2"><Badge variant="outline">{unit.unit_code}</Badge><ArrowUpRight className="h-4 w-4 text-muted-foreground"/></div><h3 className="mt-3 font-bold">{unit.title}</h3><p className="mt-1 text-sm text-muted-foreground line-clamp-2">{unit.description || "Open the unit to review its objectives, topics and textbook reference."}</p><p className="mt-3 text-xs text-muted-foreground">{unit.topics?.length || 0} published topics</p></button>)}</div> : <Card><CardContent className="space-y-2 p-5"><h3 className="font-semibold">{curriculumAvailable ? "No published units for this subject yet" : "Curriculum content is being prepared"}</h3><p className="text-sm text-muted-foreground">{curriculumAvailable ? "This curriculum is connected, but no verified units for this subject and grade have been published yet." : "There is not yet a published curriculum for this profile. Units will appear only after their source has been checked and the content approved."}</p></CardContent></Card>}
-          </section>
-
-          <section className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
-            <div className="space-y-4">
-              <div className="flex items-center gap-2"><Clock3 className="h-5 w-5 text-primary"/><div><h2 className="font-bold">Your practice history</h2><p className="text-xs text-muted-foreground">Recorded activity, ordered from earlier to more recent practice dates.</p></div></div>
-              {activeTopics.length ? (
-                <div className="relative space-y-3 pl-7 before:absolute before:bottom-6 before:left-3 before:top-6 before:w-px before:bg-border">
-                  {activeTopics.map((topic, index) => (
-                    <Card key={`${topic.topic}-${index}`} className="relative">
-                      <span className="absolute -left-[1.85rem] top-5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-primary bg-background text-[10px] font-bold text-primary">{index + 1}</span>
-                      <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-                        <div className="min-w-0"><h3 className="font-semibold">{topic.topic}</h3><p className="mt-1 text-xs text-muted-foreground">{Number(topic.questions_attempted) || 0} questions attempted · Last practiced {formatDate(topic.last_practiced_at)}</p></div>
-                        <Badge variant="outline" className="w-fit">{Math.round(Number(topic.accuracy_percentage) || 0)}% recorded accuracy</Badge>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
-              ) : <Card><CardContent className="space-y-2 p-5"><h3 className="font-semibold">Your practice journey starts here</h3><p className="text-sm text-muted-foreground">No topic practice has been recorded for this subject yet. Start with a subject practice session.</p></CardContent></Card>}
-            </div>
-            <aside className="space-y-3">
-              <Card><CardContent className="space-y-3 p-4">
-                <div className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-primary"/><h3 className="font-bold">Keep learning</h3></div>
-                <p className="text-sm text-muted-foreground">Use the current practice tools while reviewed lessons and unit challenges are being prepared.</p>
-                <Button className="w-full" onClick={() => navigate(`/quiz?subject=${encodeURIComponent(activeSubject)}`)}><Target className="mr-2 h-4 w-4"/>Practice this subject</Button>
-                <Button variant="outline" className="w-full" onClick={() => navigate("/ai-tutor")}><BrainCircuit className="mr-2 h-4 w-4"/>Open AI Tutor</Button>
-                <Button variant="outline" className="w-full" onClick={() => navigate("/library")}><LibraryBig className="mr-2 h-4 w-4"/>Open Library</Button>
-              </CardContent></Card>
-            </aside>
-          </section>
+          <LearnTodayPanel />
+          <LearnSubjectLanding
+            subject={activeSubject}
+            topicsPracticed={activeSummary?.topicsPracticed || 0}
+            questionsAttempted={activeSummary?.questionsAttempted || 0}
+            accuracy={activeSummary?.accuracy ?? null}
+            units={subjectUnits}
+            practiceRows={activeTopics}
+            onOpenUnit={openUnit}
+            onPractice={() => navigate("/quiz?subject=" + encodeURIComponent(activeSubject))}
+            onOpenTutor={() => navigate("/ai-tutor")}
+            onOpenLibrary={() => navigate("/library")}
+          />
         </>
       )}
     </div>
