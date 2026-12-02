@@ -1,7 +1,7 @@
 import fs from "node:fs";
 
 const portal = fs.readFileSync("src/pages/SchoolTeacherPortal.tsx", "utf8");
-const migration = fs.readFileSync("supabase/migrations/20261202020000_school_teacher_behavior_part7.sql", "utf8");
+const migration = fs.readFileSync("supabase/migrations/20261202110000_school_teacher_behavior_part7.sql", "utf8");
 const test = fs.readFileSync("supabase/tests/school_teacher_behavior_part7.test.sql", "utf8");
 const workflow = fs.readFileSync(".github/workflows/portal-reliability-tests.yml", "utf8");
 const packageJson = JSON.parse(fs.readFileSync("package.json", "utf8"));
@@ -26,7 +26,7 @@ const checks = [
   ["PgTAP covers RLS, grants, guarded RPCs and audit", test.includes("plan(15)") && test.includes("authenticated users can only read follow-ups") && test.includes("behavior review and follow-up changes are audited transactionally")],
   ["Part 7 contract is registered in package scripts", packageJson.scripts["check:school-teacher-part7"] === "node scripts/check-school-teacher-part7.mjs"],
   ["Part 7 contract is included in portal reliability CI", workflow.includes("check:school-teacher-part7")],
-  ["Teacher roadmap documents Part 7 behavior support", docs.includes("Part 7 — behavior") && docs.includes("student support follow-ups")],
+  ["Teacher roadmap documents Part 7 behavior support", docs.includes("Part 7 — behavior") && docs.includes("student-support follow-ups")],
 ];
 
 const failures = checks.filter(([, ok]) => !ok).map(([name]) => name);
