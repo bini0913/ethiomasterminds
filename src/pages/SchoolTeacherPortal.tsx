@@ -498,36 +498,23 @@ export default function SchoolTeacherPortal() {
     event.preventDefault();
     const section = sections.find((item) => item.id === attendanceSectionId);
     if (!section || !homeroomSectionIds.includes(section.id)) return toast.error("Only your assigned homeroom section can record daily attendance.");
+    if (!attendanceDate || attendanceDate > new Date().toLocaleDateString("en-CA")) return toast.error("Choose a valid attendance date that is not in the future.");
     const students = assignedStudents.filter((student) => student.section_id === section.id);
     if (!students.length) return toast.error("No active students are enrolled in this section.");
-    const { data: existingSession, error: existingError } = await db.from("school_attendance_sessions")
-      .select("id,status,recorded_by_membership_id")
-      .eq("school_id", schoolId).eq("section_id", section.id).eq("attendance_date", attendanceDate)
-      .maybeSingle();
-    if (existingError) return toast.error(existingError.message);
-    if (existingSession && existingSession.status !== "open") return toast.error("Attendance has already been submitted or locked for this section and date.");
-    if (existingSession && existingSession.recorded_by_membership_id !== activeMembership?.id) return toast.error("This open attendance session was started by another homeroom teacher. Ask them to finish it before making changes.");
-    let sessionId = existingSession?.id;
-    if (!sessionId) {
-      const { data: sessionRow, error: sessionError } = await db.from("school_attendance_sessions").insert({
-        school_id: schoolId, section_id: section.id, attendance_date: attendanceDate,
-        recorded_by_membership_id: activeMembership?.id, status: "open",
-      }).select("id").single();
-      if (sessionError || !sessionRow) return toast.error(sessionError?.message || "Attendance session could not be created.");
-      sessionId = sessionRow.id;
-    }
-    const rows = students.map((student) => ({
-      school_id: schoolId, session_id: sessionId, student_membership_id: student.id,
-      recorded_by_membership_id: activeMembership?.id,
+    const records = students.map((student) => ({
+      student_membership_id: student.id,
       attendance_status: attendanceValues[student.id] || "present",
-      note: attendanceNotes[student.id] || null,
+      note: attendanceNotes[student.id]?.trim() || null,
     }));
-    const { error: recordsError } = await db.from("school_attendance_records").upsert(rows, { onConflict: "session_id,student_membership_id" });
-    if (recordsError) return toast.error("Attendance records could not be saved: " + recordsError.message);
-    const { error: submitError } = await db.from("school_attendance_sessions").update({ status: "submitted" }).eq("id", sessionId);
-    if (submitError) return toast.error(submitError.message);
-    toast.success("Attendance submitted. Parents of linked students will receive updates.");
-    setAttendanceValues({}); setAttendanceNotes({});
+    const { error } = await db.rpc("school_teacher_submit_attendance", {
+      p_section_id: section.id,
+      p_attendance_date: attendanceDate,
+      p_records: records,
+    });
+    if (error) return toast.error("Attendance could not be submitted: " + error.message);
+    toast.success("Attendance submitted. Linked parents have been notified.");
+    setAttendanceValues({});
+    setAttendanceNotes({});
     await load();
   };
 
@@ -809,7 +796,7 @@ export default function SchoolTeacherPortal() {
       <SchoolPageHeading title="Homeroom attendance" description="Daily attendance can only be recorded for sections where you are the assigned homeroom teacher." />
       <SchoolPanel title="Record daily attendance">
         {!homeroomSections.length ? <SchoolEmptyState title="No homeroom section assigned" description="You can record attendance after your Division Director assigns you as a homeroom teacher." /> : <form onSubmit={recordAttendance} className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2"><SchoolField label="Homeroom section"><select className={schoolSelectClass} value={attendanceSectionId} onChange={(event) => setAttendanceSectionId(event.target.value)}><option value="">Choose homeroom section</option>{homeroomSections.map((section) => <option key={section.id} value={section.id}>{sectionLabel(section.id)}</option>)}</select></SchoolField><SchoolField label="Attendance date"><input type="date" className={schoolInputClass} value={attendanceDate} onChange={(event) => setAttendanceDate(event.target.value)} /></SchoolField></div>
+          <div className="grid gap-3 sm:grid-cols-2"><SchoolField label="Homeroom section"><select className={schoolSelectClass} value={attendanceSectionId} onChange={(event) => setAttendanceSectionId(event.target.value)}><option value="">Choose homeroom section</option>{homeroomSections.map((section) => <option key={section.id} value={section.id}>{sectionLabel(section.id)}</option>)}</select></SchoolField><SchoolField label="Attendance date"><input type="date" className={schoolInputClass} max={new Date().toLocaleDateString("en-CA")} value={attendanceDate} onChange={(event) => setAttendanceDate(event.target.value)} /></SchoolField></div>
           {attendanceReadOnly && <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">This attendance session is {selectedAttendanceSession?.status === "open" ? "owned by another teacher" : selectedAttendanceSession?.status}. It is read-only.</div>}
           {assignedStudents.filter((student) => student.section_id === attendanceSectionId).map((student) => <div key={student.id} className="grid gap-2 rounded-md border border-slate-100 p-3 sm:grid-cols-[minmax(0,1fr)_160px_minmax(0,1fr)] sm:items-center"><p className="text-sm font-medium text-slate-800">{memberName(student.id)}</p><select className={schoolSelectClass} value={attendanceValues[student.id] || "present"} onChange={(event) => setAttendanceValues((current) => ({ ...current, [student.id]: event.target.value }))} disabled={attendanceReadOnly}><option value="present">Present</option><option value="absent">Absent</option><option value="late">Late</option><option value="excused">Excused</option></select><input className={schoolInputClass} placeholder="Optional note" value={attendanceNotes[student.id] || ""} onChange={(event) => setAttendanceNotes((current) => ({ ...current, [student.id]: event.target.value }))} disabled={attendanceReadOnly} /></div>)}
           <SchoolPrimaryButton type="submit" disabled={!attendanceSectionId || attendanceReadOnly}>Submit attendance</SchoolPrimaryButton>

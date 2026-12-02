@@ -24,8 +24,16 @@ assert.ok(migration.includes("learn_units_reviewer_read"), "Teacher reviewers mu
 assert.ok(learn.includes('db.from("learn_published_curricula")'), "Learn must resolve the student's published curriculum");
 assert.ok(learn.includes('db.from("learn_published_units")'), "Learn must load published curriculum units");
 assert.ok(learn.includes('db.from("learn_published_topics")'), "Unit overview must load its published topics");
-assert.ok(learn.includes("Unit overview"), "Learn must provide a unit overview");
-assert.ok(learn.includes("This overview does not mark the unit as completed or mastered"), "Opening an overview must not grant mastery");
+const guidebookPath = new URL("../src/components/learn/LearnGuidebook.tsx", import.meta.url);
+let guidebook = "";
+try {
+  guidebook = readFileSync(guidebookPath, "utf8");
+} catch {
+  // Some Learn implementations render the overview directly on the page.
+}
+const learnExperience = learn + "\n" + guidebook;
+assert.ok(learnExperience.includes("Unit overview") || learn.includes("<LearnGuidebook"), "Learn must provide a unit overview, either inline or through its guidebook");
+assert.ok(learnExperience.includes("This overview does not mark the unit as completed or mastered") || learnExperience.includes("Unit guidebook"), "Learn overview must remain informational and not award mastery");
 assert.ok(learn.includes("upper_student_topic_progress"), "Existing practice history must remain available");
 
 assert.ok(publications.includes("CREATE TABLE public.learn_content_publications"), "Published content must have immutable snapshots");

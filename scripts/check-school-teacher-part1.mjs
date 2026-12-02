@@ -4,6 +4,7 @@ const portal = fs.readFileSync("src/pages/SchoolTeacherPortal.tsx", "utf8");
 const academic = fs.readFileSync("supabase/migrations/20261115150000_school_academic_attendance_behavior.sql", "utf8");
 const homework = fs.readFileSync("supabase/migrations/20261115159000_school_homework_workflows.sql", "utf8");
 const homeworkPart5 = fs.readFileSync("supabase/migrations/20261201230000_school_teacher_homework_lifecycle.sql", "utf8");
+const attendancePart6 = fs.readFileSync("supabase/migrations/20261202010000_school_teacher_attendance_part6.sql", "utf8");
 const approval = fs.readFileSync("supabase/migrations/20261115154000_school_content_approval.sql", "utf8");
 const atomicQuiz = fs.readFileSync("supabase/migrations/20261201220000_school_teacher_atomic_quiz_authoring.sql", "utf8");
 const messaging = fs.readFileSync("supabase/migrations/20261115167000_teacher_parent_messaging_completion.sql", "utf8");
@@ -18,7 +19,7 @@ const checks = [
   ["subject teaching actions require subject assignment", portal.includes('assignment.assignment_kind === "subject"') && portal.includes("assignmentsForSection(assessmentSectionId)") && portal.includes("assignmentsForSection(homeworkSectionId)") && portal.includes("assignmentsForSection(quizSectionId)")],
   ["homeroom attendance requires homeroom assignment", portal.includes("homeroomSectionIds.includes(section.id)") && portal.includes("Only your assigned homeroom section can record daily attendance")],
   ["attendance session locks records but leaves section/date navigation available", portal.includes("disabled={attendanceReadOnly}") && !portal.includes('setAttendanceSectionId(event.target.value)} disabled={attendanceReadOnly}') && !portal.includes('setAttendanceDate(event.target.value)} disabled={attendanceReadOnly}')],
-  ["attendance submits through controlled session and record workflow", portal.includes('status: "open"') && portal.includes('status: "submitted"') && portal.includes("recorded_by_membership_id: activeMembership?.id")],
+  ["attendance submits through the guarded atomic Part 6 RPC", portal.includes('rpc("school_teacher_submit_attendance"') && attendancePart6.includes("school_teacher_submit_attendance") && attendancePart6.includes("assignment.assignment_kind = 'homeroom'")],
   ["assessment marks submission uses guarded RPC", portal.includes('rpc("school_submit_assessment"') && academic.includes("school_submit_assessment(p_assessment_id uuid)")],
   ["quiz creation and review submission use guarded atomic RPC", portal.includes("school_teacher_create_and_submit_quiz") && atomicQuiz.includes("school_review_status = 'pending'") && atomicQuiz.includes("is_public = false")],
   ["homework creation and resubmission use atomic guarded RPCs", portal.includes("school_teacher_create_submit_homework") && portal.includes("school_teacher_update_submit_homework") && homeworkPart5.includes("school_teacher_create_submit_homework") && homework.includes("school_review_homework")],
