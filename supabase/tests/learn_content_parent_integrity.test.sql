@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(7);
+SELECT plan(8);
 
 SELECT ok(
   to_regprocedure('public.learn_validate_content_parent_scope()') IS NOT NULL,
@@ -34,6 +34,11 @@ SELECT ok(
   position('created_by' IN lower(pg_get_functiondef('public.learn_validate_content_parent_scope()'::regprocedure))) > 0
   AND position('auth.uid()' IN lower(pg_get_functiondef('public.learn_validate_content_parent_scope()'::regprocedure))) > 0,
   'teacher-created child content is restricted to the teacher own active parent draft'
+);
+SELECT ok(
+  position('curriculum.status' IN lower(pg_get_functiondef('public.learn_validate_content_parent_scope()'::regprocedure))) > 0
+  AND position('unit.status' IN lower(pg_get_functiondef('public.learn_validate_content_parent_scope()'::regprocedure))) > 0,
+  'topic and lesson creation also validate the full ancestor curriculum and unit chain'
 );
 SELECT ok(
   position('set search_path' IN lower(pg_get_functiondef('public.learn_validate_content_parent_scope()'::regprocedure))) > 0
