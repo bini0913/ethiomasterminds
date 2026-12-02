@@ -18,7 +18,7 @@ INSERT INTO public.user_roles (user_id, role) VALUES
   ('a1000000-0000-4000-8000-000000000003', 'teacher'),
   ('a1000000-0000-4000-8000-000000000004', 'student');
 
-SELECT plan(15);
+SELECT plan(19);
 
 -- Administrator creates and publishes a curriculum only after independent teacher approval.
 SET LOCAL ROLE authenticated;
@@ -94,6 +94,17 @@ INSERT INTO public.learn_lessons (
 UPDATE public.learn_lessons SET status = 'in_review' WHERE id = 'b4000000-0000-4000-8000-000000000001';
 
 SELECT throws_ok(
+  $UPDATE public.learn_lessons SET status = 'approved' WHERE id = 'b4000000-0000-4000-8000-000000000001'$,
+  '42501', 'new row violates row-level security policy for table "learn_lessons"',
+  'author teacher cannot directly approve their own lesson'
+);
+SELECT throws_ok(
+  $UPDATE public.learn_lessons SET status = 'published' WHERE id = 'b4000000-0000-4000-8000-000000000001'$,
+  '42501', 'new row violates row-level security policy for table "learn_lessons"',
+  'author teacher cannot directly publish their own lesson'
+);
+
+SELECT throws_ok(
   $$INSERT INTO public.learn_content_reviews (entity_type, entity_id, reviewed_version, decision, review_note)
     SELECT 'lesson', id, version, 'approved', 'Self-review must fail.'
     FROM public.learn_lessons WHERE id = 'b4000000-0000-4000-8000-000000000001'$$,
@@ -108,6 +119,11 @@ INSERT INTO public.learn_content_reviews (entity_type, entity_id, reviewed_versi
 SELECT 'lesson', id, version, 'approved', 'Lesson accuracy, source and question answer key checked.'
 FROM public.learn_lessons WHERE id = 'b4000000-0000-4000-8000-000000000001';
 
+-- Reviewers can record a decision but cannot perform administrator publication transitions.
+UPDATE public.learn_lessons SET status = 'approved' WHERE id = 'b4000000-0000-4000-8000-000000000001';
+UPDATE public.learn_lessons SET status = 'published' WHERE id = 'b4000000-0000-4000-8000-000000000001';
+SELECT is((SELECT status FROM public.learn_lessons WHERE id = 'b4000000-0000-4000-8000-000000000001'), 'in_review', 'reviewer cannot directly approve or publish content');
+
 SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000001', true);
 SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
 UPDATE public.learn_lessons SET status = 'approved' WHERE id = 'b4000000-0000-4000-8000-000000000001';
@@ -116,6 +132,12 @@ UPDATE public.learn_lessons SET status = 'published' WHERE id = 'b4000000-0000-4
 -- Student sees the published snapshot, not the raw draft/review/revision tables.
 SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000004', true);
 SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000004","role":"authenticated"}', true);
+SELECT throws_ok(
+  $INSERT INTO public.learn_curricula (code, name, grade_levels, status)
+    VALUES ('student-forbidden', 'Student Forbidden', ARRAY[9], 'draft')$,
+  '42501', 'new row violates row-level security policy for table "learn_curricula"',
+  'student cannot create curriculum content'
+);
 SELECT is((SELECT count(*)::integer FROM public.learn_published_lessons WHERE id = 'b4000000-0000-4000-8000-000000000001'), 1, 'student can read the published lesson snapshot');
 SELECT is((SELECT count(*)::integer FROM public.learn_content_reviews), 0, 'student cannot read internal review records');
 SELECT is((SELECT count(*)::integer FROM public.learn_content_revisions), 0, 'student cannot read internal revision history');
