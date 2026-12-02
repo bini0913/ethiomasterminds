@@ -34,6 +34,36 @@ DECLARE
   v_student public.school_memberships%ROWTYPE;
   v_recorder public.school_memberships%ROWTYPE;
 BEGIN
+  -- Preserve the existing appointed-leader correction pathway. The trigger
+  -- independently rechecks the active leader's exact attendance permission
+  -- and grade/section/student scope instead of trusting the RPC flag alone.
+  IF TG_OP = 'UPDATE'
+     AND current_setting('app.school_attendance_leadership_review', true) = 'true' THEN
+    SELECT * INTO v_session FROM public.school_attendance_sessions WHERE id = NEW.session_id;
+    SELECT * INTO v_student FROM public.school_memberships WHERE id = NEW.student_membership_id;
+    IF ROW(NEW.school_id, NEW.session_id, NEW.student_membership_id, NEW.recorded_by_membership_id, NEW.created_at)
+       IS DISTINCT FROM ROW(OLD.school_id, OLD.session_id, OLD.student_membership_id, OLD.recorded_by_membership_id, OLD.created_at) THEN
+      RAISE EXCEPTION 'Attendance record identity fields are immutable';
+    END IF;
+    IF v_session.id IS NULL OR v_student.id IS NULL
+       OR v_session.school_id <> NEW.school_id
+       OR v_student.school_id <> NEW.school_id
+       OR v_student.section_id <> v_session.section_id
+       OR NEW.attendance_status IS NULL
+       OR NEW.attendance_status NOT IN ('present','absent','late','excused')
+       OR NOT public.school_leadership_has_permission(
+         NEW.school_id, 'review_attendance',
+         (SELECT section.grade_label FROM public.school_sections section
+          WHERE section.id = v_session.section_id AND section.school_id = v_session.school_id),
+         NEW.student_membership_id, v_session.section_id
+       ) THEN
+      RAISE EXCEPTION 'An appointed school leader with attendance review permission is required';
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  -- This separate bypass is limited to the manager/administrator correction
+  -- RPC, which validates the actor and records an immutable audit entry.
   IF current_setting('app.school_attendance_correction', true) = 'true'
      AND (public._is_extreme_admin() OR public.is_school_manager_or_admin(NEW.school_id)) THEN
     RETURN NEW;
