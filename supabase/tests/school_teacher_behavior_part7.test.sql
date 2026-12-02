@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(14);
+select plan(15);
 
 select has_table('public', 'school_behavior_followups', 'private behavior follow-up records exist');
 select has_table('public', 'school_behavior_followup_history', 'follow-up audit history exists');
