@@ -903,9 +903,9 @@ export default function SchoolTeacherPortal() {
       <div className="space-y-5">
         <SchoolPageHeading title="Textbooks, notes & resources" description="Upload PDF learning materials for your assigned subjects and sections. Students and linked parents can access school resources only after authorized approval." />
         <div className="grid gap-3 sm:grid-cols-3">
-          <SchoolMetric label="Awaiting review" value={pendingCount} />
-          <SchoolMetric label="Approved resources" value={approvedCount} />
-          <SchoolMetric label="Returned for correction" value={rejectedCount} />
+          <SchoolMetric label="Awaiting review" value={pendingCount} icon={RefreshCw} />
+          <SchoolMetric label="Approved resources" value={approvedCount} icon={Check} />
+          <SchoolMetric label="Returned for correction" value={rejectedCount} icon={FileText} />
         </div>
         <SchoolPanel title={editingBookId ? "Correct and resubmit resource" : "Upload learning resource"}>
           <form onSubmit={uploadLibraryBook} className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
