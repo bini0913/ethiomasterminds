@@ -83,7 +83,10 @@ BEGIN
   IF p_attendance_date IS NULL OR p_attendance_date > current_date THEN
     RAISE EXCEPTION 'Attendance date cannot be in the future';
   END IF;
-  IF jsonb_typeof(p_records) <> 'array' OR jsonb_array_length(p_records) = 0 THEN
+  IF jsonb_typeof(p_records) IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'Attendance must include the complete active student roster';
+  END IF;
+  IF jsonb_array_length(p_records) = 0 THEN
     RAISE EXCEPTION 'Attendance must include the complete active student roster';
   END IF;
 
