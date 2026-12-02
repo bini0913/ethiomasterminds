@@ -77,8 +77,8 @@ export default function LearnTodayPanel() {
       <div className="mt-3 flex items-center justify-between gap-2">
         <p className="text-xs leading-5 text-muted-foreground">{today >= dailyGoal ? "Daily goal reached — well done." : `${dailyGoal - today} more lesson${dailyGoal - today === 1 ? "" : "s"} to reach your goal`}</p>
         <div className="flex shrink-0 items-center gap-1">
-          <button type="button" aria-label="Decrease daily lesson goal" disabled={dailyGoal <= MIN_DAILY_LESSON_GOAL} onClick={() => updateDailyGoal(dailyGoal - 1)} className="grid h-8 w-8 place-items-center rounded-full border border-border bg-background text-muted-foreground transition hover:border-primary hover:text-primary disabled:opacity-35"><Minus className="h-3.5 w-3.5" /></button>
-          <button type="button" aria-label="Increase daily lesson goal" disabled={dailyGoal >= MAX_DAILY_LESSON_GOAL} onClick={() => updateDailyGoal(dailyGoal + 1)} className="grid h-8 w-8 place-items-center rounded-full border border-border bg-background text-muted-foreground transition hover:border-primary hover:text-primary disabled:opacity-35"><Plus className="h-3.5 w-3.5" /></button>
+          <Button variant="ghost" size="icon" aria-label="Decrease daily lesson goal" disabled={dailyGoal <= MIN_DAILY_LESSON_GOAL} onClick={() => updateDailyGoal(dailyGoal - 1)} className="grid h-8 w-8 place-items-center rounded-full border border-border bg-background text-muted-foreground transition hover:border-primary hover:text-primary disabled:opacity-35"><Minus className="h-3.5 w-3.5" /></Button>
+          <Button variant="ghost" size="icon" aria-label="Increase daily lesson goal" disabled={dailyGoal >= MAX_DAILY_LESSON_GOAL} onClick={() => updateDailyGoal(dailyGoal + 1)} className="grid h-8 w-8 place-items-center rounded-full border border-border bg-background text-muted-foreground transition hover:border-primary hover:text-primary disabled:opacity-35"><Plus className="h-3.5 w-3.5" /></Button>
         </div>
       </div>
       <p className="mt-1 text-[10px] text-muted-foreground">Personal goal · 1–10 lessons · saved on this device</p>

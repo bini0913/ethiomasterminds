@@ -1,3 +1,4 @@
+import { db } from "@/integrations/untypedClient";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchFollowerCounts, fetchLeaderboardUsers } from "@/lib/leaderboardApi";
 
@@ -32,7 +33,7 @@ export const prefetchProfileBundle = async (userId: string) => {
         .select("id,name,username,avatar,avatar_config,level,xp,grade,created_at")
         .eq("id", userId)
         .maybeSingle(),
-      supabase.rpc("get_user_stats", { _user_id: userId }),
+      db.rpc("get_user_stats", { _user_id: userId }),
     ]);
 
     const payload = {

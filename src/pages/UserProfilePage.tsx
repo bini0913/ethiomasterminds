@@ -1,3 +1,4 @@
+import { db } from "@/integrations/untypedClient";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -339,7 +340,7 @@ const UserProfilePage = () => {
 
       const [statsRes, analyticsRes, recentResultsRes, userAchievementsRes, achievementHistoryRes, seasonResultsRes, userTitlesRes, privacyRes, allStoreItemsRes, profileRes] = await Promise.all([
         isOwnProfile
-          ? supabase.rpc("get_user_stats", { _user_id: userId })
+          ? db.rpc("get_user_stats", { _user_id: userId })
           : Promise.resolve({ data: null, error: null }),
         supabase.from("analytics").select("strong_topics,weak_topics").eq("user_id", userId),
         supabase

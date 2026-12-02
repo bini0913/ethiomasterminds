@@ -1,3 +1,4 @@
+import { db } from "@/integrations/untypedClient";
 import React, { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -251,7 +252,7 @@ const QuizView: React.FC<QuizViewProps> = ({ quiz, onComplete, onExit, allowXP =
             p_avg_time: avgTime
           }),
           supabase.rpc('update_user_streak', { p_user_id: user!.id }),
-          supabase.rpc('check_achievements', { _user_id: user!.id })
+          db.rpc('check_achievements', { _user_id: user?.id })
         ]);
         followUpResults.forEach((result) => {
           if (result.error) console.warn("A secondary quiz analytics update failed:", result.error);

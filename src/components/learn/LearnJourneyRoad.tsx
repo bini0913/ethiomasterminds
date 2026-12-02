@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { BookOpen, Check, ChevronDown, ChevronUp, Clock3, Crown, Loader2, LockKeyhole, RotateCcw, Sparkles, Star, Swords, Target, X } from "lucide-react";
+import { BookOpen, Check, ChevronDown, ChevronUp, Clock3, Crown, Loader2, LockKeyhole, RotateCcw, Navigation, Star, Swords, Target, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useUser } from "@/context/UserContext";
 import { db } from "@/integrations/untypedClient";
 
@@ -15,7 +16,7 @@ type NodeState = "locked" | "available" | "active" | "completed" | "mastered" | 
 type RoadNode = { key: string; kind: "lesson" | "challenge"; lesson: Lesson; topic: Topic; state: NodeState; questionCount: number };
 type TopicSection = { topic: Topic; nodes: RoadNode[]; mastered: boolean; needsReview: boolean; lessonCount: number; answeredCount: number; accuracy: number };
 
-const NODE_STEP = 116;
+const NODE_STEP = 136;
 const ROAD_WIDTH = 320;
 const ROAD_CENTER = ROAD_WIDTH / 2;
 const ROAD_SWING = 76;
@@ -34,7 +35,7 @@ function nodeX(index: number) { return ROAD_CENTER + Math.sin(index * 0.92) * RO
 function roadPath(count: number) {
   if (count < 2) return "";
   return Array.from({ length: count - 1 }, (_, index) => {
-    const x1 = nodeX(index); const x2 = nodeX(index + 1); const y1 = 54 + index * NODE_STEP; const y2 = 54 + (index + 1) * NODE_STEP; const curve = NODE_STEP * 0.48;
+    const x1 = nodeX(index); const x2 = nodeX(index + 1); const y1 = 72 + index * NODE_STEP; const y2 = 72 + (index + 1) * NODE_STEP; const curve = NODE_STEP * 0.48;
     return index === 0 ? `M ${x1} ${y1} C ${x1} ${y1 + curve}, ${x2} ${y2 - curve}, ${x2} ${y2}` : `C ${x1} ${y1 + curve}, ${x2} ${y2 - curve}, ${x2} ${y2}`;
   }).join(" ");
 }
@@ -118,13 +119,104 @@ export default function LearnJourneyRoad({ topics }: { topics: Topic[] }) {
   if (loading) return <div className="flex items-center gap-2 rounded-2xl border border-border bg-card px-4 py-5 text-sm text-muted-foreground" role="status"><Loader2 className="h-4 w-4 animate-spin" />Building your learning road…</div>;
   if (loadError) return <Card><CardContent className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between"><p className="text-sm text-muted-foreground">Your learning road could not be loaded. Your saved progress has not been changed.</p><Button variant="outline" onClick={() => setReloadKey((value) => value + 1)}>Try again</Button></CardContent></Card>;
   if (!topics.length) return <Card><CardContent className="p-5 text-sm text-muted-foreground">Topics will appear here when they are published.</CardContent></Card>;
-  const percent = totals.total ? Math.round((totals.completed / totals.total) * 100) : 0; const openNode = (node: RoadNode) => navigate(node.kind === "challenge" ? `/learn/lesson/${node.lesson.id}?mode=challenge&topicId=${node.topic.id}` : `/learn/lesson/${node.lesson.id}`); const nextLabel = nextNode?.state === "review" ? "Review topic" : nextNode?.state === "active" ? "Continue learning" : "Start learning";
+  const percent = totals.total ? Math.round((totals.completed / totals.total) * 100) : 0;
+  const openNode = (node: RoadNode) => navigate(node.kind === "challenge" ? `/learn/lesson/${node.lesson.id}?mode=challenge&topicId=${node.topic.id}` : `/learn/lesson/${node.lesson.id}`);
+  const jumpToTopic = (topicId: string) => {
+    setOpenTopic(topicId);
+    setOpenKey(null);
+    requestAnimationFrame(() => document.getElementById(`learn-topic-${topicId}`)?.scrollIntoView({ behavior: reduceMotion ? "instant" : "smooth", block: "start" }));
+  };
+  const jumpToCurrent = () => { if (nextNode) jumpToTopic(nextNode.topic.id); };
 
-  return <section className="learn-journey space-y-5" aria-label="Your learning road">
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
-      <Card className="overflow-hidden border-primary/15 bg-gradient-to-br from-primary/[0.12] via-card to-card shadow-sm"><CardContent className="p-5 sm:p-6"><div className="flex items-start justify-between gap-4"><div><p className="text-[11px] font-extrabold uppercase tracking-[.16em] text-primary">Your subject roadmap</p><h3 className="mt-1 text-xl font-extrabold tracking-tight">Keep building your understanding</h3><p className="mt-1 text-sm leading-5 text-muted-foreground">Follow the road one focused lesson at a time.</p></div><div className="relative h-16 w-16 shrink-0" aria-label={`${percent}% of lessons completed`}><svg viewBox="0 0 36 36" className="h-16 w-16 -rotate-90" aria-hidden="true"><circle cx="18" cy="18" r="15.5" fill="none" className="stroke-muted" strokeWidth="3.5"/><motion.circle cx="18" cy="18" r="15.5" fill="none" className="stroke-primary" strokeWidth="3.5" strokeLinecap="round" strokeDasharray="97.4" initial={reduceMotion ? false : { strokeDashoffset: 97.4 }} animate={{ strokeDashoffset: 97.4 - (percent / 100) * 97.4 }} transition={{ duration: reduceMotion ? 0 : .75, ease: "easeOut" }}/></svg><span className="absolute inset-0 flex items-center justify-center text-xs font-extrabold tabular-nums">{percent}%</span></div></div><div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-semibold text-muted-foreground"><span className="inline-flex items-center gap-1.5"><BookOpen className="h-4 w-4 text-primary" />{totals.completed} of {totals.total} lessons complete</span><span className="inline-flex items-center gap-1.5"><Target className="h-4 w-4 text-primary" />{sections.filter((section) => section.mastered).length} topics mastered</span></div>{nextNode && <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-primary/15 bg-background/70 p-3.5 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><p className="text-[10px] font-extrabold uppercase tracking-[.14em] text-primary">Recommended next</p><p className="mt-1 truncate font-bold">{nextNode.lesson.title}</p><p className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground"><Clock3 className="h-3.5 w-3.5" />{nextNode.lesson.estimated_minutes || "Short"} {nextNode.lesson.estimated_minutes ? "min" : "lesson"} · {nextNode.state === "review" ? "review recommended" : "keeps your road moving"}</p></div><Button className="min-h-11 shrink-0 font-bold" onClick={() => openNode(nextNode)}>{nextLabel}</Button></div>}</CardContent></Card>
-      <Card className="border-border bg-card"><CardContent className="p-5"><div className="flex items-center justify-between gap-3"><div><p className="text-[11px] font-extrabold uppercase tracking-[.14em] text-muted-foreground">Road legend</p><p className="mt-1 font-bold">Learn what each state means</p></div><Sparkles className="h-5 w-5 text-primary" /></div><div className="mt-4 space-y-2.5 text-xs font-medium text-muted-foreground"><span className="flex items-center gap-2"><span className="h-3 w-3 rounded-full bg-primary" />Completed / current</span><span className="flex items-center gap-2"><span className="h-3 w-3 rounded-full border-2 border-primary bg-card" />Available</span><span className="flex items-center gap-2"><span className="h-3 w-3 rounded-full bg-destructive" />Review recommended</span><span className="flex items-center gap-2"><span className="h-3 w-3 rounded-full bg-accent" />Mastered / challenge</span></div></CardContent></Card>
+  return <section className="learn-journey space-y-6" aria-label="Your learning road">
+    <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-5">
+      <div>
+        <p className="text-xs font-bold uppercase text-primary">Your learning road</p>
+        <h2 className="mt-1 text-xl font-extrabold">One lesson at a time</h2>
+        <p className="mt-2 text-sm text-muted-foreground">{totals.completed} of {totals.total} lessons complete · {percent}%</p>
+      </div>
+      {nextNode && <Button variant="outline" onClick={jumpToCurrent}><Navigation />Jump to current</Button>}
+      <div className="h-2 w-full overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Unit lesson completion" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
+        <motion.div className="h-full rounded-full bg-primary" initial={false} animate={{ width: `${percent}%` }} transition={{ duration: reduceMotion ? 0 : .4 }} />
+      </div>
+    </header>
+    <div className="grid items-start gap-8 md:grid-cols-[minmax(0,1fr)_220px] lg:grid-cols-[minmax(0,1fr)_260px]">
+      <div className="min-w-0 space-y-6">
+        {sections.map((section) => {
+          const lessonNodes = section.nodes.filter((node) => node.kind === "lesson");
+          const doneCount = lessonNodes.filter((node) => ["completed", "mastered", "review"].includes(node.state)).length;
+          const expanded = openTopic === section.topic.id;
+          const pathHeight = Math.max(160, (section.nodes.length - 1) * NODE_STEP + 164);
+          const d = roadPath(section.nodes.length);
+          return <article key={section.topic.id} id={`learn-topic-${section.topic.id}`} className="learn-path-topic scroll-mt-28">
+            <Button variant="ghost" onClick={() => setOpenTopic(expanded ? null : section.topic.id)} aria-expanded={expanded} aria-controls={`learn-topic-body-${section.topic.id}`} className={`h-auto w-full justify-between whitespace-normal rounded-lg p-4 text-left sm:p-5 ${section.mastered ? "bg-success/10 text-success hover:bg-success/15" : "bg-primary text-primary-foreground hover:bg-primary-hover"}`}>
+              <span className="min-w-0">
+                <span className="block text-xs font-bold uppercase opacity-80">Topic {section.topic.sequence_number} · {doneCount}/{section.lessonCount} lessons</span>
+                <span className="mt-1 block text-lg font-extrabold leading-snug">{section.topic.title}</span>
+                {section.mastered && <span className="mt-2 flex items-center gap-1 text-xs"><Crown />Mastered</span>}
+              </span>
+              {expanded ? <ChevronUp className="shrink-0" /> : <ChevronDown className="shrink-0" />}
+            </Button>
+            <AnimatePresence initial={false}>{expanded && <motion.div id={`learn-topic-body-${section.topic.id}`} initial={reduceMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduceMotion ? 0 : .2 }}>
+              {section.topic.description && <p className="px-4 pt-4 text-sm leading-6 text-muted-foreground">{section.topic.description}</p>}
+              {!section.lessonCount ? <p className="py-8 text-center text-sm text-muted-foreground">Lessons will appear here when they are published.</p> :
+                <div className="learn-road-canvas relative mx-auto w-full max-w-[360px]" style={{ height: pathHeight }}>
+                  <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox={`0 0 ${ROAD_WIDTH} ${pathHeight}`} preserveAspectRatio="none" aria-hidden="true">
+                    <path d={d} fill="none" className="stroke-muted" strokeWidth="12" strokeLinecap="round" />
+                    {section.nodes.slice(0, -1).map((node, index) => {
+                      const next = section.nodes[index + 1];
+                      const earned = ["completed", "mastered", "review"].includes(node.state) && next && ["completed", "mastered", "review"].includes(next.state);
+                      const y = 72 + index * NODE_STEP;
+                      return earned ? <motion.path key={node.key} d={`M ${nodeX(index)} ${y} C ${nodeX(index)} ${y + NODE_STEP * .48}, ${nodeX(index + 1)} ${y + NODE_STEP * .52}, ${nodeX(index + 1)} ${y + NODE_STEP}`} fill="none" className="stroke-primary" strokeWidth="7" strokeLinecap="round" initial={false} animate={{ opacity: 1 }} /> : null;
+                    })}
+                  </svg>
+                  <ol className="relative m-0 h-full list-none p-0" aria-label={`Lessons in ${section.topic.title}`}>
+                    {section.nodes.map((node, index) => {
+                      const isOpen = openKey === node.key;
+                      return <li key={node.key} className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: `${nodeX(index) / ROAD_WIDTH * 100}%`, top: 72 + index * NODE_STEP }}>
+                        <Popover open={isOpen} onOpenChange={(open) => setOpenKey(open ? node.key : null)}>
+                          <PopoverTrigger asChild>
+                            <Button variant="ghost" aria-label={`${node.kind === "challenge" ? "Topic challenge" : node.lesson.title} — ${stateLabel[node.state]}`} className={`learn-path-node relative grid h-[68px] w-[68px] place-items-center rounded-full border-4 p-0 ${stateStyle[node.state]} ${node.state === "active" && !reduceMotion ? "learn-node-active" : ""}`}>
+                              <NodeIcon node={node} />
+                              {node.state === "active" && <span className="absolute -top-10 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md border border-primary/30 bg-card px-2 py-1 text-[10px] font-extrabold uppercase text-primary">Start here</span>}
+                            </Button>
+                          </PopoverTrigger>
+                          <PopoverContent role="group" aria-label={`${node.lesson.title} details`} side="bottom" sideOffset={14} collisionPadding={16} className="w-[min(17rem,calc(100vw-5rem))] rounded-lg border-2 p-4">
+                            <div className="flex items-start justify-between gap-2">
+                              <div><p className="text-xs font-bold text-primary">{stateLabel[node.state]}</p><h4 className="mt-1 font-extrabold leading-snug">{node.kind === "challenge" ? `${section.topic.title} · Topic challenge` : node.lesson.title}</h4></div>
+                              <Button variant="ghost" size="icon" className="h-8 min-h-8 w-8 shrink-0" aria-label="Close details" onClick={() => setOpenKey(null)}><X /></Button>
+                            </div>
+                            <p className="mt-3 flex items-center gap-2 text-xs text-muted-foreground"><Clock3 />{node.kind === "challenge" ? `${node.questionCount} questions across this topic` : `${node.lesson.estimated_minutes || "Short"} ${node.lesson.estimated_minutes ? "min" : "lesson"} · ${node.questionCount} questions`}</p>
+                            {section.topic.source_reference && <p className="mt-2 text-xs text-muted-foreground">{section.topic.source_reference}</p>}
+                            {node.state === "locked" ? <p className="mt-4 flex gap-2 text-sm text-muted-foreground"><LockKeyhole className="h-4 w-4 shrink-0" />Complete this topic's lessons to unlock the challenge.</p> : <Button className="mt-4 w-full font-bold" onClick={() => openNode(node)}>{node.kind === "challenge" ? "Start challenge" : ["completed", "mastered", "review"].includes(node.state) ? "Review lesson" : "Start lesson"}</Button>}
+                          </PopoverContent>
+                        </Popover>
+                        <span className="pointer-events-none absolute left-1/2 top-full mt-3 w-36 -translate-x-1/2 text-center text-xs font-semibold leading-4 text-muted-foreground">{node.kind === "challenge" ? "Topic challenge" : `Lesson ${index + 1}`}</span>
+                      </li>;
+                    })}
+                  </ol>
+                </div>}
+              {section.answeredCount > 0 && <p className="pb-4 text-center text-xs text-muted-foreground">{Math.round(section.accuracy * 100)}% topic practice accuracy</p>}
+            </motion.div>}</AnimatePresence>
+          </article>;
+        })}
+      </div>
+      <aside className="space-y-6 md:sticky md:top-28">
+        {nextNode && <section className="space-y-3 border-b border-border pb-6">
+          <p className="text-xs font-bold uppercase text-primary">{nextNode.state === "review" ? "Recommended review" : "Up next"}</p>
+          <h3 className="text-lg font-bold leading-snug">{nextNode.lesson.title}</h3>
+          <p className="text-sm text-muted-foreground">{nextNode.topic.title}</p>
+          <Button className="w-full" onClick={() => openNode(nextNode)}>{nextNode.state === "review" ? <RotateCcw /> : <BookOpen />}{nextNode.state === "review" ? "Review topic" : "Continue learning"}</Button>
+        </section>}
+        <nav aria-label="Unit topics" className="space-y-2">
+          <h3 className="mb-3 text-xs font-bold uppercase text-muted-foreground">In this unit</h3>
+          {sections.map((section) => <Button key={section.topic.id} variant="ghost" className={`h-auto w-full justify-start whitespace-normal p-3 text-left ${openTopic === section.topic.id ? "bg-primary/10 text-primary" : "text-muted-foreground"}`} onClick={() => jumpToTopic(section.topic.id)}>
+            {section.mastered ? <Crown /> : <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-border text-xs">{section.topic.sequence_number}</span>}
+            <span className="min-w-0">{section.topic.title}</span>
+          </Button>)}
+        </nav>
+        <p className="flex items-center gap-2 border-t border-border pt-4 text-xs text-muted-foreground"><Target className="h-4 w-4" />{sections.filter((section) => section.mastered).length} topics mastered</p>
+      </aside>
     </div>
-    <div className="space-y-4">{sections.map((section) => { const lessonNodes = section.nodes.filter((node) => node.kind === "lesson"); const doneCount = lessonNodes.filter((node) => ["completed", "mastered", "review"].includes(node.state)).length; const expanded = openTopic === section.topic.id; const pathHeight = Math.max(104, (section.nodes.length - 1) * NODE_STEP + 108); const d = roadPath(section.nodes.length); const pathProgress = section.nodes.length > 1 ? Math.min(1, doneCount / Math.max(1, lessonNodes.length)) : 0; return <article key={section.topic.id} className={`relative rounded-3xl border border-border bg-card shadow-sm ${expanded ? "z-20" : "z-0"}`}><button type="button" onClick={() => setOpenTopic(expanded ? null : section.topic.id)} aria-expanded={expanded} className={`w-full rounded-t-3xl p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-5 ${section.mastered ? "bg-accent/75 text-accent-foreground" : "bg-primary text-primary-foreground"}`}><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-[10px] font-extrabold uppercase tracking-[.16em] opacity-80">Topic {section.topic.sequence_number}{section.mastered ? " · Mastered" : section.needsReview ? " · Review recommended" : ""}</p><h3 className="mt-1 text-lg font-extrabold leading-tight sm:text-xl">{section.topic.title}</h3>{section.topic.description && <p className="mt-1.5 max-w-2xl text-sm leading-5 opacity-85">{section.topic.description}</p>}</div><span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white/15">{expanded ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}</span></div><div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-semibold"><span>{doneCount}/{section.lessonCount} lessons</span>{section.answeredCount > 0 && <span>{Math.round(section.accuracy * 100)}% practice accuracy</span>}{section.mastered && <span className="inline-flex items-center gap-1"><Crown className="h-3.5 w-3.5" />Mastered</span>}</div></button><AnimatePresence initial={false}>{expanded && <motion.div initial={reduceMotion ? false : { height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={reduceMotion ? undefined : { height: 0, opacity: 0 }} transition={{ duration: reduceMotion ? 0 : .25 }}>{section.lessonCount === 0 ? <div className="p-6 text-center text-sm text-muted-foreground">Lessons will appear here when they are published.</div> : <div className="learn-road-canvas relative mx-auto w-full max-w-[420px] px-3 py-5 sm:px-6" style={{ height: pathHeight + 44 }}><svg className="pointer-events-none absolute inset-x-0 top-0 h-full w-full overflow-visible" viewBox={`0 0 ${ROAD_WIDTH} ${pathHeight}`} preserveAspectRatio="none" aria-hidden="true"><path d={d} fill="none" stroke="hsl(var(--muted))" strokeWidth="13" strokeLinecap="round" strokeLinejoin="round"/><path d={d} fill="none" stroke="hsl(var(--primary) / .18)" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round"/><motion.path d={d} fill="none" stroke="hsl(var(--primary))" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" pathLength={1} strokeDasharray={`${pathProgress} 1`} initial={reduceMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: reduceMotion ? 0 : .65 }} /></svg><ol className="relative m-0 h-full list-none p-0" aria-label={`Lessons in ${section.topic.title}`}>{section.nodes.map((node, index) => { const x = nodeX(index); const y = 54 + index * NODE_STEP; const isOpen = openKey === node.key; const canOpen = node.state !== "locked"; return <li key={node.key} className="absolute z-10 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center" style={{ left: `${(x / ROAD_WIDTH) * 100}%`, top: y }}><div className="mb-2 min-h-5">{node.state === "active" && <span className="rounded-full border border-primary/30 bg-card px-3 py-1 text-[10px] font-extrabold uppercase tracking-[.14em] text-primary shadow-sm">Up next</span>}</div><motion.button type="button" aria-label={`${node.kind === "challenge" ? "Topic challenge" : node.lesson.title} — ${stateLabel[node.state]}`} aria-expanded={isOpen} onClick={() => setOpenKey(isOpen ? null : node.key)} whileHover={reduceMotion || !canOpen ? undefined : { y: -3, scale: 1.04 }} whileTap={reduceMotion || !canOpen ? undefined : { y: 2, scale: .97 }} className={`relative grid place-items-center rounded-full border-[4px] transition-[box-shadow,background-color,border-color] duration-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-card ${node.kind === "challenge" ? "h-[76px] w-[76px]" : "h-[66px] w-[66px]"} ${stateStyle[node.state]} ${node.state === "active" && !reduceMotion ? "learn-node-active" : ""}`}><NodeIcon node={node} />{node.state === "mastered" && <span className="absolute -right-1 -top-1 grid h-6 w-6 place-items-center rounded-full border-2 border-card bg-accent text-accent-foreground"><Crown className="h-3 w-3" /></span>}</motion.button><AnimatePresence>{isOpen && <motion.div role="group" aria-label={node.kind === "challenge" ? "Topic challenge details" : `${node.lesson.title} details`} initial={reduceMotion ? false : { opacity: 0, y: -5, scale: .97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={reduceMotion ? undefined : { opacity: 0, y: -5, scale: .97 }} transition={{ duration: reduceMotion ? 0 : .16 }} className={`absolute top-full z-30 mt-3 w-[min(17rem,calc(100vw-5rem))] rounded-2xl border border-border bg-popover p-4 text-left text-popover-foreground shadow-xl ${x < ROAD_WIDTH * 0.42 ? "left-0" : x > ROAD_WIDTH * 0.58 ? "right-0" : "left-1/2 -translate-x-1/2"}`}><div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="text-[10px] font-extrabold uppercase tracking-[.14em] text-muted-foreground">{stateLabel[node.state]}</p><p className="mt-1 font-bold leading-snug">{node.kind === "challenge" ? `${section.topic.title} · Topic challenge` : node.lesson.title}</p></div><button type="button" aria-label="Close details" onClick={() => setOpenKey(null)} className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><X className="h-4 w-4" /></button></div><p className="mt-2 text-xs leading-5 text-muted-foreground">{node.kind === "challenge" ? `${node.questionCount} questions across this topic · complete the challenge to demonstrate topic mastery` : `${node.lesson.estimated_minutes ? `${node.lesson.estimated_minutes} min` : "Short lesson"}${node.questionCount ? ` · ${node.questionCount} practice question${node.questionCount === 1 ? "" : "s"}` : ""}`}</p>{node.state === "locked" ? <p className="mt-3 flex items-center gap-2 rounded-xl bg-muted p-3 text-xs font-medium text-muted-foreground"><LockKeyhole className="h-4 w-4 shrink-0" />Complete the lessons in this topic to unlock its challenge.</p> : <Button className="mt-3 min-h-11 w-full font-bold" onClick={() => openNode(node)}>{node.state === "active" || node.state === "available" ? "Start learning" : node.state === "review" ? "Review topic" : node.kind === "challenge" ? "Practice challenge" : "Revisit lesson"}</Button>}</motion.div>}</AnimatePresence></li>; })}</ol></div>}</motion.div>}</AnimatePresence></article>; })}</div>
   </section>;
 }

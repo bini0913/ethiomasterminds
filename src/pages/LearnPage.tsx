@@ -12,6 +12,7 @@ import { getAcademicProfile, normalizeSubject, resolveAcademicGrade } from "@/li
 import { getUserTier } from "@/lib/getUserTier";
 import LearnJourneyRoad from "@/components/learn/LearnJourneyRoad";
 import LearnTodayPanel from "@/components/learn/LearnTodayPanel";
+import LearnGuidebook from "@/components/learn/LearnGuidebook";
 import LearnSubjectLanding from "@/components/learn/LearnSubjectLanding";
 
 type PracticeRow = {
@@ -229,9 +230,9 @@ export default function LearnPage() {
       {subjects.length > 1 && <nav aria-label="Learn subjects" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
         {subjects.map((subject) => {
           const isActive = normalizeSubject(subject) === normalizeSubject(activeSubject || "");
-          return <button key={subject} type="button" onClick={() => openSubject(subject)} aria-current={isActive ? "page" : undefined} className={`min-h-11 shrink-0 rounded-full border px-4 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${isActive ? "border-primary bg-primary text-primary-foreground shadow-sm" : "border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground"}`}>
+          return <Button variant="ghost" key={subject} onClick={() => openSubject(subject)} aria-current={isActive ? "page" : undefined} className={`min-h-11 shrink-0 rounded-full border px-4 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${isActive ? "border-primary bg-primary text-primary-foreground shadow-sm" : "border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground"}`}>
             {formatSubject(subject)}
-          </button>;
+          </Button>;
         })}
       </nav>}
 
@@ -257,12 +258,12 @@ export default function LearnPage() {
               </div>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {summaries.map((summary) => (
-                  <button key={summary.subject} type="button" onClick={() => openSubject(summary.subject)} className="learn-subject-card group min-h-[156px] rounded-2xl border border-border bg-card p-4 text-left shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <Button variant="ghost" key={summary.subject} onClick={() => openSubject(summary.subject)} className="learn-subject-card group block h-auto min-h-[156px] whitespace-normal rounded-2xl border border-border bg-card p-4 text-left shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     <div className="flex items-start justify-between gap-3"><span className="relative flex h-12 w-12 items-center justify-center"><svg viewBox="0 0 36 36" className="absolute inset-0 h-12 w-12 -rotate-90"><circle cx="18" cy="18" r="15.5" fill="none" className="stroke-muted" strokeWidth="3.5"/><circle cx="18" cy="18" r="15.5" fill="none" className="stroke-primary" strokeWidth="3.5" strokeLinecap="round" strokeDasharray={`${((summary.accuracy || 0) / 100) * 97.4} 97.4`}/></svg><BookOpen className="h-5 w-5 text-primary"/></span><ArrowUpRight className="h-4 w-4 text-muted-foreground transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary"/></div>
                     <h3 className="mt-4 font-bold">{formatSubject(summary.subject)}</h3>
                     <p className="mt-1 text-xs text-muted-foreground">{summary.topicsPracticed ? `${summary.topicsPracticed} practiced topics · ${summary.questionsAttempted} questions attempted` : "Ready when you are — no practice recorded yet."}</p>
                     {summary.accuracy !== null && <p className="mt-2 text-xs font-semibold text-primary">{summary.accuracy}% recorded accuracy</p>}
-                  </button>
+                  </Button>
                 ))}
               </div>
             </section>
@@ -280,13 +281,11 @@ export default function LearnPage() {
             <Badge variant="outline">{selectedUnit.unit_code}</Badge>
             <Badge variant="secondary">Verified source</Badge>
           </div>
-          <Card><CardContent className="space-y-5 p-5 sm:p-7">
-            <div><h2 className="text-xl font-bold">Unit overview</h2><p className="mt-2 text-sm leading-6 text-muted-foreground">{selectedUnit.description || "This unit has been added to the approved curriculum. Its detailed introduction will be provided with the reviewed lesson content."}</p></div>
-            {selectedUnit.learning_objectives?.length > 0 && <div className="space-y-2"><h3 className="font-semibold">What you will learn</h3><ul className="space-y-2">{selectedUnit.learning_objectives.map((objective, index) => <li key={index} className="flex gap-2 text-sm"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary"/><span>{objective}</span></li>)}</ul></div>}
-            <LearnJourneyRoad topics={selectedUnit.topics} />
-            <div className="rounded-xl bg-muted/50 p-4"><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Textbook / source reference</p><p className="mt-1 text-sm font-medium">{selectedUnit.source_title}</p>{selectedUnit.source_reference && <p className="mt-1 text-sm text-muted-foreground">{selectedUnit.source_reference}</p>}{selectedUnit.source_url && <a className="mt-2 inline-block text-sm font-semibold text-primary underline underline-offset-4" href={selectedUnit.source_url} target="_blank" rel="noreferrer">Open source reference</a>}</div>
-            <p className="text-sm text-muted-foreground">Opening a lesson records learning progress. This overview does not mark the unit as completed or mastered. Topic completion requires finishing its published lessons and answering its published questions; it does not automatically mean mastery.</p>
-          </CardContent></Card>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+            <p className="text-sm text-muted-foreground">{selectedUnit.topics.length} topics · {selectedUnit.source_title}</p>
+            <LearnGuidebook title={selectedUnit.title} description={selectedUnit.description} objectives={selectedUnit.learning_objectives} sourceTitle={selectedUnit.source_title} sourceReference={selectedUnit.source_reference} sourceUrl={selectedUnit.source_url} />
+          </div>
+          <LearnJourneyRoad topics={selectedUnit.topics} />
         </section>
       ) : (
         <>

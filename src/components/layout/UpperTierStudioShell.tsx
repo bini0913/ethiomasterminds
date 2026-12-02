@@ -51,6 +51,7 @@ export default function UpperTierStudioShell({ children }: { children: React.Rea
       if (previousFocus?.isConnected) previousFocus.focus();
     };
   }, [drawerOpen, closeDrawer]);
+  if (location.pathname.startsWith("/learn/lesson/")) return <div className="mm-studio-upper min-h-screen bg-background text-foreground"><div className="tier-upper min-h-screen"><main>{children}</main></div></div>;
   return <div className="mm-studio-upper min-h-screen bg-background text-foreground">
     <div className="tier-upper min-h-screen bg-background text-foreground">
       <aside className="upper-tier-sidebar fixed inset-y-0 left-0 z-40 hidden w-[244px] flex-col overflow-hidden md:flex"><UpperTierSidebar onSignOut={signOut}/></aside>
