@@ -73,20 +73,32 @@ BEGIN
     INSERT INTO public.learn_student_lesson_progress(
       user_id, lesson_id, lesson_version, current_block, completed, last_opened_at
     )
-    VALUES (v_user, p_lesson_id, p_lesson_version, 0, false, now());
+    VALUES (v_user, p_lesson_id, p_lesson_version, 0, false, now())
+    ON CONFLICT (user_id, lesson_id, lesson_version) DO NOTHING;
 
-    v_saved_block := 0;
-  ELSE
-    -- Save the block being left; future positions may advance by one only.
-    IF p_current_block > v_saved_block + 1 THEN
-      RAISE EXCEPTION 'Lesson blocks must be completed in sequence';
-    END IF;
+    -- Re-read after the insert to handle two first-open requests safely.
+    SELECT current_block INTO v_saved_block
+    FROM public.learn_student_lesson_progress
+    WHERE user_id = v_user
+      AND lesson_id = p_lesson_id
+      AND lesson_version = p_lesson_version
+    FOR UPDATE;
 
-    -- Completion requires a previously acknowledged final-block transition.
-    IF COALESCE(p_completed, false)
-       AND v_saved_block < v_block_count - 1 THEN
-      RAISE EXCEPTION 'Complete the lesson blocks in order before finishing';
+    v_has_progress := FOUND;
+    IF NOT v_has_progress THEN
+      RAISE EXCEPTION 'Could not initialize lesson progress';
     END IF;
+  END IF;
+
+  -- Save the block being left; future positions may advance by one only.
+  IF p_current_block > v_saved_block + 1 THEN
+    RAISE EXCEPTION 'Lesson blocks must be completed in sequence';
+  END IF;
+
+  -- Completion requires a previously acknowledged final-block transition.
+  IF COALESCE(p_completed, false)
+     AND v_saved_block < v_block_count - 1 THEN
+    RAISE EXCEPTION 'Complete the lesson blocks in order before finishing';
   END IF;
 
   UPDATE public.learn_student_lesson_progress
