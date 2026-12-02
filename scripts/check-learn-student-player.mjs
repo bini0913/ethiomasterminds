@@ -45,6 +45,7 @@ assert.ok(road.includes("max-w-[520px]") && !road.includes("max-w-[360px]"), "Ro
 assert.ok(road.includes("xl:grid-cols-[minmax(0,1fr)_280px]") && road.includes("xl:sticky xl:top-28"), "The roadmap information rail must move to the desktop layout only");
 assert.ok(road.includes('aria-label="Recommended next lesson"') && road.includes("xl:hidden"), "The recommended next lesson must appear before the road on phone and tablet layouts");
 assert.ok(road.includes("Road guide") && road.includes("Evidence threshold reached"), "The roadmap must explain its visual progress states in text");
+assert.ok(road.includes("node.lesson.title}</span>") && road.includes("line-clamp-2") && road.includes("title={node.kind === \"challenge\" ? \"Topic challenge\" : node.lesson.title}"), "Roadmap node labels must show the real published lesson title and remain readable when long");
 
 assert.ok(masteryMigration.includes("v_attempted >= 5") && masteryMigration.includes("v_right::numeric / NULLIF(v_attempted, 0) >= 0.8"), "Server mastery must use the same five-distinct-question and 80% evidence threshold as the road");
 assert.ok(masteryMigration.includes("v_done = v_total") && masteryMigration.includes("v_lessons_done"), "Server mastery must require all current published lessons to be completed");
