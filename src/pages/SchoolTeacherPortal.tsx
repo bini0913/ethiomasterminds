@@ -88,6 +88,8 @@ export default function SchoolTeacherPortal() {
   const [conversations, setConversations] = useState<any[]>([]);
   const [selectedConversationId, setSelectedConversationId] = useState("");
   const [messages, setMessages] = useState<any[]>([]);
+  const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({});
+  const [messageSending, setMessageSending] = useState(false);
 
   const [assessmentTitle, setAssessmentTitle] = useState("");
   const [assessmentSectionId, setAssessmentSectionId] = useState("");
@@ -704,15 +706,19 @@ export default function SchoolTeacherPortal() {
 
   const sendMessage = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!selectedConversationId || !messageDraft.trim()) return;
+    const body = messageDraft.trim();
+    if (!selectedConversationId || !body || messageSending) return;
+    if (body.length > 10000) return toast.error("Messages must be 10,000 characters or fewer.");
+    setMessageSending(true);
     const { error } = await db.from("school_messages").insert({
       school_id: schoolId, conversation_id: selectedConversationId,
-      sender_membership_id: activeMembership?.id, body: messageDraft.trim(),
+      sender_membership_id: activeMembership?.id, body,
     });
-    if (error) return toast.error(error.message);
+    if (error) { setMessageSending(false); return toast.error(error.message); }
     setMessageDraft("");
-    const { data } = await db.from("school_messages").select("id,body,sender_membership_id,created_at").eq("school_id", schoolId).eq("conversation_id", selectedConversationId).order("created_at", { ascending: true });
-    setMessages(data ?? []);
+    const { data, error: fetchError } = await db.from("school_messages").select("id,body,sender_membership_id,created_at").eq("school_id", schoolId).eq("conversation_id", selectedConversationId).order("created_at", { ascending: true });
+    if (fetchError) toast.error(fetchError.message); else setMessages(data ?? []);
+    setMessageSending(false);
   };
 
   const updateTask = async (task: any, status: "in_progress" | "submitted") => {
@@ -724,18 +730,64 @@ export default function SchoolTeacherPortal() {
   };
 
   useEffect(() => {
-    if (!selectedConversationId || !schoolId) { setMessages([]); return; }
+    if (!selectedConversationId || !schoolId || !activeMembership?.id) { setMessages([]); return; }
     let cancelled = false;
     const fetchMessages = async () => {
       const { data, error } = await db.from("school_messages").select("id,body,sender_membership_id,created_at").eq("school_id", schoolId).eq("conversation_id", selectedConversationId).order("created_at", { ascending: true });
+      if (cancelled) return;
+      if (error) { toast.error(error.message); return; }
+      setMessages(data ?? []);
+      const { error: readError } = await db.rpc("school_teacher_mark_conversation_read", {
+        p_school_id: schoolId, p_teacher_membership_id: activeMembership.id, p_conversation_id: selectedConversationId,
+      });
+      if (readError && !cancelled) toast.error(readError.message);
       if (!cancelled) {
-        if (error) toast.error(error.message);
-        else setMessages(data ?? []);
+        const { data: counts, error: countError } = await db.rpc("school_teacher_conversation_unread_counts", {
+          p_school_id: schoolId, p_teacher_membership_id: activeMembership.id,
+        });
+        if (!countError) setUnreadCounts(Object.fromEntries((counts ?? []).map((item: any) => [item.conversation_id, Number(item.unread_count)])));
       }
     };
     void fetchMessages();
     return () => { cancelled = true; };
-  }, [selectedConversationId, schoolId, db]);
+  }, [selectedConversationId, schoolId, activeMembership?.id, db]);
+
+  useEffect(() => {
+    if (!schoolId || !activeMembership?.id) return;
+    let cancelled = false;
+    const refreshUnreadCounts = async () => {
+      const { data, error } = await db.rpc("school_teacher_conversation_unread_counts", {
+        p_school_id: schoolId, p_teacher_membership_id: activeMembership.id,
+      });
+      if (!cancelled && !error) setUnreadCounts(Object.fromEntries((data ?? []).map((item: any) => [item.conversation_id, Number(item.unread_count)])));
+    };
+    void refreshUnreadCounts();
+    return () => { cancelled = true; };
+  }, [conversations, schoolId, activeMembership?.id, db]);
+
+  useEffect(() => {
+    if (!schoolId || !activeMembership?.id) return;
+    const channel = supabase.channel("school-teacher-messages-" + schoolId + "-" + activeMembership.id)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "school_messages", filter: "school_id=eq." + schoolId }, async (payload: any) => {
+        const conversationId = payload.new?.conversation_id;
+        void load();
+        if (conversationId && conversationId === selectedConversationId) {
+          const { data, error } = await db.from("school_messages").select("id,body,sender_membership_id,created_at")
+            .eq("school_id", schoolId).eq("conversation_id", conversationId).order("created_at", { ascending: true });
+          if (!error) {
+            setMessages(data ?? []);
+            await db.rpc("school_teacher_mark_conversation_read", {
+              p_school_id: schoolId, p_teacher_membership_id: activeMembership.id, p_conversation_id: conversationId,
+            });
+            const { data: counts } = await db.rpc("school_teacher_conversation_unread_counts", {
+              p_school_id: schoolId, p_teacher_membership_id: activeMembership.id,
+            });
+            if (counts) setUnreadCounts(Object.fromEntries(counts.map((item: any) => [item.conversation_id, Number(item.unread_count)])));
+          }
+        }
+      }).subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [schoolId, activeMembership?.id, selectedConversationId, load, db]);
 
   const today = new Date().toLocaleDateString("en-CA");
   const assessmentsNeedingAction = assessments.filter((item) => ["draft", "rejected"].includes(item.status));
@@ -1056,8 +1108,8 @@ export default function SchoolTeacherPortal() {
         </form>
       </SchoolPanel>
       <div className="grid gap-4 xl:grid-cols-[minmax(240px,0.7fr)_minmax(0,1.3fr)]">
-        <SchoolPanel title="Conversations">{conversations.length ? <div className="space-y-1">{conversations.map((conversation) => <button key={conversation.id} onClick={() => setSelectedConversationId(conversation.id)} className={["w-full rounded-md border px-3 py-2.5 text-left", selectedConversationId === conversation.id ? "border-blue-200 bg-blue-50" : "border-transparent hover:bg-slate-50"].join(" ")}><p className="text-sm font-medium text-slate-800">{conversation.conversation_type === "class" ? `Class · ${sectionLabel(conversation.section_id)}` : memberName(conversation.student_membership_id)}</p><p className="mt-1 text-xs text-slate-500">{conversation.subject_name || "School conversation"}</p></button>)}</div> : <SchoolEmptyState title="No conversations" description="Create a class thread or direct conversation." />}</SchoolPanel>
-        <SchoolPanel title="Messages">{selectedConversationId ? <><div className="max-h-[420px] space-y-3 overflow-y-auto">{messages.map((message) => <div key={message.id} className={["max-w-[85%] rounded-lg px-3 py-2 text-sm", message.sender_membership_id === activeMembership?.id ? "ml-auto bg-blue-600 text-white" : "bg-slate-100 text-slate-800"].join(" ")}><p>{message.body}</p><p className="mt-1 text-[10px] opacity-70">{memberName(message.sender_membership_id)} · {new Date(message.created_at).toLocaleString()}</p></div>)}</div><form onSubmit={sendMessage} className="mt-4 flex gap-2"><input className={schoolInputClass} value={messageDraft} onChange={(event) => setMessageDraft(event.target.value)} placeholder="Write a message…" /><SchoolPrimaryButton type="submit"><Send className="h-4 w-4" /></SchoolPrimaryButton></form></> : <SchoolEmptyState title="Select a conversation" description="Choose a conversation to read and reply." />}</SchoolPanel>
+        <SchoolPanel title="Conversations" description={Object.values(unreadCounts).reduce((total, count) => total + count, 0) + " unread messages"}>{conversations.length ? <div className="space-y-1">{conversations.map((conversation) => <button key={conversation.id} onClick={() => setSelectedConversationId(conversation.id)} className={["w-full rounded-md border px-3 py-2.5 text-left", selectedConversationId === conversation.id ? "border-blue-200 bg-blue-50" : "border-transparent hover:bg-slate-50"].join(" ")}><div className="flex items-center justify-between gap-2"><p className="text-sm font-medium text-slate-800">{conversation.conversation_type === "class" ? "Class · " + sectionLabel(conversation.section_id) : memberName(conversation.student_membership_id)}</p>{Number(unreadCounts[conversation.id] || 0) > 0 && <span className="rounded-full bg-blue-600 px-2 py-0.5 text-[10px] font-semibold text-white">{unreadCounts[conversation.id]}</span>}</div><p className="mt-1 text-xs text-slate-500">{conversation.subject_name || "School conversation"} · {conversation.last_message_at ? new Date(conversation.last_message_at).toLocaleString() : "No messages yet"}</p></button>)}</div> : <SchoolEmptyState title="No conversations" description="Create a class thread or direct conversation." />}</SchoolPanel>
+        <SchoolPanel title="Messages">{selectedConversationId ? <><div className="max-h-[420px] space-y-3 overflow-y-auto">{messages.map((message) => <div key={message.id} className={["max-w-[85%] rounded-lg px-3 py-2 text-sm", message.sender_membership_id === activeMembership?.id ? "ml-auto bg-blue-600 text-white" : "bg-slate-100 text-slate-800"].join(" ")}><p>{message.body}</p><p className="mt-1 text-[10px] opacity-70">{memberName(message.sender_membership_id)} · {new Date(message.created_at).toLocaleString()}</p></div>)}</div><form onSubmit={sendMessage} className="mt-4 flex gap-2"><textarea className={schoolTextareaClass + " min-h-12 flex-1"} rows={2} maxLength={10000} value={messageDraft} onChange={(event) => setMessageDraft(event.target.value)} placeholder="Write a message…" /><SchoolPrimaryButton type="submit" disabled={messageSending || !messageDraft.trim()}><Send className="h-4 w-4" /></SchoolPrimaryButton></form></> : <SchoolEmptyState title="Select a conversation" description="Choose a conversation to read and reply." />}</SchoolPanel>
       </div>
     </div>
   );
