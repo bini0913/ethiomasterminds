@@ -542,10 +542,13 @@ export default function SchoolTeacherPortal() {
   };
 
   const reviewBehaviorReport = async (report: any, approve: boolean) => {
+    const reviewNote = behaviorReviewNotes[report.id]?.trim() || "";
+    if (reviewNote.length > 1000) return toast.error("Review notes cannot exceed 1000 characters.");
+    if (!approve && reviewNote.length < 3) return toast.error("Add a reason of at least 3 characters before rejecting a report.");
     const { error } = await db.rpc("school_review_behavior_report", {
       p_report_id: report.id,
       p_approve: approve,
-      p_review_note: behaviorReviewNotes[report.id]?.trim() || null,
+      p_review_note: reviewNote || null,
     });
     if (error) return toast.error(error.message);
     setBehaviorReviewNotes((current) => ({ ...current, [report.id]: "" }));
