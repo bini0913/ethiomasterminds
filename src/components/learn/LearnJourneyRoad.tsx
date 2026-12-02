@@ -17,9 +17,9 @@ type RoadNode = { key: string; kind: "lesson" | "challenge"; lesson: Lesson; top
 type TopicSection = { topic: Topic; nodes: RoadNode[]; mastered: boolean; needsReview: boolean; lessonCount: number; answeredCount: number; accuracy: number };
 
 const NODE_STEP = 136;
-const ROAD_WIDTH = 320;
+const ROAD_WIDTH = 520;
 const ROAD_CENTER = ROAD_WIDTH / 2;
-const ROAD_SWING = 76;
+const ROAD_SWING = 126;
 const questionIndexes = (lesson: Lesson) => lesson.content?.schemaVersion === 2 && Array.isArray(lesson.content.blocks)
   ? lesson.content.blocks.map((block: any, index: number) => (block.type === "question" ? index : -1)).filter((index: number) => index >= 0) : [];
 const stateLabel: Record<NodeState, string> = { locked: "Locked", available: "Ready to learn", active: "Up next", completed: "Completed", mastered: "Mastered", review: "Review recommended" };
@@ -140,7 +140,18 @@ export default function LearnJourneyRoad({ topics }: { topics: Topic[] }) {
         <motion.div className="h-full rounded-full bg-primary" initial={false} animate={{ width: `${percent}%` }} transition={{ duration: reduceMotion ? 0 : .4 }} />
       </div>
     </header>
-    <div className="grid items-start gap-8 md:grid-cols-[minmax(0,1fr)_220px] lg:grid-cols-[minmax(0,1fr)_260px]">
+    {nextNode && <section className="rounded-2xl border border-primary/20 bg-primary/5 p-4 shadow-sm xl:hidden" aria-label="Recommended next lesson">
+      <div className="flex items-start gap-3">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground"><BookOpen className="h-5 w-5" /></span>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-extrabold uppercase tracking-wide text-primary">{nextNode.state === "review" ? "Recommended review" : "Up next"}</p>
+          <h3 className="mt-1 font-extrabold leading-snug">{nextNode.lesson.title}</h3>
+          <p className="mt-1 text-sm text-muted-foreground">{nextNode.topic.title} · {nextNode.lesson.estimated_minutes ? `${nextNode.lesson.estimated_minutes} min` : "Short lesson"}</p>
+          <Button className="mt-3 w-full sm:w-auto" onClick={() => openNode(nextNode)}>{nextNode.state === "review" ? <RotateCcw /> : <BookOpen />}{nextNode.state === "review" ? "Review topic" : "Continue learning"}</Button>
+        </div>
+      </div>
+    </section>}
+    <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_280px]">
       <div className="min-w-0 space-y-6">
         {sections.map((section) => {
           const lessonNodes = section.nodes.filter((node) => node.kind === "lesson");
@@ -160,7 +171,7 @@ export default function LearnJourneyRoad({ topics }: { topics: Topic[] }) {
             <AnimatePresence initial={false}>{expanded && <motion.div id={`learn-topic-body-${section.topic.id}`} initial={reduceMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduceMotion ? 0 : .2 }}>
               {section.topic.description && <p className="px-4 pt-4 text-sm leading-6 text-muted-foreground">{section.topic.description}</p>}
               {!section.lessonCount ? <p className="py-8 text-center text-sm text-muted-foreground">Lessons will appear here when they are published.</p> :
-                <div className="learn-road-canvas relative mx-auto w-full max-w-[360px]" style={{ height: pathHeight }}>
+                <div className="learn-road-canvas relative mx-auto w-full max-w-[520px] px-1" style={{ height: pathHeight }}>
                   <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox={`0 0 ${ROAD_WIDTH} ${pathHeight}`} preserveAspectRatio="none" aria-hidden="true">
                     <path d={d} fill="none" className="stroke-muted" strokeWidth="12" strokeLinecap="round" />
                     {section.nodes.slice(0, -1).map((node, index) => {
@@ -176,7 +187,7 @@ export default function LearnJourneyRoad({ topics }: { topics: Topic[] }) {
                       return <li key={node.key} className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: `${nodeX(index) / ROAD_WIDTH * 100}%`, top: 72 + index * NODE_STEP }}>
                         <Popover open={isOpen} onOpenChange={(open) => setOpenKey(open ? node.key : null)}>
                           <PopoverTrigger asChild>
-                            <Button variant="ghost" aria-label={`${node.kind === "challenge" ? "Topic challenge" : node.lesson.title} — ${stateLabel[node.state]}`} className={`learn-path-node relative grid h-[68px] w-[68px] place-items-center rounded-full border-4 p-0 ${stateStyle[node.state]} ${node.state === "active" && !reduceMotion ? "learn-node-active" : ""}`}>
+                            <Button variant="ghost" aria-label={`${node.kind === "challenge" ? "Topic challenge" : node.lesson.title} — ${stateLabel[node.state]}`} className={`learn-path-node relative grid ${node.kind === "challenge" ? "h-[84px] w-[84px]" : "h-[72px] w-[72px]"} place-items-center rounded-full border-4 p-0 ${stateStyle[node.state]} ${node.state === "active" && !reduceMotion ? "learn-node-active" : ""}`}>
                               <NodeIcon node={node} />
                               {node.state === "active" && <span className="absolute -top-10 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md border border-primary/30 bg-card px-2 py-1 text-[10px] font-extrabold uppercase text-primary">Start here</span>}
                             </Button>
@@ -201,13 +212,22 @@ export default function LearnJourneyRoad({ topics }: { topics: Topic[] }) {
           </article>;
         })}
       </div>
-      <aside className="space-y-6 md:sticky md:top-28">
-        {nextNode && <section className="space-y-3 border-b border-border pb-6">
+      <aside className="space-y-6 xl:sticky xl:top-28">
+        {nextNode && <section className="hidden space-y-3 border-b border-border pb-6 xl:block">
           <p className="text-xs font-bold uppercase text-primary">{nextNode.state === "review" ? "Recommended review" : "Up next"}</p>
           <h3 className="text-lg font-bold leading-snug">{nextNode.lesson.title}</h3>
           <p className="text-sm text-muted-foreground">{nextNode.topic.title}</p>
           <Button className="w-full" onClick={() => openNode(nextNode)}>{nextNode.state === "review" ? <RotateCcw /> : <BookOpen />}{nextNode.state === "review" ? "Review topic" : "Continue learning"}</Button>
         </section>}
+        <section className="rounded-2xl border border-border bg-card p-4">
+          <h3 className="text-xs font-extrabold uppercase tracking-wide text-muted-foreground">Road guide</h3>
+          <ul className="mt-3 space-y-3 text-sm">
+            <li className="flex items-center gap-3"><span className="grid h-8 w-8 place-items-center rounded-full border-2 border-primary bg-primary text-primary-foreground"><BookOpen className="h-4 w-4" /></span><span><strong>Up next</strong><span className="block text-xs text-muted-foreground">Your recommended lesson</span></span></li>
+            <li className="flex items-center gap-3"><span className="grid h-8 w-8 place-items-center rounded-full border-2 border-primary bg-card text-primary"><Check className="h-4 w-4" /></span><span><strong>Completed</strong><span className="block text-xs text-muted-foreground">Finished and saved</span></span></li>
+            <li className="flex items-center gap-3"><span className="grid h-8 w-8 place-items-center rounded-full border-2 border-accent bg-accent text-accent-foreground"><Star className="h-4 w-4" /></span><span><strong>Mastered</strong><span className="block text-xs text-muted-foreground">Evidence threshold reached</span></span></li>
+            <li className="flex items-center gap-3"><span className="grid h-8 w-8 place-items-center rounded-full border-2 border-muted bg-muted text-muted-foreground"><LockKeyhole className="h-4 w-4" /></span><span><strong>Challenge locked</strong><span className="block text-xs text-muted-foreground">Finish the topic lessons first</span></span></li>
+          </ul>
+        </section>
         <nav aria-label="Unit topics" className="space-y-2">
           <h3 className="mb-3 text-xs font-bold uppercase text-muted-foreground">In this unit</h3>
           {sections.map((section) => <Button key={section.topic.id} variant="ghost" className={`h-auto w-full justify-start whitespace-normal p-3 text-left ${openTopic === section.topic.id ? "bg-primary/10 text-primary" : "text-muted-foreground"}`} onClick={() => jumpToTopic(section.topic.id)}>
