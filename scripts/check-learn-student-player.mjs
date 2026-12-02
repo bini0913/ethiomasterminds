@@ -69,7 +69,7 @@ assert.ok(subjectLanding.includes("Nothing is counted as completed"), "Empty sta
 assert.ok(progressionMigration.includes("FOR UPDATE"), "Lesson progression must lock the student's progress row during validation");
 assert.ok(progressionMigration.includes("p_current_block > v_saved_block + 1"), "Server must reject skipped lesson blocks");
 assert.ok(progressionMigration.includes("p_current_block <> 0 OR COALESCE(p_completed, false)"), "A new lesson must start at block zero and cannot be completed in its first write");
-assert.ok(progressionMigration.includes("v_saved_block < v_block_count - 1"), "Completion must require the previous block to have been reached");
+assert.ok(progressionMigration.includes("v_saved_block < v_block_count - 2"), "Completion must require the previous block to have been reached");
 assert.ok(player.includes("if(blocks.length===1) await saveProgress(0,false)"), "A one-block lesson must establish its start before completion");
 assert.ok(player.includes("Number(saved.current_block) + 1"), "Resuming a lesson must continue after the last acknowledged block");
 assert.ok(player.includes("saveProgress(visible[step].index)"), "Moving through a lesson must save the block being left, not trust a client-supplied future position");
