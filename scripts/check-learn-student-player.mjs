@@ -11,6 +11,8 @@ const masteryMigration = read("../supabase/migrations/20261201123000_learn_maste
 const progressionMigration = read("../supabase/migrations/20261202100000_learn_lesson_progression_integrity.sql");
 const challengeGateMigration = read("../supabase/migrations/20261202120000_learn_topic_challenge_prerequisite.sql");
 const bossChallengeMigration = read("../supabase/migrations/20261202130000_learn_boss_challenge_attempt_context.sql");
+const parentScopeMigration = read("../supabase/migrations/20261202210000_learn_content_parent_integrity.sql");
+const reviewCycleMigration = read("../supabase/migrations/20261202220000_learn_content_review_revision_cycle.sql");
 const today = read("../src/components/learn/LearnTodayPanel.tsx");
 const styles = read("../src/index.css");
 const contract = read("../docs/learn-lesson-content-contract-v2.md");
@@ -93,3 +95,10 @@ assert.ok(bossChallengeMigration.includes("attempt_context text NOT NULL DEFAULT
 assert.ok(bossChallengeMigration.includes("learn_submit_topic_challenge_answer") && bossChallengeMigration.includes("learn_assert_topic_challenge_access"), "Boss Challenge answer submission must re-check the lesson prerequisite on the server");
 assert.ok(bossChallengeMigration.includes("attempt.attempt_context = 'challenge'"), "Boss Challenge completion must count only dedicated challenge attempts");
 assert.ok(player.includes('challengeMode ? "learn_submit_topic_challenge_answer" : "learn_submit_lesson_answer"'), "The lesson player must route challenge answers through the dedicated challenge RPC");
+
+assert.ok(parentScopeMigration.includes("learn_validate_content_parent_scope") && parentScopeMigration.includes("grade_levels"), "Learn authoring must validate parent access and curriculum grade alignment in the database");
+assert.ok(parentScopeMigration.includes("v_parent_creator = auth.uid()") && parentScopeMigration.includes("v_parent_status = 'published'"), "Teachers may create child content only under published or their own active parent content");
+assert.ok(studio.includes('item.created_by === user?.id') && studio.includes('item.status === "published"'), "Content Studio parent selectors must only offer published or teacher-owned active parent content");
+
+assert.ok(reviewCycleMigration.includes("learn_apply_content_review_outcome") && reviewCycleMigration.includes("AFTER INSERT ON public.learn_content_reviews"), "Review decisions must advance the content workflow through a database trigger");
+assert.ok(reviewCycleMigration.includes("NEW.decision NOT IN ('needs_revision', 'rejected')") && reviewCycleMigration.includes("SET status = 'draft'"), "Revision requests and rejections must return the exact reviewed version to an editable draft");
