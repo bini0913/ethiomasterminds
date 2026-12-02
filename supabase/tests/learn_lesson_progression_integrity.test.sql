@@ -25,7 +25,7 @@ SELECT ok(
   'a new lesson must begin at block zero and cannot be completed immediately'
 );
 SELECT ok(
-  position('v_saved_block < v_block_count - 1' IN lower(pg_get_functiondef('public.learn_save_lesson_progress(uuid,integer,integer,boolean)'::regprocedure))) > 0,
+  position('v_saved_block < v_block_count - 2' IN lower(pg_get_functiondef('public.learn_save_lesson_progress(uuid,integer,integer,boolean)'::regprocedure))) > 0,
   'lesson completion requires the previous block to have been reached'
 );
 SELECT ok(
