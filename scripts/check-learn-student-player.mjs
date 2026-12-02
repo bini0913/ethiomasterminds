@@ -97,4 +97,4 @@ assert.ok(player.includes('challengeMode ? "learn_submit_topic_challenge_answer"
 
 assert.ok(parentScopeMigration.includes("learn_validate_content_parent_scope") && parentScopeMigration.includes("grade_levels"), "Learn authoring must validate parent access and curriculum grade alignment in the database");
 assert.ok(parentScopeMigration.includes("v_parent_creator = auth.uid()") && parentScopeMigration.includes("v_parent_status = 'published'"), "Teachers may create child content only under published or their own active parent content");
-assert.ok(studio.includes('item.created_by === user?.id') && page.includes('item.status === "published"'), "Content Studio parent selectors must only offer published or teacher-owned active parent content");
+assert.ok(studio.includes('item.created_by === user?.id') && studio.includes('item.status === "published"'), "Content Studio parent selectors must only offer published or teacher-owned active parent content");
