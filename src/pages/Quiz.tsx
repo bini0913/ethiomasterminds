@@ -7,16 +7,33 @@ import { useQuiz, Quiz as QuizType, Question } from "@/context/QuizContext";
 import QuizView from "@/components/quiz/QuizView";
 import { useUser } from "@/context/UserContext";
 import { useTier } from "@/context/TierContext";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Book, Calculator, Atom, BookOpen, Brain, Zap, Trophy, Target, Play, CheckCircle2 } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Card, CardContent } from "@/components/ui/card";
+import {
+  Book,
+  Calculator,
+  Atom,
+  BookOpen,
+  Brain,
+  Zap,
+  Play,
+  Clock3,
+  SlidersHorizontal,
+  ArrowRight,
+  Sparkles,
+  RotateCw,
+} from "lucide-react";
 import { toast } from "sonner";
-import BackButton from "@/components/ui/BackButton";
 import { motion } from "framer-motion";
 import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
-import { adjustDifficulty, difficultyFromLevel, normalizeDifficulty, QuizDifficulty, xpPerCorrectByDifficulty } from "@/lib/quizDifficulty";
+import { difficultyFromLevel, normalizeDifficulty } from "@/lib/quizDifficulty";
 import { normalizeSubject } from "@/lib/academicProfile";
 
 const parseProfileGrade = (value: string | undefined, fallback: number) => {
@@ -36,40 +53,60 @@ const Quiz: React.FC = () => {
   const defaultQuizGrade = tier === "upper" ? 9 : 5;
   const quizGradeMin = tier === "upper" ? 9 : tier === "middle" ? 5 : 5;
   const quizGradeMax = tier === "upper" ? 12 : tier === "middle" ? 8 : 12;
-  const [selectedGrade, setSelectedGrade] = useState<string>(String(defaultQuizGrade));
-  const [difficulty, setDifficulty] = useState<"easy" | "medium" | "hard" | "extreme">("easy");
+  const [selectedGrade, setSelectedGrade] = useState<string>(
+    String(defaultQuizGrade),
+  );
+  const [difficulty, setDifficulty] = useState<
+    "easy" | "medium" | "hard" | "extreme"
+  >("easy");
   const [activeTab, setActiveTab] = useState<string>("browse");
   const [numQuestions, setNumQuestions] = useState<number>(10);
   const [topicFilter, setTopicFilter] = useState<string>("");
   const [questionTypeFilter, setQuestionTypeFilter] = useState<string>("");
   const [askedQuestions, setAskedQuestions] = useState<Set<string>>(new Set());
-  const [attemptedQuestionIds, setAttemptedQuestionIds] = useState<Set<string>>(new Set());
-  const [completedQuizIds, setCompletedQuizIds] = useState<Set<string>>(new Set());
+  const [attemptedQuestionIds, setAttemptedQuestionIds] = useState<Set<string>>(
+    new Set(),
+  );
+  const [completedQuizIds, setCompletedQuizIds] = useState<Set<string>>(
+    new Set(),
+  );
   const [allowXPForActiveQuiz, setAllowXPForActiveQuiz] = useState(true);
   const [performanceOffset, setPerformanceOffset] = useState(0);
-  
+
   useEffect(() => {
     const preferredGrade = parseProfileGrade(user?.grade, defaultQuizGrade);
-    const boundedGrade = Number.isNaN(preferredGrade) ? defaultQuizGrade : Math.min(quizGradeMax, Math.max(quizGradeMin, preferredGrade));
+    const boundedGrade = Number.isNaN(preferredGrade)
+      ? defaultQuizGrade
+      : Math.min(quizGradeMax, Math.max(quizGradeMin, preferredGrade));
     setSelectedGrade(boundedGrade.toString());
   }, [user?.grade, defaultQuizGrade, quizGradeMin, quizGradeMax]);
 
   useEffect(() => {
-    const base = difficultyFromLevel(user?.level || 1).toLowerCase() as "easy" | "medium" | "hard" | "extreme";
+    const base = difficultyFromLevel(user?.level || 1).toLowerCase() as
+      | "easy"
+      | "medium"
+      | "hard"
+      | "extreme";
     setDifficulty(base);
   }, [user?.level]);
 
   const studentGrade = useMemo(() => {
     const preferredGrade = parseProfileGrade(user?.grade, defaultQuizGrade);
-    return Number.isNaN(preferredGrade) ? defaultQuizGrade : Math.min(quizGradeMax, Math.max(quizGradeMin, preferredGrade));
+    return Number.isNaN(preferredGrade)
+      ? defaultQuizGrade
+      : Math.min(quizGradeMax, Math.max(quizGradeMin, preferredGrade));
   }, [user?.grade, defaultQuizGrade, quizGradeMin, quizGradeMax]);
 
   const selectedGradeNumber = useMemo(() => {
     const parsed = parseInt(selectedGrade, 10);
-    return Number.isNaN(parsed) ? studentGrade : Math.min(quizGradeMax, Math.max(quizGradeMin, parsed));
+    return Number.isNaN(parsed)
+      ? studentGrade
+      : Math.min(quizGradeMax, Math.max(quizGradeMin, parsed));
   }, [selectedGrade, studentGrade, quizGradeMin, quizGradeMax]);
 
-  const adaptiveDifficulty = useMemo<"easy" | "medium" | "hard" | "extreme">(() => {
+  const adaptiveDifficulty = useMemo<
+    "easy" | "medium" | "hard" | "extreme"
+  >(() => {
     const level = user?.level || 1;
     if (level <= 5) return "easy";
     if (level <= 10) return "medium";
@@ -82,7 +119,11 @@ const Quiz: React.FC = () => {
   }, [adaptiveDifficulty]);
 
   const normalizeCategory = (value: string) => value.toLowerCase().trim();
-  const rotateOptionsForBalance = (question: Question, quizIndexSeed: number, questionIndex: number): Question => {
+  const rotateOptionsForBalance = (
+    question: Question,
+    quizIndexSeed: number,
+    questionIndex: number,
+  ): Question => {
     if (question.type !== "Multiple Choice") return question;
 
     const options = question.options.slice(0, 4);
@@ -91,7 +132,9 @@ const Quiz: React.FC = () => {
     const shift = (quizIndexSeed + questionIndex) % options.length;
     if (shift === 0) return question;
 
-    const rotatedOptions = options.map((_, idx) => options[(idx + shift) % options.length]);
+    const rotatedOptions = options.map(
+      (_, idx) => options[(idx + shift) % options.length],
+    );
     return {
       ...question,
       options: rotatedOptions,
@@ -99,12 +142,14 @@ const Quiz: React.FC = () => {
   };
 
   const categories = useMemo(
-    () => [...new Set(
-      quizzes
-        .filter((quiz) => quiz.gradeLevel === selectedGradeNumber)
-        .map((quiz) => quiz.category)
-    )],
-    [quizzes, selectedGradeNumber]
+    () => [
+      ...new Set(
+        quizzes
+          .filter((quiz) => quiz.gradeLevel === selectedGradeNumber)
+          .map((quiz) => quiz.category),
+      ),
+    ],
+    [quizzes, selectedGradeNumber],
   );
 
   useEffect(() => {
@@ -114,23 +159,41 @@ const Quiz: React.FC = () => {
     const requestedType = searchParams.get("questionType") || "";
     const requestedDifficulty = searchParams.get("difficulty")?.toLowerCase();
     const requestedCount = Number(searchParams.get("count"));
-    if (requestedGrade && !Number.isNaN(Number(requestedGrade))) setSelectedGrade(requestedGrade);
+    if (requestedGrade && !Number.isNaN(Number(requestedGrade)))
+      setSelectedGrade(requestedGrade);
     if (requestedSubject) {
-      const match = categories.find((category) => normalizeSubject(category) === normalizeSubject(requestedSubject));
+      const match = categories.find(
+        (category) =>
+          normalizeSubject(category) === normalizeSubject(requestedSubject),
+      );
       if (match) setSelectedCategory(match);
     }
     if (requestedTopic) setTopicFilter(requestedTopic);
     if (requestedType) setQuestionTypeFilter(requestedType);
-    if (["easy", "medium", "hard", "extreme"].includes(requestedDifficulty || "")) setDifficulty(requestedDifficulty as typeof difficulty);
-    if ([5, 10, 15, 20].includes(requestedCount)) setNumQuestions(requestedCount);
-    if (requestedSubject || requestedTopic || requestedType || requestedDifficulty || requestedCount) setActiveTab("random");
+    if (
+      ["easy", "medium", "hard", "extreme"].includes(requestedDifficulty || "")
+    )
+      setDifficulty(requestedDifficulty as typeof difficulty);
+    if ([5, 10, 15, 20].includes(requestedCount))
+      setNumQuestions(requestedCount);
+    if (
+      requestedSubject ||
+      requestedTopic ||
+      requestedType ||
+      requestedDifficulty ||
+      requestedCount
+    )
+      setActiveTab("random");
   }, [categories, searchParams]);
 
   // Topic Coverage can deep-link into regular Quizzes with a subject preselected.
   useEffect(() => {
     const requestedSubject = searchParams.get("subject");
     if (!requestedSubject || !categories.length) return;
-    const match = categories.find((category) => normalizeSubject(category) === normalizeSubject(requestedSubject));
+    const match = categories.find(
+      (category) =>
+        normalizeSubject(category) === normalizeSubject(requestedSubject),
+    );
     if (match) setSelectedCategory(match);
   }, [searchParams, categories]);
 
@@ -143,26 +206,43 @@ const Quiz: React.FC = () => {
     quizzes
       .filter((quiz) => quiz.gradeLevel === grade)
       .forEach((quiz) => {
-        if (!quizzesByCategory.has(quiz.category)) quizzesByCategory.set(quiz.category, []);
+        if (!quizzesByCategory.has(quiz.category))
+          quizzesByCategory.set(quiz.category, []);
         quizzesByCategory.get(quiz.category)!.push(quiz);
       });
 
-    const buildSet = (subjectQuizzes: QuizType[], category: string, questionCount: number, index: number): QuizType | null => {
+    const buildSet = (
+      subjectQuizzes: QuizType[],
+      category: string,
+      questionCount: number,
+      index: number,
+    ): QuizType | null => {
       // Keep every practice set inside one real database quiz. The secure
       // submission RPC grades by quiz_id, so mixing questions from several
       // source quizzes would make client and server grade different sets.
-      const sourceQuiz = subjectQuizzes[index % Math.max(subjectQuizzes.length, 1)];
+      const sourceQuiz =
+        subjectQuizzes[index % Math.max(subjectQuizzes.length, 1)];
       if (!sourceQuiz) return null;
 
       const matchingQuestions = sourceQuiz.questions.filter((question) => {
-        const topicMatches = !topicFilter || question.topic === topicFilter || question.topic === "General";
-        const typeMatches = !questionTypeFilter || question.type.toLowerCase() === questionTypeFilter.toLowerCase().replace("fill in the blank", "fill in the blank");
+        const topicMatches =
+          !topicFilter ||
+          question.topic === topicFilter ||
+          question.topic === "General";
+        const typeMatches =
+          !questionTypeFilter ||
+          question.type.toLowerCase() ===
+            questionTypeFilter
+              .toLowerCase()
+              .replace("fill in the blank", "fill in the blank");
         return topicMatches && typeMatches;
       });
       if (matchingQuestions.length < questionCount) return null;
       const selectedQuestions = matchingQuestions
         .slice(0, questionCount)
-        .map((question, pickIndex) => rotateOptionsForBalance(question, index, pickIndex));
+        .map((question, pickIndex) =>
+          rotateOptionsForBalance(question, index, pickIndex),
+        );
 
       const sourceQuizId = sourceQuiz.id;
       const setNumber = index + 1;
@@ -181,25 +261,40 @@ const Quiz: React.FC = () => {
         createdAt: new Date(),
         topics: sourceQuiz.topics || ["General"],
         category,
-        gradeLevel: grade
+        gradeLevel: grade,
       };
     };
 
     const practiceSets: QuizType[] = [];
-    const categoriesToBuild = selectedCategory ? [selectedCategory] : categories;
+    const categoriesToBuild = selectedCategory
+      ? [selectedCategory]
+      : categories;
 
     categoriesToBuild.forEach((category) => {
       const subjectQuizzes = quizzesByCategory.get(category) || [];
       for (let i = 0; i < 10; i++) {
         const questionCount = numQuestions;
-        const practiceSet = buildSet(subjectQuizzes, category, questionCount, i);
+        const practiceSet = buildSet(
+          subjectQuizzes,
+          category,
+          questionCount,
+          i,
+        );
         if (practiceSet) practiceSets.push(practiceSet);
       }
     });
 
     return practiceSets;
-  }, [categories, quizzes, selectedCategory, selectedGradeNumber, topicFilter, questionTypeFilter, numQuestions]);
-  
+  }, [
+    categories,
+    quizzes,
+    selectedCategory,
+    selectedGradeNumber,
+    topicFilter,
+    questionTypeFilter,
+    numQuestions,
+  ]);
+
   const filteredQuizzes = generatedPracticeQuizzes;
 
   useEffect(() => {
@@ -211,7 +306,10 @@ const Quiz: React.FC = () => {
     try {
       const raw = safeStorage.getItem(storageKey);
       const parsed: unknown = raw ? JSON.parse(raw) : [];
-      if (Array.isArray(parsed)) storedIds = parsed.filter((value): value is string => typeof value === "string");
+      if (Array.isArray(parsed))
+        storedIds = parsed.filter(
+          (value): value is string => typeof value === "string",
+        );
     } catch (error) {
       console.warn("Could not read saved quiz completion cache:", error);
     }
@@ -220,14 +318,21 @@ const Quiz: React.FC = () => {
       try {
         const [resultsRes, attemptsRes] = await Promise.all([
           db.from("quiz_results").select("quiz_id").eq("student_id", user.id),
-          db.from("question_attempts").select("question_id").eq("user_id", user.id),
+          db
+            .from("question_attempts")
+            .select("question_id")
+            .eq("user_id", user.id),
         ]);
         if (resultsRes.error) throw resultsRes.error;
         if (attemptsRes.error) throw attemptsRes.error;
         if (cancelled) return;
-        const dbIds = (resultsRes.data || []).map((entry) => entry.quiz_id).filter(Boolean);
+        const dbIds = (resultsRes.data || [])
+          .map((entry) => entry.quiz_id)
+          .filter(Boolean);
         setCompletedQuizIds(new Set([...storedIds, ...dbIds]));
-        setAttemptedQuestionIds(new Set((attemptsRes.data || []).map((entry) => entry.question_id)));
+        setAttemptedQuestionIds(
+          new Set((attemptsRes.data || []).map((entry) => entry.question_id)),
+        );
       } catch (error) {
         if (!cancelled) {
           console.error("Could not load saved quiz progress:", error);
@@ -237,7 +342,9 @@ const Quiz: React.FC = () => {
     };
 
     void loadCompletedFromDatabase();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [user?.id]);
 
   useEffect(() => {
@@ -256,9 +363,16 @@ const Quiz: React.FC = () => {
         return;
       }
 
-      const totalCorrect = data.reduce((sum, row) => sum + row.correct_answers, 0);
-      const totalQuestions = data.reduce((sum, row) => sum + row.total_questions, 0);
-      const avgAccuracy = totalQuestions > 0 ? (totalCorrect / totalQuestions) * 100 : 0;
+      const totalCorrect = data.reduce(
+        (sum, row) => sum + row.correct_answers,
+        0,
+      );
+      const totalQuestions = data.reduce(
+        (sum, row) => sum + row.total_questions,
+        0,
+      );
+      const avgAccuracy =
+        totalQuestions > 0 ? (totalCorrect / totalQuestions) * 100 : 0;
 
       if (avgAccuracy >= 80) setPerformanceOffset(1);
       else if (avgAccuracy < 50) setPerformanceOffset(-1);
@@ -269,15 +383,27 @@ const Quiz: React.FC = () => {
   }, [selectedCategory, user?.id]);
 
   const handleStartQuiz = (quiz: QuizType) => {
-    const isCompletedQuiz = completedQuizIds.has(quiz.id) || (quiz.sourceQuizId && completedQuizIds.has(quiz.sourceQuizId));
+    const isCompletedQuiz =
+      completedQuizIds.has(quiz.id) ||
+      (quiz.sourceQuizId && completedQuizIds.has(quiz.sourceQuizId));
     if (isCompletedQuiz) {
-      toast.info("You already completed this quiz set before. You can retake it for more practice.");
+      toast.info(
+        "You already completed this quiz set before. You can retake it for more practice.",
+      );
     }
 
-    const seenQuestionIds = new Set([...attemptedQuestionIds, ...askedQuestions]);
-    const freshQuestions = quiz.questions.filter(q => !seenQuestionIds.has(q.id));
-    const repeatedQuestions = quiz.questions.filter(q => seenQuestionIds.has(q.id));
-    const nextQuestions = freshQuestions.length > 0 ? freshQuestions : repeatedQuestions;
+    const seenQuestionIds = new Set([
+      ...attemptedQuestionIds,
+      ...askedQuestions,
+    ]);
+    const freshQuestions = quiz.questions.filter(
+      (q) => !seenQuestionIds.has(q.id),
+    );
+    const repeatedQuestions = quiz.questions.filter((q) =>
+      seenQuestionIds.has(q.id),
+    );
+    const nextQuestions =
+      freshQuestions.length > 0 ? freshQuestions : repeatedQuestions;
 
     if (nextQuestions.length === 0) {
       toast.error("No questions available for this quiz yet.");
@@ -291,7 +417,7 @@ const Quiz: React.FC = () => {
     setAllowXPForActiveQuiz(!isCompletedQuiz && repeatedQuestions.length === 0);
     setActiveQuiz(modifiedQuiz);
   };
-  
+
   const handleCreateRandomQuiz = (requestedCategory?: string) => {
     const category = requestedCategory || selectedCategory;
     if (!category) {
@@ -309,8 +435,11 @@ const Quiz: React.FC = () => {
 
     const matchingQuizzes = quizzes.filter((quiz) => {
       const sameGrade = quiz.gradeLevel === selectedGradeNumber;
-      const sameSubject = normalizeCategory(quiz.category) === normalizeCategory(category);
-      const difficultyMatch = normalizeDifficulty(quiz.difficulty) === normalizeDifficulty(targetDifficulty);
+      const sameSubject =
+        normalizeCategory(quiz.category) === normalizeCategory(category);
+      const difficultyMatch =
+        normalizeDifficulty(quiz.difficulty) ===
+        normalizeDifficulty(targetDifficulty);
       return sameGrade && sameSubject && difficultyMatch;
     });
 
@@ -321,21 +450,38 @@ const Quiz: React.FC = () => {
 
     // Quick quizzes also use one real source quiz so secure server grading
     // matches exactly the questions shown to the student.
-    const sourceQuiz = matchingQuizzes[Math.floor(Math.random() * matchingQuizzes.length)];
+    const sourceQuiz =
+      matchingQuizzes[Math.floor(Math.random() * matchingQuizzes.length)];
     const filteredQuestions = sourceQuiz.questions.filter((question) => {
-      const topicMatches = !topicFilter || question.topic === topicFilter || question.topic === "General";
-      const typeMatches = !questionTypeFilter || question.type.toLowerCase() === questionTypeFilter.toLowerCase();
+      const topicMatches =
+        !topicFilter ||
+        question.topic === topicFilter ||
+        question.topic === "General";
+      const typeMatches =
+        !questionTypeFilter ||
+        question.type.toLowerCase() === questionTypeFilter.toLowerCase();
       return topicMatches && typeMatches;
     });
-    const freshQuestions = filteredQuestions.filter((question) => !attemptedQuestionIds.has(question.id));
-    const candidateQuestions = freshQuestions.length >= numQuestions ? freshQuestions : sourceQuiz.questions;
-    const shuffledQuestions = [...candidateQuestions].sort(() => Math.random() - 0.5);
+    const freshQuestions = filteredQuestions.filter(
+      (question) => !attemptedQuestionIds.has(question.id),
+    );
+    const candidateQuestions =
+      freshQuestions.length >= numQuestions
+        ? freshQuestions
+        : sourceQuiz.questions;
+    const shuffledQuestions = [...candidateQuestions].sort(
+      () => Math.random() - 0.5,
+    );
     const selectedQuestions = shuffledQuestions
       .slice(0, numQuestions)
-      .map((question, index) => rotateOptionsForBalance(question, selectedGradeNumber, index));
+      .map((question, index) =>
+        rotateOptionsForBalance(question, selectedGradeNumber, index),
+      );
 
     if (selectedQuestions.length < numQuestions) {
-      toast.error(`This ${category} quiz has only ${selectedQuestions.length} matching questions available.`);
+      toast.error(
+        `This ${category} quiz has only ${selectedQuestions.length} matching questions available.`,
+      );
       return;
     }
 
@@ -353,21 +499,26 @@ const Quiz: React.FC = () => {
       createdAt: new Date(),
       topics: sourceQuiz.topics || ["General"],
       category,
-      gradeLevel: selectedGradeNumber
+      gradeLevel: selectedGradeNumber,
     };
 
     setAllowXPForActiveQuiz(true);
     setActiveQuiz(randomQuiz);
-    toast.success(`Created an adaptive ${adaptiveDifficulty} ${category} quiz with ${selectedQuestions.length} new questions`);
+    toast.success(
+      `Created an adaptive ${adaptiveDifficulty} ${category} quiz with ${selectedQuestions.length} new questions`,
+    );
   };
-  
-  const handleQuizComplete = (score: number, completedQuestionIds: string[]) => {
+
+  const handleQuizComplete = (
+    score: number,
+    completedQuestionIds: string[],
+  ) => {
     const newAskedQuestions = new Set(askedQuestions);
-    completedQuestionIds.forEach(id => newAskedQuestions.add(id));
+    completedQuestionIds.forEach((id) => newAskedQuestions.add(id));
     setAskedQuestions(newAskedQuestions);
-    setAttemptedQuestionIds(prev => {
+    setAttemptedQuestionIds((prev) => {
       const next = new Set(prev);
-      completedQuestionIds.forEach(id => next.add(id));
+      completedQuestionIds.forEach((id) => next.add(id));
       return next;
     });
     if (activeQuiz && user?.id) {
@@ -375,16 +526,19 @@ const Quiz: React.FC = () => {
       nextCompleted.add(activeQuiz.id);
       if (activeQuiz.sourceQuizId) nextCompleted.add(activeQuiz.sourceQuizId);
       setCompletedQuizIds(nextCompleted);
-      safeStorage.setItem(`completed-practice-quizzes:${user.id}`, JSON.stringify(Array.from(nextCompleted)));
+      safeStorage.setItem(
+        `completed-practice-quizzes:${user.id}`,
+        JSON.stringify(Array.from(nextCompleted)),
+      );
     }
   };
-  
+
   const handleExitQuiz = () => {
     setActiveQuiz(null);
   };
 
   const getCategoryIcon = (category: string) => {
-    switch(category.toLowerCase()) {
+    switch (category.toLowerCase()) {
       case "math":
         return <Calculator className="h-5 w-5" />;
       case "science":
@@ -398,7 +552,9 @@ const Quiz: React.FC = () => {
     }
   };
 
-  const getXPPerCorrectAnswer = (difficulty: "Easy" | "Medium" | "Hard" | "Extreme") => {
+  const getXPPerCorrectAnswer = (
+    difficulty: "Easy" | "Medium" | "Hard" | "Extreme",
+  ) => {
     switch (difficulty) {
       case "Easy":
         return 2;
@@ -412,393 +568,362 @@ const Quiz: React.FC = () => {
         return 4;
     }
   };
-  
+
   if (activeQuiz) {
     return (
-      <QuizView 
-        quiz={activeQuiz} 
-        onComplete={handleQuizComplete} 
-        onExit={handleExitQuiz} 
+      <QuizView
+        quiz={activeQuiz}
+        onComplete={handleQuizComplete}
+        onExit={handleExitQuiz}
         allowXP={allowXPForActiveQuiz}
       />
     );
   }
-  
+
+  const featuredQuiz = filteredQuizzes[0];
+  const totalAvailableQuestions = filteredQuizzes.reduce(
+    (sum, quiz) => sum + quiz.questions.length,
+    0,
+  );
+  const subjectTone = (category: string) => {
+    const key = category.toLowerCase();
+    if (key.includes("math")) return "bg-[#eaf5f0] text-[#176b5a]";
+    if (key.includes("science")) return "bg-[#eef0fb] text-[#4e4c9a]";
+    if (key.includes("english")) return "bg-[#fff0e8] text-[#b75b32]";
+    return "bg-muted text-primary";
+  };
   return (
-    <div className={upperStudent ? "tier-upper relative min-h-screen overflow-hidden bg-background text-foreground" : "tier-middle relative min-h-screen overflow-hidden bg-background text-foreground"}>
-      
-      <div className="relative z-10">
-        {/* Header */}
-        <header className="sticky top-0 z-20 border-b border-border bg-background/95">
-          <div className="container mx-auto px-4 py-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                {upperStudent && <BackButton to="/" />}
-                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/15">
-                  <BookOpen className="h-5 w-5" />
-                </div>
-                <div>
-                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-primary">Practice studio</p>
-                  <h1 className="font-display text-lg font-bold text-foreground">Quiz Center</h1>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <Badge className="bg-primary/20 text-primary border-primary/30">
-                  <Zap className="h-3 w-3 mr-1" />
-                  {filteredQuizzes.length} Quizzes
-                </Badge>
-              </div>
+    <div
+      className={
+        upperStudent
+          ? "tier-upper min-h-screen bg-background text-foreground"
+          : "tier-middle min-h-screen bg-background text-foreground"
+      }
+    >
+      <main className="mx-auto w-full max-w-6xl px-4 pb-28 pt-6 sm:px-6 sm:pb-12 lg:px-8 lg:pt-10">
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35 }}
+        >
+          <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary">
+                Quick practice
+              </p>
+              <h1 className="max-w-xl text-3xl font-bold tracking-tight sm:text-4xl">
+                Ready for a quick win?
+              </h1>
+              <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground sm:text-base">
+                Choose a recommended quiz or build a focused session around what
+                you want to improve.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 self-start rounded-full border border-border bg-card px-3 py-2 text-xs font-semibold text-muted-foreground sm:self-auto">
+              <Sparkles className="h-4 w-4 text-primary" aria-hidden="true" />
+              Grade {selectedGradeNumber} practice
             </div>
           </div>
-        </header>
-        
-        <main className="container mx-auto py-6 px-4">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3 }}
-          >
-            <section className="mb-6 overflow-hidden rounded-3xl border border-primary/15 bg-gradient-to-br from-primary/10 via-card to-accent/10 p-5 shadow-sm sm:p-6">
-              <div className="max-w-2xl">
-                <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Ready when you are</p>
-                <h2 className="mt-2 font-display text-2xl font-bold sm:text-3xl">Jump straight into practice</h2>
-                <p className="mt-2 text-sm leading-6 text-muted-foreground">{numQuestions} questions picked for your level. Build momentum, earn XP, and see what you know.</p>
+          {loadError && (
+            <div
+              role="alert"
+              className="mb-6 flex flex-col gap-3 rounded-2xl border border-destructive/25 bg-destructive/5 p-4 text-sm sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div>
+                <p className="font-semibold text-destructive">
+                  We couldn’t load the approved quiz bank.
+                </p>
+                <p className="mt-1 text-muted-foreground">
+                  Your setup is safe. Try reconnecting before starting a new
+                  session.
+                </p>
               </div>
-              <button type="button" onClick={() => handleCreateRandomQuiz()} disabled={loading || Boolean(loadError) || !selectedCategory} className="mm-btn mt-5 inline-flex h-12 w-full items-center justify-center gap-2 px-6 text-sm font-bold uppercase tracking-wide disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
-                <Play className="h-5 w-5" /> Start practice
-              </button>
-            </section>
-            {loadError && (
-              <div role="alert" className="mb-6 flex flex-col gap-3 rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-sm sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <p className="font-semibold text-destructive">Approved quizzes are temporarily unavailable.</p>
-                  <p className="mt-1 text-muted-foreground">Your previous catalog remains visible while we reconnect.</p>
+              <Button variant="outline" onClick={() => void fetchQuizzes()}>
+                <RotateCw className="mr-2 h-4 w-4" />
+                Retry
+              </Button>
+            </div>
+          )}
+          <section aria-labelledby="recommended-heading" className="mb-8">
+            <div className="mb-3 flex items-center justify-between">
+              <p
+                id="recommended-heading"
+                className="text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground"
+              >
+                Recommended for you
+              </p>
+              <span className="text-xs text-muted-foreground">
+                {totalAvailableQuestions} questions available
+              </span>
+            </div>
+            <Card className="overflow-hidden border-primary/15 bg-card shadow-[0_12px_30px_hsl(var(--foreground)/.06)]">
+              <div className="grid gap-0 lg:grid-cols-[1fr_auto]">
+                <CardContent className="p-6 sm:p-8">
+                  {loading ? (
+                    <div className="space-y-3">
+                      <div className="h-3 w-32 animate-pulse rounded bg-muted" />
+                      <div className="h-8 max-w-md animate-pulse rounded bg-muted" />
+                      <div className="h-4 max-w-sm animate-pulse rounded bg-muted" />
+                    </div>
+                  ) : featuredQuiz ? (
+                    <>
+                      <div className="mb-5 flex items-start justify-between gap-4">
+                        <div
+                          className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${subjectTone(featuredQuiz.category)}`}
+                        >
+                          {getCategoryIcon(featuredQuiz.category)}
+                        </div>
+                        <Badge
+                          variant="outline"
+                          className="rounded-full border-primary/20 bg-primary/5 text-primary"
+                        >
+                          {featuredQuiz.difficulty}
+                        </Badge>
+                      </div>
+                      <p className="text-xs font-semibold text-muted-foreground">
+                        Based on your available curriculum ·{" "}
+                        {featuredQuiz.category}
+                      </p>
+                      <h2 className="mt-2 max-w-xl text-2xl font-bold sm:text-3xl">
+                        {featuredQuiz.title}
+                      </h2>
+                      <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
+                        {featuredQuiz.description ||
+                          `A focused Grade ${selectedGradeNumber} check-in to build confidence.`}
+                      </p>
+                      <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-semibold text-muted-foreground">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Clock3 className="h-4 w-4 text-primary" />
+                          {Math.max(
+                            1,
+                            Math.round(
+                              (featuredQuiz.questions.length * 30) / 60,
+                            ),
+                          )}{" "}
+                          min
+                        </span>
+                        <span>{featuredQuiz.questions.length} questions</span>
+                        <span className="text-primary">
+                          +
+                          {featuredQuiz.questions.length *
+                            getXPPerCorrectAnswer(featuredQuiz.difficulty)}{" "}
+                          XP
+                        </span>
+                      </div>
+                    </>
+                  ) : (
+                    <div>
+                      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
+                        <BookOpen className="h-6 w-6" />
+                      </div>
+                      <h2 className="text-xl font-bold">
+                        Your next practice set is waiting
+                      </h2>
+                      <p className="mt-2 text-sm text-muted-foreground">
+                        No approved quizzes match Grade {selectedGradeNumber}{" "}
+                        yet. Try another grade or check back soon.
+                      </p>
+                    </div>
+                  )}
+                </CardContent>
+                <div className="flex items-end bg-primary/[.04] p-6 sm:p-8 lg:min-w-[220px] lg:items-center">
+                  <Button
+                    className="h-12 w-full rounded-xl px-6 font-bold sm:w-auto lg:w-full"
+                    disabled={!featuredQuiz || loading}
+                    onClick={() =>
+                      featuredQuiz && handleStartQuiz(featuredQuiz)
+                    }
+                  >
+                    <Play className="mr-2 h-4 w-4" />
+                    Start quiz
+                  </Button>
                 </div>
-                <Button variant="outline" className="min-h-10 shrink-0" onClick={() => void fetchQuizzes()}>Retry quiz bank</Button>
+              </div>
+            </Card>
+          </section>
+          <section aria-labelledby="subjects-heading" className="mb-8">
+            <div className="mb-3 flex items-center justify-between">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground">
+                  Explore by subject
+                </p>
+                <h2 id="subjects-heading" className="mt-1 text-xl font-bold">
+                  Pick a lane
+                </h2>
+              </div>
+              <span className="text-xs text-muted-foreground">
+                {categories.length} subjects
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {categories.map((category) => (
+                <button
+                  key={category}
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategory(category);
+                    setActiveTab("random");
+                  }}
+                  className={`group rounded-2xl border border-border bg-card p-4 text-left transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-[0_8px_20px_hsl(var(--foreground)/.06)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${selectedCategory === category ? "border-primary/50 ring-1 ring-primary/20" : ""}`}
+                >
+                  <div
+                    className={`mb-5 flex h-10 w-10 items-center justify-center rounded-xl ${subjectTone(category)}`}
+                  >
+                    {getCategoryIcon(category)}
+                  </div>
+                  <p className="font-semibold">{category}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {quizzes
+                      .filter(
+                        (quiz) =>
+                          quiz.category === category &&
+                          quiz.gradeLevel === selectedGradeNumber,
+                      )
+                      .reduce(
+                        (sum, quiz) => sum + quiz.questions.length,
+                        0,
+                      )}{" "}
+                    questions
+                  </p>
+                  <ArrowRight className="mt-4 h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-1" />
+                </button>
+              ))}
+              {!loading && categories.length === 0 && (
+                <div className="col-span-full rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+                  Subjects will appear here when approved quizzes are available.
+                </div>
+              )}
+            </div>
+          </section>
+          <section className="rounded-3xl border border-border bg-card p-5 sm:p-7">
+            <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">
+                  Quick practice
+                </p>
+                <h2 className="mt-2 text-xl font-bold">
+                  Build your own session
+                </h2>
+                <p className="mt-1 max-w-xl text-sm leading-6 text-muted-foreground">
+                  Choose a subject, difficulty, and question count when you want
+                  something more specific.
+                </p>
+              </div>
+              <Button
+                variant="outline"
+                className="h-11 shrink-0 rounded-xl"
+                onClick={() =>
+                  setActiveTab(activeTab === "random" ? "browse" : "random")
+                }
+              >
+                <SlidersHorizontal className="mr-2 h-4 w-4" />
+                {activeTab === "random" ? "Hide options" : "Customize quiz"}
+              </Button>
+            </div>
+            {activeTab === "random" && (
+              <div className="mt-6 border-t border-border pt-6">
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  <label className="space-y-2 text-sm font-semibold">
+                    Subject
+                    <Select
+                      value={selectedCategory || ""}
+                      onValueChange={(value) =>
+                        setSelectedCategory(value || null)
+                      }
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Choose subject" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {categories.map((category) => (
+                          <SelectItem key={category} value={category}>
+                            {category}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </label>
+                  <label className="space-y-2 text-sm font-semibold">
+                    Grade
+                    <Select
+                      value={selectedGrade}
+                      onValueChange={setSelectedGrade}
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {Array.from(
+                          { length: quizGradeMax - quizGradeMin + 1 },
+                          (_, index) => quizGradeMin + index,
+                        ).map((grade) => (
+                          <SelectItem key={grade} value={String(grade)}>
+                            Grade {grade}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </label>
+                  <label className="space-y-2 text-sm font-semibold">
+                    Difficulty
+                    <Select
+                      value={difficulty}
+                      onValueChange={(value) =>
+                        setDifficulty(value as typeof difficulty)
+                      }
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="easy">Easy</SelectItem>
+                        <SelectItem value="medium">Medium</SelectItem>
+                        <SelectItem value="hard">Hard</SelectItem>
+                        <SelectItem value="extreme">Extreme</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </label>
+                  <label className="space-y-2 text-sm font-semibold">
+                    Questions
+                    <Select
+                      value={String(numQuestions)}
+                      onValueChange={(value) => setNumQuestions(Number(value))}
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {[5, 10, 15, 20].map((count) => (
+                          <SelectItem key={count} value={String(count)}>
+                            {count} questions
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </label>
+                </div>
+                <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-xs text-muted-foreground">
+                    Adaptive difficulty is currently set to{" "}
+                    <span className="font-semibold text-foreground">
+                      {adaptiveDifficulty}
+                    </span>{" "}
+                    from your level {user?.level || 1}.
+                  </p>
+                  <Button
+                    className="h-11 rounded-xl"
+                    disabled={!selectedCategory || loading}
+                    onClick={() => handleCreateRandomQuiz()}
+                  >
+                    <Zap className="mr-2 h-4 w-4" />
+                    Generate &amp; start
+                  </Button>
+                </div>
               </div>
             )}
-            <Tabs defaultValue={activeTab} onValueChange={setActiveTab} className="mb-6">
-              <TabsList className="grid w-full grid-cols-2 bg-card border-border">
-                <TabsTrigger value="browse" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                  <Book className="h-4 w-4" />
-                  Browse Quizzes
-                </TabsTrigger>
-                <TabsTrigger value="random" className="flex items-center gap-2 data-[state=active]:bg-accent data-[state=active]:text-accent-foreground">
-                  <Zap className="h-4 w-4" />
-                  Quick Quiz
-                </TabsTrigger>
-              </TabsList>
-              
-              <TabsContent value="browse" className="mt-6">
-                {/* Filters */}
-                <Card className="bg-card border-border mb-6">
-                  <CardContent className="p-4">
-                    <div className="flex flex-wrap items-center gap-3">
-                      {/* Subject Filter */}
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Button
-                          variant={selectedCategory === null ? "default" : "outline"}
-                          size="sm"
-                          onClick={() => setSelectedCategory(null)}
-                          className={selectedCategory === null ? "bg-primary" : "glass border-border/50"}
-                        >
-                          All Subjects
-                        </Button>
-                        {categories.map((category) => (
-                          <Button
-                            key={category}
-                            variant={selectedCategory === category ? "default" : "outline"}
-                            size="sm"
-                            onClick={() => setSelectedCategory(category)}
-                            className={`flex items-center gap-1 ${selectedCategory === category ? "bg-primary" : "glass border-border/50"}`}
-                          >
-                            {getCategoryIcon(category)}
-                            {category}
-                          </Button>
-                        ))}
-                      </div>
-                      
-                      {/* Grade Filter */}
-                      <div className="flex items-center gap-2 ml-auto">
-                        <span className="text-sm font-medium text-muted-foreground">Grade:</span>
-                        <Select value={selectedGrade} onValueChange={setSelectedGrade}>
-                          <SelectTrigger className="w-28 glass border-border/50">
-                            <SelectValue placeholder="Grade" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {Array.from({ length: quizGradeMax - quizGradeMin + 1 }, (_, index) => quizGradeMin + index).map((grade) => (
-                              <SelectItem key={grade} value={grade.toString()}>
-                                Grade {grade}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-                
-                {/* Quiz Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {filteredQuizzes.map((quiz, index) => (
-                    <motion.div
-                      key={quiz.id}
-                      initial={{ opacity: 0, y: 20 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: index * 0.05 }}
-                    >
-                      <Card className="bg-card border-border card-hover overflow-hidden">
-                        <div className={`h-2 bg-gradient-to-r ${
-                          quiz.category === 'Math' ? 'from-primary to-accent' :
-                          quiz.category === 'Science' ? 'from-secondary to-glow-cyan' :
-                          quiz.category === 'English' ? 'from-accent to-glow-pink' :
-                          'from-glow-yellow to-orange-500'
-                        }`} />
-                        <CardHeader className="pb-2">
-                          <div className="flex items-start justify-between">
-                            <div className="flex items-center gap-2">
-                              <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
-                                quiz.category === 'Math' ? 'bg-primary/20 text-primary' :
-                                quiz.category === 'Science' ? 'bg-secondary/20 text-secondary' :
-                                quiz.category === 'English' ? 'bg-accent/20 text-accent' :
-                                'bg-glow-yellow/20 text-glow-yellow'
-                              }`}>
-                                {getCategoryIcon(quiz.category)}
-                              </div>
-                              <div>
-                                <CardTitle className="text-base font-display">{quiz.title}</CardTitle>
-                                <p className="text-xs text-muted-foreground">Grade {quiz.gradeLevel}</p>
-                              </div>
-                            </div>
-                            <Badge variant="outline" className={`text-xs ${
-                              quiz.difficulty === 'Easy' ? 'border-glow-green text-glow-green' :
-                              quiz.difficulty === 'Medium' ? 'border-glow-yellow text-glow-yellow' :
-                              'border-destructive text-destructive'
-                            }`}>
-                              {quiz.difficulty}
-                            </Badge>
-                          </div>
-                        </CardHeader>
-                        <CardContent>
-                          <div className="flex items-center justify-between text-sm text-muted-foreground mb-4">
-                            <span className="flex items-center gap-1">
-                              <Target className="h-4 w-4" />
-                              {quiz.questions.length} Questions
-                            </span>
-                            <span className="flex items-center gap-1">
-                              <Trophy className="h-4 w-4" />
-                              +{quiz.questions.length * getXPPerCorrectAnswer(quiz.difficulty)} XP max
-                            </span>
-                          </div>
-                          <p className="text-xs text-muted-foreground mb-3">
-                            Done before: {quiz.questions.filter((q) => attemptedQuestionIds.has(q.id)).length}/{quiz.questions.length}
-                          </p>
-                          {(completedQuizIds.has(quiz.id) || (quiz.sourceQuizId && completedQuizIds.has(quiz.sourceQuizId))) && (
-                            <Badge className="mb-3 bg-glow-green/20 text-glow-green border-glow-green/30">
-                              <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
-                              Completed
-                            </Badge>
-                          )}
-                          <Button
-                            onClick={() => handleStartQuiz(quiz)}
-                            className="w-full bg-gradient-to-r from-primary to-accent hover:opacity-90"
-                          >
-                            <Play className="h-4 w-4 mr-2" />
-                            {completedQuizIds.has(quiz.id) || (quiz.sourceQuizId && completedQuizIds.has(quiz.sourceQuizId)) ? "Retake Quiz" : "Start Quiz"}
-                          </Button>
-                        </CardContent>
-                      </Card>
-                    </motion.div>
-                  ))}
-                  
-                  {loading && (
-                    <div className="col-span-full rounded-2xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
-                      Loading approved quizzes…
-                    </div>
-                  )}
-                  {!loading && !loadError && filteredQuizzes.length === 0 && (
-                    <div className="col-span-full">
-                      <Card className="bg-card border-border">
-                        <CardContent className="py-12 text-center">
-                          <BookOpen className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                          <p className="text-muted-foreground">No approved quizzes are available for this grade/subject yet.</p>
-                          <Button
-                            variant="outline"
-                            className="mt-4"
-                            onClick={() => {
-                              setSelectedCategory(null);
-                              setSelectedGrade(studentGrade.toString());
-                            }}
-                          >
-                            Reset Filters
-                          </Button>
-                        </CardContent>
-                      </Card>
-                    </div>
-                  )}
-                </div>
-              </TabsContent>
-              
-              <TabsContent value="random" className="mt-6">
-                <Card className="bg-card border-border mb-6">
-                  <CardHeader>
-                    <CardTitle className="font-display flex items-center gap-2">
-                      <Zap className="h-5 w-5 text-accent" />
-                      Quick Quiz Generator
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-6">
-                    <p className="text-sm text-muted-foreground">
-                      Generate a random quiz based on your preferences. Perfect for quick practice!
-                    </p>
-                    
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                      <div className="space-y-2">
-                        <label className="text-sm font-medium text-foreground">Subject</label>
-                        <Select 
-                          value={selectedCategory || ""} 
-                          onValueChange={val => setSelectedCategory(val || null)}
-                        >
-                          <SelectTrigger className="glass border-border/50">
-                            <SelectValue placeholder="Select Subject" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {categories.map((category) => (
-                              <SelectItem key={category} value={category}>
-                                {category}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      
-                      <div className="space-y-2">
-                        <label className="text-sm font-medium text-foreground">Grade</label>
-                        <Select value={selectedGrade} onValueChange={setSelectedGrade}>
-                          <SelectTrigger className="glass border-border/50">
-                            <SelectValue placeholder="Select Grade" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {Array.from({ length: quizGradeMax - quizGradeMin + 1 }, (_, index) => quizGradeMin + index).map((grade) => (
-                              <SelectItem key={grade} value={grade.toString()}>
-                                Grade {grade}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      
-                      <div className="space-y-2">
-                        <label className="text-sm font-medium text-foreground">Adaptive Difficulty</label>
-                        <Select value={difficulty} onValueChange={(value) => setDifficulty(value as typeof difficulty)}>
-                          <SelectTrigger className="glass border-border/50">
-                            <SelectValue placeholder="Adaptive difficulty" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="easy">Easy (Levels 1–5)</SelectItem>
-                            <SelectItem value="medium">Medium (Levels 6–10)</SelectItem>
-                            <SelectItem value="hard">Hard (Levels 11–20)</SelectItem>
-                            <SelectItem value="extreme">Extreme (Levels 21+)</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      
-                      <div className="space-y-2">
-                        <label className="text-sm font-medium text-foreground">Questions</label>
-                        <Select 
-                          value={numQuestions.toString()} 
-                          onValueChange={(val) => setNumQuestions(parseInt(val))}
-                        >
-                          <SelectTrigger className="glass border-border/50">
-                            <SelectValue placeholder="Questions" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {[5, 10, 15, 20].map((num) => (
-                              <SelectItem key={num} value={num.toString()}>
-                                {num} Questions
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </div>
-                    
-                    <Button 
-                      onClick={() => handleCreateRandomQuiz()} 
-                      className="w-full bg-gradient-to-r from-accent to-glow-pink hover:opacity-90 h-12 text-lg"
-                      disabled={!selectedCategory}
-                    >
-                      <Zap className="h-5 w-5 mr-2" />
-                      Generate & Start Quiz
-                    </Button>
-                  </CardContent>
-                </Card>
-                
-                {/* Daily Challenge Preview */}
-                <Card className="bg-card border-border">
-                  <CardHeader>
-                    <CardTitle className="font-display flex items-center gap-2">
-                      <Trophy className="h-5 w-5 text-glow-yellow" />
-                      Daily Challenges
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                      {categories.slice(0, 3).map((category, i) => {
-                        const categoryQuestions = quizzes.filter((quiz) => quiz.gradeLevel === selectedGradeNumber && quiz.category === category).reduce((sum, quiz) => sum + quiz.questions.length, 0);
-                        const colors = ["from-primary to-accent", "from-secondary to-glow-cyan", "from-accent to-glow-pink"];
-                        const challenge = { subject: category, reward: `+${Math.max(20, Math.min(100, categoryQuestions * 5))} XP`, color: colors[i % colors.length] };
-                        return (
-                        <motion.div
-                          key={category}
-                          initial={{ opacity: 0, scale: 0.95 }}
-                          animate={{ opacity: 1, scale: 1 }}
-                          transition={{ delay: i * 0.1 }}
-                          className="p-4 rounded-xl bg-muted/30 border border-border/30"
-                        >
-                          <div className="flex items-center gap-3 mb-3">
-                            <div className={`w-10 h-10 rounded-lg bg-gradient-to-br ${challenge.color} flex items-center justify-center`}>
-                              {getCategoryIcon(category)}
-                            </div>
-                            <div>
-                              <p className="font-medium text-foreground">{challenge.subject} Challenge</p>
-                              <p className="text-xs text-muted-foreground">{categoryQuestions} approved questions</p>
-                            </div>
-                          </div>
-                          <div className="flex items-center justify-between">
-                            <Badge className="bg-glow-yellow/20 text-glow-yellow border-glow-yellow/30">
-                              {challenge.reward}
-                            </Badge>
-                            <Button 
-                              size="sm" 
-                              variant="outline"
-                              onClick={() => {
-                                setSelectedCategory(challenge.subject);
-                                setNumQuestions(10);
-                                handleCreateRandomQuiz(challenge.subject);
-                              }}
-                            >
-                              Play
-                            </Button>
-                          </div>
-                        </motion.div>
-                        );
-                      })}
-                      {!categories.length && <p className="col-span-full rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Daily challenges will appear when approved quizzes are available for your selected grade.</p>}
-                    </div>
-                  </CardContent>
-                </Card>
-              </TabsContent>
-            </Tabs>
-          </motion.div>
-        </main>
-        
-        {/* Footer */}
-        <footer className="text-center py-4 text-xs text-muted-foreground">
-          Created by Biniam Bogale
-        </footer>
-      </div>
-      
+          </section>
+        </motion.div>
+      </main>
     </div>
   );
 };
