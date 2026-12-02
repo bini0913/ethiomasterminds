@@ -1,6 +1,6 @@
 # Master Minds Learn — Subject Roadmap Design System
 
-**Status:** Design direction approved for implementation planning  
+**Status:** Approved design; responsive roadmap foundation in implementation (PR #839)  
 **Audience:** Grade 9–12 students  
 **Product area:** Learn subject home + curriculum roadmap  
 **Visual direction:** Duolingo-inspired progression, original Master Minds academic identity
@@ -72,7 +72,7 @@ Use a centered `max-width: 1180px` workspace with a 12-column layout.
 - **Continue card:** 8 columns wide; Today panel 4 columns wide.
 - **Roadmap:** 8 columns wide; the right rail becomes sticky only above `xl`.
 - **Right rail:** Today, a mastery legend, and “Edit subjects” controls. A review queue is deferred until review scheduling exists.
-- **Road:** maximum visual width 520px inside the roadmap column, centered. Keep node spacing between 104–120px; never stretch nodes across the entire viewport.
+- **Road:** maximum visual width 520px inside the roadmap column, centered. The SVG path scales with the available width while lesson nodes retain touch-friendly dimensions. Keep node spacing between 104–136px; never stretch nodes across the entire viewport.
 
 The roadmap is not a full-width zig-zag list. Its surrounding whitespace and chapter cards create rhythm while keeping the next action visually dominant.
 
@@ -83,7 +83,7 @@ Mobile is the primary learning surface, not a compressed desktop view.
 - 16px page padding.
 - Compact top bar with back navigation and subject context. Streak and XP are deferred until reliable backend data exists.
 - Subject switcher is a horizontal scroll strip with a visible active pill.
-- Continue card remains above the road and takes no more than 220px height.
+- Continue card remains above the road and takes no more than 220px height. On phone and tablet layouts, the recommended next lesson is shown before the roadmap; the desktop information rail appears only at the `xl` breakpoint.
 - One topic header is visible at a time with a compact progress summary.
 - Road width is 100%; node centers travel within a safe 64–88px horizontal band.
 - Node preview opens as a bottom sheet or inline card, never as a tooltip that can be clipped.
@@ -247,3 +247,14 @@ A Grade 9–12 student can open Learn, switch subjects, immediately see the reco
 ## 13. Current implementation boundary (PR #827)
 
 This roadmap slice is presentation and navigation only. It must preserve the current V5 mastery evidence threshold and V6 topic-wide Boss Challenge route (`mode=challenge&topicId=...`). It must not create curriculum records, sample lessons, XP rewards, streaks, gems, review schedules, or new backend/database behavior. The student road may show only published lessons and recorded progress. Any future reward or spaced-review system requires a separate design, backend contract, security review, and tests.
+
+
+## 14. Responsive foundation implementation (PR #839)
+
+- The road canvas now uses the approved 520px maximum visual width instead of the previous 360px cap.
+- The SVG path geometry scales to the available container width; node controls keep fixed, accessible touch dimensions, with a larger challenge node.
+- Phone and tablet layouts remain single-column. The recommended next lesson appears before the road, avoiding a long-scroll search for the primary action.
+- The desktop information rail and sticky behavior begin at the `xl` breakpoint, rather than squeezing the road beside a sidebar at tablet widths.
+- A visible road guide explains the meaning of the current, completed, mastered, and locked states.
+- This is a presentation-only change. It preserves published-content queries, student progress, mastery thresholds, topic-wide challenge behavior, and all database/security boundaries.
+- Visual verification at 320, 390, 768, 1024, 1280, and 1440px remains required before calling the redesign complete.
