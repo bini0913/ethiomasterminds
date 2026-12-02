@@ -122,11 +122,33 @@ Attendance history could select a submitted/locked session and the same lock sta
 4. **Part 4 — Questions and quizzes:** atomic server-side quiz authoring RPC and validation implemented; approval/rejection/resubmission and access-control E2E verification remains.
 5. **Part 5 — Homework:** teacher-side atomic creation/edit/resubmission, maximum score, guarded grading/return, student response submission and private attachments implemented; signed-in E2E verification remains.
 6. **Part 6 — Attendance:** complete this workflow with an atomic homeroom submission RPC, complete-roster and duplicate protection, date navigation, immutable submitted sessions, audited school-leadership corrections and linked-parent notifications.
-7. **Part 7 — Behavior:** scoped reporting, homeroom review/follow-up, privacy and audit history.
+7. **Part 7 — Behavior:** scoped reporting, homeroom review, private follow-ups, rejection reasons and audit history implemented; clean-reset, signed-in negative-scope and device verification remain.
 8. **Part 8 — Resources:** upload/preview/download, secure storage, metadata integrity, approval and student access.
 9. **Part 9 — Communication:** teacher/student/linked-parent messaging, participant scope, delivery, unread state, realtime and failure/retry.
 10. **Part 10 — Tasks, progress and evaluation:** teacher tasks, student progress signals, evaluation visibility and leave integration.
 11. **Part 11 — Integration and release QA:** cross-workflow validation, RLS negative tests, desktop/mobile, Android, Windows and full reliability checks.
+
+## Part 7 — behavior reporting and student support follow-up
+
+### Delivered
+- Behavior reports remain limited to active teachers with an assignment in the student's current section; homeroom review remains limited to the assigned homeroom teacher and authorized school leadership.
+- Rejection now requires a meaningful review reason, with a 1,000-character server-side bound and matching teacher-side validation.
+- Every behavior review status or review-note change is recorded in a private audit history with actor, prior/new status, prior/new note and timestamp. Only school leadership and Extreme Admin can read this history.
+- Added private student-support follow-ups linked to approved behavior reports. Supported actions include student check-in, parent meeting, learning support, counseling referral and monitoring.
+- Follow-ups are assigned to the active homeroom teacher for the report's section. Creation requires an approved report, a valid future/current due date and bounded notes.
+- Only the assigned homeroom teacher, authorized school leadership or Extreme Admin can update a follow-up. Completion requires a meaningful outcome; completed/cancelled items are locked.
+- Follow-up creation and updates are guarded RPC-only operations. Browser clients have read-only table access; direct insert/update/delete and audit-history writes are revoked.
+- Follow-up status/outcome changes are written to a private append-only audit history in the same transaction.
+- The School Teacher behavior workspace now supports review feedback, follow-up assignment, due dates, progress and outcomes while retaining the existing behavior report and parent-approval notification boundary.
+- Added Part 7 pgTAP coverage and a static contract checker to signed-in portal reliability CI.
+
+### Verification still required
+- Clean database migration reset and execution of the Part 7 pgTAP suite.
+- Signed-in positive and negative tests for assigned subject teachers, homeroom teachers, cross-section teachers, inactive teachers, other-school users and school leadership.
+- Verify rejected-report reason handling and that rejected reports cannot create follow-ups.
+- Verify follow-up assignment, due-date validation, completion outcome requirement, terminal-state lock and audit visibility.
+- Confirm parent notifications disclose only the approved report event and never expose private follow-up notes or outcomes.
+- Desktop/tablet/mobile usability and privacy review with realistic school fixtures.
 
 ## Remaining audit items (not claimed complete)
 
