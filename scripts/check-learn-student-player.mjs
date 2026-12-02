@@ -8,6 +8,7 @@ const road = read("../src/components/learn/LearnJourneyRoad.tsx");
 const studio = read("../src/pages/LearnContentStudioPage.tsx");
 const migration = read("../supabase/migrations/20261130140000_learn_student_player_v4.sql");
 const masteryMigration = read("../supabase/migrations/20261201123000_learn_mastery_progression_v5.sql");
+const progressionMigration = read("../supabase/migrations/20261202100000_learn_lesson_progression_integrity.sql");
 const today = read("../src/components/learn/LearnTodayPanel.tsx");
 const styles = read("../src/index.css");
 const contract = read("../docs/learn-lesson-content-contract-v2.md");
@@ -64,3 +65,11 @@ assert.ok(subjectLanding.includes("Verified curriculum") && subjectLanding.inclu
 assert.ok(subjectLanding.includes("practiceRows.map") && subjectLanding.includes("Previous practice"), "Existing practice history must remain accessible in a secondary section");
 assert.ok(subjectLanding.includes("onOpenUnit(unit.id)") && subjectLanding.includes("units.map"), "Published units must remain selectable when they exist");
 assert.ok(subjectLanding.includes("Nothing is counted as completed"), "Empty state must not imply fake completion or mastery");
+
+assert.ok(progressionMigration.includes("FOR UPDATE"), "Lesson progression must lock the student's progress row during validation");
+assert.ok(progressionMigration.includes("p_current_block > v_saved_block + 1"), "Server must reject skipped lesson blocks");
+assert.ok(progressionMigration.includes("p_current_block <> 0 OR COALESCE(p_completed, false)"), "A new lesson must start at block zero and cannot be completed in its first write");
+assert.ok(progressionMigration.includes("v_saved_block < v_block_count - 2"), "Completion must require the previous block to have been reached");
+assert.ok(player.includes("if(blocks.length===1) await saveProgress(0,false)"), "A one-block lesson must establish its start before completion");
+assert.ok(player.includes("Number(saved.current_block) + 1"), "Resuming a lesson must continue after the last acknowledged block");
+assert.ok(player.includes("saveProgress(visible[step].index)"), "Moving through a lesson must save the block being left, not trust a client-supplied future position");

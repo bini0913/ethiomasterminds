@@ -251,6 +251,9 @@ jobs:
       - name: Seed isolated school and role fixtures
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/ci/portal_reliability_seed.sql
 
+      - name: Verify Learn lesson progression database integrity
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/learn_lesson_progression_integrity.test.sql
+
       - name: Verify local Supabase password authentication before browser tests
         shell: bash
         run: |

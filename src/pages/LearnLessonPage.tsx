@@ -116,7 +116,8 @@ export default function LearnLessonPage() {
     setReturnPath(`/learn?subject=${encodeURIComponent(unit.subject)}&unit=${unit.id}`);
     const { data: progress } = await client.from("learn_student_lesson_progress").select("current_block,completed,lesson_version").eq("user_id",user.id).eq("lesson_id",lessonId);
     const saved=(progress||[]).find((row:any)=>row.lesson_version===data.version);
-    setStep(challengeMode || saved?.completed ? 0 : Math.max(0, Math.min(Number(saved?.current_block) || 0, getBlocks(data.content).length - 1)));
+    const lastBlock = Math.max(0, getBlocks(data.content).length - 1);
+    setStep(challengeMode || saved?.completed ? 0 : saved ? Math.min(lastBlock, Math.max(0, Number(saved.current_block) + 1)) : 0);
     setLoading(false);
     } catch (error) {
       setLoadError("This lesson could not be loaded. Your saved progress has not been changed.");
@@ -148,7 +149,7 @@ export default function LearnLessonPage() {
     busyRef.current = true;
     setSaving(true);
     try {
-      if(!challengeMode)await saveProgress(visible[next].index);
+      if(!challengeMode)await saveProgress(visible[step].index);
       setStep(next);
       setHintOpen(false);
       window.scrollTo({ top: 0, behavior: reduceMotion ? "instant" : "smooth" });
@@ -160,7 +161,11 @@ export default function LearnLessonPage() {
     if(!lesson||!blocks.length||busyRef.current)return;
     busyRef.current = true;
     setSaving(true);
-    try{await saveProgress(blocks.length-1,true);setDone(true);}catch{toast.error("Could not save lesson completion.");}finally{busyRef.current = false;setSaving(false);}
+    try{
+      if(blocks.length===1) await saveProgress(0,false);
+      await saveProgress(blocks.length-1,true);
+      setDone(true);
+    }catch{toast.error("Could not save lesson completion.");}finally{busyRef.current = false;setSaving(false);}
   };
 
   if(getUserTier(user?.grade)!=="upper")return null;
