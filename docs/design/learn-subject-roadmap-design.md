@@ -1,6 +1,6 @@
 # Master Minds Learn — Subject Roadmap Design System
 
-**Status:** Approved design; responsive roadmap foundation in implementation (PR #839)  
+**Status:** Approved design; responsive roadmap foundation in implementation (PR #838)  
 **Audience:** Grade 9–12 students  
 **Product area:** Learn subject home + curriculum roadmap  
 **Visual direction:** Duolingo-inspired progression, original Master Minds academic identity
@@ -249,7 +249,7 @@ A Grade 9–12 student can open Learn, switch subjects, immediately see the reco
 This roadmap slice is presentation and navigation only. It must preserve the current V5 mastery evidence threshold and V6 topic-wide Boss Challenge route (`mode=challenge&topicId=...`). It must not create curriculum records, sample lessons, XP rewards, streaks, gems, review schedules, or new backend/database behavior. The student road may show only published lessons and recorded progress. Any future reward or spaced-review system requires a separate design, backend contract, security review, and tests.
 
 
-## 14. Responsive foundation implementation (PR #839)
+## 14. Responsive foundation implementation (PR #838)
 
 - The road canvas now uses the approved 520px maximum visual width instead of the previous 360px cap.
 - The SVG path geometry scales to the available container width; node controls keep fixed, accessible touch dimensions, with a larger challenge node.
