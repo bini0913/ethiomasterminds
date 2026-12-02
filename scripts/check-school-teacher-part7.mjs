@@ -1,7 +1,7 @@
 import fs from "node:fs";
 
 const portal = fs.readFileSync("src/pages/SchoolTeacherPortal.tsx", "utf8");
-const migration = fs.readFileSync("supabase/migrations/20261202110000_school_teacher_behavior_part7.sql", "utf8");
+const migration = fs.readFileSync("supabase/migrations/20261202200000_school_teacher_behavior_part7.sql", "utf8");
 const test = fs.readFileSync("supabase/tests/school_teacher_behavior_part7.test.sql", "utf8");
 const workflow = fs.readFileSync(".github/workflows/portal-reliability-tests.yml", "utf8");
 const packageJson = JSON.parse(fs.readFileSync("package.json", "utf8"));
