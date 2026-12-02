@@ -178,7 +178,7 @@ export default function SchoolTeacherPortal() {
       db.from("school_behavior_reports").select("id,student_membership_id,section_id,reported_by_membership_id,report_type,severity,description,status,review_note,created_at").eq("school_id", schoolId).order("created_at", { ascending: false }).limit(100),
       db.from("school_behavior_followups").select("id,report_id,student_membership_id,section_id,assigned_to_membership_id,follow_up_type,due_date,notes,status,outcome,completed_at,created_at").eq("school_id", schoolId).order("due_date", { ascending: true }),
       db.from("quizzes").select("id,title,subject,grade,school_section_id,school_review_status,school_review_feedback,created_at").eq("school_id", schoolId).eq("school_teacher_membership_id", activeMembership.id).order("created_at", { ascending: false }),
-      db.from("library_books").select("id,title,author,description,subject,type,grade,school_grade_label,school_section_id,school_review_status,status,pdf_path,created_at").eq("school_id", schoolId).eq("uploader_id", user?.id).order("created_at", { ascending: false }),
+      db.from("library_books").select("id,title,author,description,subject,type,grade,school_grade_label,school_section_id,school_review_status,status,pdf_path,created_at,uploader_id").eq("school_id", schoolId).order("created_at", { ascending: false }),
       db.from("school_staff_tasks").select("id,title,description,status,due_date,priority,task_type,response,assigned_by_membership_id").eq("school_id", schoolId).eq("assigned_to_membership_id", activeMembership.id).order("created_at", { ascending: false }),
       db.from("school_conversations").select("id,conversation_type,section_id,student_membership_id,subject_name,last_message_at").eq("school_id", schoolId).order("last_message_at", { ascending: false }).limit(100),
       db.from("book_uploads").select("book_id,moderation_note,status,school_review_status,updated_at").eq("uploader_id", user?.id || "").eq("school_id", schoolId),
@@ -488,7 +488,7 @@ export default function SchoolTeacherPortal() {
   };
 
   const editRejectedBook = (book: any) => {
-    if (book.school_review_status !== "rejected") return;
+    if (book.school_review_status !== "rejected" || book.uploader_id !== user?.id) return;
     setEditingBookId(book.id);
     setBookTitle(book.title || "");
     setBookAuthor(book.author || "");
@@ -889,15 +889,16 @@ export default function SchoolTeacherPortal() {
   const renderLibrary = () => {
     const visibleBooks = books.filter((book) => {
       const status = book.school_review_status || book.status || "unknown";
+      if (status !== "approved" && book.uploader_id !== user?.id) return false;
       const matchesStatus = bookStatusFilter === "all" || status === bookStatusFilter;
       const query = bookSearch.trim().toLowerCase();
       const matchesSearch = !query || [book.title, book.author, book.subject, book.description]
         .some((value) => String(value || "").toLowerCase().includes(query));
       return matchesStatus && matchesSearch;
     });
-    const pendingCount = books.filter((book) => (book.school_review_status || book.status) === "pending").length;
+    const pendingCount = books.filter((book) => book.uploader_id === user?.id && (book.school_review_status || book.status) === "pending").length;
     const approvedCount = books.filter((book) => (book.school_review_status || book.status) === "approved").length;
-    const rejectedCount = books.filter((book) => book.school_review_status === "rejected").length;
+    const rejectedCount = books.filter((book) => book.uploader_id === user?.id && book.school_review_status === "rejected").length;
 
     return (
       <div className="space-y-5">
@@ -923,7 +924,7 @@ export default function SchoolTeacherPortal() {
             </div>
           </form>
         </SchoolPanel>
-        <SchoolPanel title="Your submitted resources">
+        <SchoolPanel title="Resources for your assigned classes">
           <div className="mb-4 flex flex-col gap-2 sm:flex-row">
             <input aria-label="Search resources" placeholder="Search title, author or subject" className={schoolInputClass + " min-w-0 flex-1"} value={bookSearch} onChange={(event) => setBookSearch(event.target.value)} />
             <select aria-label="Filter resources by review status" className={schoolSelectClass + " sm:w-52"} value={bookStatusFilter} onChange={(event) => setBookStatusFilter(event.target.value)}>
@@ -946,12 +947,12 @@ export default function SchoolTeacherPortal() {
                   <div className="flex flex-wrap gap-2 sm:justify-end">
                     <button type="button" onClick={() => void openLibraryBook(book)} disabled={bookActionId === book.id} className="inline-flex items-center rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"><Eye className="mr-1.5 h-4 w-4" />Preview</button>
                     <button type="button" onClick={() => void downloadLibraryBook(book)} disabled={bookActionId === book.id} className="inline-flex items-center rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"><Download className="mr-1.5 h-4 w-4" />Download</button>
-                    {status === "rejected" && <button type="button" onClick={() => editRejectedBook(book)} className="inline-flex items-center rounded-lg border border-blue-200 px-3 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50"><Pencil className="mr-1.5 h-4 w-4" />Correct & resubmit</button>}
+                    {status === "rejected" && book.uploader_id === user?.id && <button type="button" onClick={() => editRejectedBook(book)} className="inline-flex items-center rounded-lg border border-blue-200 px-3 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50"><Pencil className="mr-1.5 h-4 w-4" />Correct & resubmit</button>}
                   </div>
                 </div>
               </article>;
             })}
-          </div> : <SchoolEmptyState title={books.length ? "No matching resources" : "No resources uploaded"} description={books.length ? "Change the search or status filter to see your submissions." : "Upload textbooks, notes, and learning PDFs for your assigned classes."} />}
+          </div> : <SchoolEmptyState title={books.length ? "No matching resources" : "No resources uploaded"} description={books.length ? "Change the search or status filter to see your class resources." : "Upload textbooks, notes, and learning PDFs for your assigned classes."} />}
         </SchoolPanel>
       </div>
     );
