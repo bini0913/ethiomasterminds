@@ -77,7 +77,9 @@ export default function SchoolTeacherPortal() {
   const [attendanceRecords, setAttendanceRecords] = useState<any[]>([]);
   const [attendanceRecordsError, setAttendanceRecordsError] = useState<string | null>(null);
   const [behaviorReports, setBehaviorReports] = useState<any[]>([]);
+  const [behaviorFollowups, setBehaviorFollowups] = useState<any[]>([]);
   const [behaviorReviewNotes, setBehaviorReviewNotes] = useState<Record<string, string>>({});
+  const [behaviorFollowupOutcome, setBehaviorFollowupOutcome] = useState<Record<string, string>>({});
   const [quizzes, setQuizzes] = useState<any[]>([]);
   const [books, setBooks] = useState<any[]>([]);
   const [bookUploads, setBookUploads] = useState<any[]>([]);
@@ -136,6 +138,10 @@ export default function SchoolTeacherPortal() {
   const [behaviorType, setBehaviorType] = useState("positive");
   const [behaviorSeverity, setBehaviorSeverity] = useState("low");
   const [behaviorDescription, setBehaviorDescription] = useState("");
+  const [followupReportId, setFollowupReportId] = useState("");
+  const [followupType, setFollowupType] = useState("check_in");
+  const [followupDueDate, setFollowupDueDate] = useState(new Date().toLocaleDateString("en-CA"));
+  const [followupNotes, setFollowupNotes] = useState("");
 
   const [messageStudentId, setMessageStudentId] = useState("");
   const [messageParticipants, setMessageParticipants] = useState<string[]>([]);
@@ -153,7 +159,7 @@ export default function SchoolTeacherPortal() {
       const [
         assignmentsRes, sectionsRes, subjectsRes, termsRes, categoriesRes,
         membersRes, assessmentsRes, marksRes, homeworkRes, sessionsRes,
-        behaviorRes, quizzesRes, booksRes, tasksRes, conversationsRes, bookUploadsRes, evaluationsRes,
+        behaviorRes, behaviorFollowupsRes, quizzesRes, booksRes, tasksRes, conversationsRes, bookUploadsRes, evaluationsRes,
       ] = await Promise.all([
       db.from("school_teacher_assignments").select("id,section_id,subject_name,assignment_kind").eq("school_id", schoolId).eq("teacher_membership_id", activeMembership.id),
       db.from("school_sections").select("id,academic_year_id,grade_label,section_name,homeroom_teacher_id").eq("school_id", schoolId),
@@ -166,6 +172,7 @@ export default function SchoolTeacherPortal() {
       db.from("school_homework_assignments").select("id,title,section_id,subject_name,instructions,due_at,total_points,status,review_feedback,created_at").eq("school_id", schoolId).eq("teacher_membership_id", activeMembership.id).order("created_at", { ascending: false }),
       db.from("school_attendance_sessions").select("id,section_id,attendance_date,recorded_by_membership_id,status,submitted_at").eq("school_id", schoolId).order("attendance_date", { ascending: false }).limit(60),
       db.from("school_behavior_reports").select("id,student_membership_id,section_id,reported_by_membership_id,report_type,severity,description,status,review_note,created_at").eq("school_id", schoolId).order("created_at", { ascending: false }).limit(100),
+      db.from("school_behavior_followups").select("id,report_id,student_membership_id,section_id,assigned_to_membership_id,follow_up_type,due_date,notes,status,outcome,completed_at,created_at").eq("school_id", schoolId).order("due_date", { ascending: true }),
       db.from("quizzes").select("id,title,subject,grade,school_section_id,school_review_status,school_review_feedback,created_at").eq("school_id", schoolId).eq("school_teacher_membership_id", activeMembership.id).order("created_at", { ascending: false }),
       db.from("library_books").select("id,title,subject,grade,school_section_id,school_review_status,status,pdf_path").eq("school_id", schoolId).eq("uploader_id", user?.id),
       db.from("school_staff_tasks").select("id,title,description,status,due_date,priority,task_type,response,assigned_by_membership_id").eq("school_id", schoolId).eq("assigned_to_membership_id", activeMembership.id).order("created_at", { ascending: false }),
@@ -173,7 +180,7 @@ export default function SchoolTeacherPortal() {
       db.from("book_uploads").select("book_id,moderation_note,status").eq("uploader_id", user?.id || ""),
         db.from("school_staff_evaluations").select("id,evaluation_type,rating,period_start,period_end,notes,created_at").eq("school_id", schoolId).eq("target_membership_id", activeMembership.id).order("created_at", { ascending: false }).limit(50),
       ]);
-      const error = [assignmentsRes, sectionsRes, subjectsRes, termsRes, categoriesRes, membersRes, assessmentsRes, marksRes, homeworkRes, sessionsRes, behaviorRes, quizzesRes, booksRes, tasksRes, conversationsRes, bookUploadsRes].find((result) => result.error)?.error;
+      const error = [assignmentsRes, sectionsRes, subjectsRes, termsRes, categoriesRes, membersRes, assessmentsRes, marksRes, homeworkRes, sessionsRes, behaviorRes, behaviorFollowupsRes, quizzesRes, booksRes, tasksRes, conversationsRes, bookUploadsRes].find((result) => result.error)?.error;
       if (error) {
         toast.error(error.message || "Teacher workspace could not be loaded.");
         setLoadError("Some school records could not be loaded. Try again.");
@@ -193,6 +200,7 @@ export default function SchoolTeacherPortal() {
     setHomework(homeworkRes.data ?? []);
     setAttendanceSessions(sessionsRes.data ?? []);
     setBehaviorReports(behaviorRes.data ?? []);
+    setBehaviorFollowups(behaviorFollowupsRes.data ?? []);
     setQuizzes(quizzesRes.data ?? []);
     setBooks(booksRes.data ?? []);
     setBookUploads(bookUploadsRes.data ?? []);
@@ -534,14 +542,51 @@ export default function SchoolTeacherPortal() {
   };
 
   const reviewBehaviorReport = async (report: any, approve: boolean) => {
+    const reviewNote = behaviorReviewNotes[report.id]?.trim() || "";
+    if (reviewNote.length > 1000) return toast.error("Review notes cannot exceed 1000 characters.");
+    if (!approve && reviewNote.length < 3) return toast.error("Add a reason of at least 3 characters before rejecting a report.");
     const { error } = await db.rpc("school_review_behavior_report", {
       p_report_id: report.id,
       p_approve: approve,
-      p_review_note: behaviorReviewNotes[report.id]?.trim() || null,
+      p_review_note: reviewNote || null,
     });
     if (error) return toast.error(error.message);
     setBehaviorReviewNotes((current) => ({ ...current, [report.id]: "" }));
     toast.success(approve ? "Behavior report approved and added to the student record." : "Behavior report rejected.");
+    await load();
+  };
+
+  const createBehaviorFollowup = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!followupReportId || !followupDueDate || followupNotes.trim().length < 3) {
+      return toast.error("Choose an approved report, due date and meaningful follow-up notes.");
+    }
+    const { error } = await db.rpc("school_teacher_create_behavior_followup", {
+      p_report_id: followupReportId,
+      p_follow_up_type: followupType,
+      p_due_date: followupDueDate,
+      p_notes: followupNotes.trim(),
+    });
+    if (error) return toast.error(error.message);
+    setFollowupReportId("");
+    setFollowupNotes("");
+    toast.success("Student support follow-up assigned to the homeroom teacher.");
+    await load();
+  };
+
+  const updateBehaviorFollowup = async (followup: any, status: "in_progress" | "completed" | "cancelled") => {
+    const outcome = behaviorFollowupOutcome[followup.id]?.trim() || "";
+    if (status === "completed" && outcome.length < 3) {
+      return toast.error("Add the outcome before completing this follow-up.");
+    }
+    const { error } = await db.rpc("school_teacher_update_behavior_followup", {
+      p_followup_id: followup.id,
+      p_status: status,
+      p_outcome: outcome || null,
+    });
+    if (error) return toast.error(error.message);
+    setBehaviorFollowupOutcome((current) => ({ ...current, [followup.id]: "" }));
+    toast.success(status === "completed" ? "Student support follow-up completed." : status === "cancelled" ? "Follow-up cancelled." : "Follow-up marked in progress.");
     await load();
   };
 
@@ -822,6 +867,52 @@ export default function SchoolTeacherPortal() {
       </SchoolPanel>
       <SchoolPanel title="Reports awaiting homeroom review">
         {behaviorReportsForReview.length ? <div className="space-y-3">{behaviorReportsForReview.map((report) => <div key={report.id} className="rounded-md border border-slate-100 p-3"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-semibold text-slate-800">{memberName(report.student_membership_id)} · {sectionLabel(report.section_id)}</p><p className="mt-1 text-xs capitalize text-slate-500">{report.report_type} · {report.severity} severity</p></div><SchoolStatus value={report.status} /></div><p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{report.description}</p><textarea className={schoolTextareaClass + " mt-3"} value={behaviorReviewNotes[report.id] || ""} onChange={(event) => setBehaviorReviewNotes((current) => ({ ...current, [report.id]: event.target.value }))} placeholder="Optional review note" /><div className="mt-3 flex flex-wrap gap-2"><SchoolPrimaryButton onClick={() => void reviewBehaviorReport(report, true)}>Approve report</SchoolPrimaryButton><SchoolSecondaryButton onClick={() => void reviewBehaviorReport(report, false)}>Reject report</SchoolSecondaryButton></div></div>)}</div> : <SchoolEmptyState title="No reports awaiting review" description="Pending reports for your homeroom sections will appear here." />}
+      </SchoolPanel>
+      <SchoolPanel title="Student support follow-ups">
+        <form onSubmit={createBehaviorFollowup} className="grid gap-3 md:grid-cols-2">
+          <SchoolField label="Approved homeroom report">
+            <select className={schoolSelectClass} value={followupReportId} onChange={(event) => setFollowupReportId(event.target.value)}>
+              <option value="">Choose an approved report</option>
+              {behaviorReports.filter((report) => report.status === "approved" && homeroomSectionIds.includes(report.section_id)).map((report) => (
+                <option key={report.id} value={report.id}>{memberName(report.student_membership_id)} · {report.report_type} · {new Date(report.created_at).toLocaleDateString()}</option>
+              ))}
+            </select>
+          </SchoolField>
+          <SchoolField label="Follow-up type">
+            <select className={schoolSelectClass} value={followupType} onChange={(event) => setFollowupType(event.target.value)}>
+              <option value="check_in">Student check-in</option>
+              <option value="parent_meeting">Parent meeting</option>
+              <option value="learning_support">Learning support</option>
+              <option value="counseling_referral">Counseling referral</option>
+              <option value="monitoring">Ongoing monitoring</option>
+            </select>
+          </SchoolField>
+          <SchoolField label="Due date"><input type="date" min={new Date().toLocaleDateString("en-CA")} className={schoolInputClass} value={followupDueDate} onChange={(event) => setFollowupDueDate(event.target.value)} /></SchoolField>
+          <div className="md:col-span-2"><SchoolField label="Private follow-up notes"><textarea className={schoolTextareaClass} maxLength={2000} value={followupNotes} onChange={(event) => setFollowupNotes(event.target.value)} placeholder="Describe the support action and what should be checked." /></SchoolField></div>
+          <div className="md:col-span-2"><SchoolPrimaryButton type="submit" disabled={!followupReportId || followupNotes.trim().length < 3}>Assign follow-up to homeroom teacher</SchoolPrimaryButton></div>
+        </form>
+        <div className="mt-5 space-y-3">
+          {behaviorFollowups.length ? behaviorFollowups.map((followup) => (
+            <div key={followup.id} className="rounded-md border border-slate-100 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div><p className="text-sm font-semibold text-slate-800">{memberName(followup.student_membership_id)} · {sectionLabel(followup.section_id)}</p><p className="mt-1 text-xs capitalize text-slate-500">{followup.follow_up_type.replace(/_/g, " ")} · Due {followup.due_date}</p></div>
+                <SchoolStatus value={followup.status} />
+              </div>
+              <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{followup.notes}</p>
+              {followup.outcome && <p className="mt-2 rounded bg-slate-50 p-2 text-sm text-slate-600">Outcome: {followup.outcome}</p>}
+              {["open", "in_progress"].includes(followup.status) && (
+                <>
+                  <textarea className={schoolTextareaClass + " mt-3"} maxLength={2000} value={behaviorFollowupOutcome[followup.id] || ""} onChange={(event) => setBehaviorFollowupOutcome((current) => ({ ...current, [followup.id]: event.target.value }))} placeholder="Record the outcome before completing this follow-up." />
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {followup.status === "open" && <SchoolSecondaryButton onClick={() => void updateBehaviorFollowup(followup, "in_progress")}>Start follow-up</SchoolSecondaryButton>}
+                    <SchoolPrimaryButton onClick={() => void updateBehaviorFollowup(followup, "completed")}>Complete with outcome</SchoolPrimaryButton>
+                    <SchoolSecondaryButton onClick={() => void updateBehaviorFollowup(followup, "cancelled")}>Cancel</SchoolSecondaryButton>
+                  </div>
+                </>
+              )}
+            </div>
+          )) : <SchoolEmptyState title="No support follow-ups" description="Approved reports in your homeroom sections can be assigned a private follow-up action here." />}
+        </div>
       </SchoolPanel>
       <SchoolPanel title="Reports you submitted">
         {behaviorReports.filter((report) => report.reported_by_membership_id === activeMembership?.id).length ? <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Student</th><th className="pb-2">Class</th><th className="pb-2">Type</th><th className="pb-2">Severity</th><th className="pb-2">Status</th></tr></thead><tbody className="divide-y divide-slate-100">{behaviorReports.filter((report) => report.reported_by_membership_id === activeMembership?.id).map((report) => <tr key={report.id}><td className="py-3 font-medium text-slate-800">{memberName(report.student_membership_id)}</td><td className="py-3 text-slate-600">{sectionLabel(report.section_id)}</td><td className="py-3 capitalize text-slate-600">{report.report_type}</td><td className="py-3 capitalize text-slate-600">{report.severity}</td><td className="py-3"><SchoolStatus value={report.status} /></td></tr>)}</tbody></table></div> : <SchoolEmptyState title="No behavior reports" description="Your submitted reports will appear here." />}
