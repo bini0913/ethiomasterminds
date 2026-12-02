@@ -97,7 +97,7 @@ BEGIN
 
   -- Completion requires a previously acknowledged final-block transition.
   IF COALESCE(p_completed, false)
-     AND v_saved_block < v_block_count - 1 THEN
+     AND v_saved_block < v_block_count - 2 THEN
     RAISE EXCEPTION 'Complete the lesson blocks in order before finishing';
   END IF;
 
