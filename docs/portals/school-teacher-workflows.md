@@ -201,3 +201,23 @@ Part 1 is a foundation audit/repair; it does **not** claim the whole Teacher Por
 - Verify approved resource visibility for enrolled students and linked parents, and verify pending/rejected content remains hidden from them.
 - Verify the existing academic review queue can approve/reject a resource and that review feedback reaches the submitting teacher.
 - Desktop/tablet/mobile upload, preview, download and correction usability, including large and malformed PDF handling.
+
+
+## Part 9 — communication and messaging
+
+### Delivered
+- Added server-verified unread counts for every conversation the active School Teacher can access.
+- Added idempotent per-message read receipts using the existing school_message_reads table.
+- Unread counts exclude the teacher's own messages and count only messages in RLS-authorized school conversations.
+- Added Supabase Realtime publication for school messages and live inbox refresh while the teacher portal is open.
+- Improved the teacher inbox with unread badges, total unread count, last activity time, and a responsive message composer.
+- Added message length validation, send-in-progress protection, and automatic read marking when a teacher opens a conversation.
+- Message bodies are capped at 10,000 characters in the teacher composer and match the existing database constraint.
+- Reused existing school conversation, parent-link, assignment, RLS, parent-notification, and Supabase infrastructure. No replacement messaging backend or mock data.
+
+### Security and verification boundaries
+- Both new RPCs verify the authenticated user owns the supplied active teacher membership in the requested school.
+- Read marking is allowed only for conversations the teacher can currently access.
+- Unread counts are limited to accessible conversations and messages from other participants.
+- Direct teacher conversations remain restricted to students in assigned sections and parents linked to that student.
+- CI validates the new migration, pgTAP privilege/function contracts, static portal contracts, signed-in desktop/mobile workflows, and application builds.
