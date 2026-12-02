@@ -10,6 +10,9 @@ AS $$
 DECLARE
   v_parent_status text;
   v_parent_creator uuid;
+  v_parent_unit_status text;
+  v_parent_unit_creator uuid;
+  v_curriculum_status text;
   v_grade_levels integer[];
   v_is_admin boolean :=
     public.has_role(auth.uid(), 'admin'::public.app_role)
@@ -37,15 +40,19 @@ BEGIN
   END IF;
 
   IF TG_TABLE_NAME = 'learn_topics' THEN
-    SELECT status, created_by
-    INTO v_parent_status, v_parent_creator
-    FROM public.learn_units
-    WHERE id = NEW.unit_id;
+    SELECT unit.status, unit.created_by, curriculum.status
+    INTO v_parent_status, v_parent_creator, v_curriculum_status
+    FROM public.learn_units AS unit
+    JOIN public.learn_curricula AS curriculum
+      ON curriculum.id = unit.curriculum_id
+    WHERE unit.id = NEW.unit_id;
   ELSIF TG_TABLE_NAME = 'learn_lessons' THEN
-    SELECT status, created_by
-    INTO v_parent_status, v_parent_creator
-    FROM public.learn_topics
-    WHERE id = NEW.topic_id;
+    SELECT topic.status, topic.created_by, unit.status, unit.created_by, curriculum.status
+    INTO v_parent_status, v_parent_creator, v_parent_unit_status, v_parent_unit_creator, v_curriculum_status
+    FROM public.learn_topics AS topic
+    JOIN public.learn_units AS unit ON unit.id = topic.unit_id
+    JOIN public.learn_curricula AS curriculum ON curriculum.id = unit.curriculum_id
+    WHERE topic.id = NEW.topic_id;
   ELSE
     RAISE EXCEPTION 'Unsupported Learn content entity';
   END IF;
@@ -54,21 +61,26 @@ BEGIN
     RAISE EXCEPTION 'The selected parent content does not exist';
   END IF;
 
-  IF v_parent_status = 'archived' THEN
-    RAISE EXCEPTION 'New content cannot be attached to archived content';
+  IF v_parent_status = 'archived'
+     OR v_parent_unit_status = 'archived'
+     OR v_curriculum_status IS DISTINCT FROM 'published' THEN
+    RAISE EXCEPTION 'New content cannot be attached beneath archived or unpublished curriculum content';
   END IF;
 
   IF v_is_admin THEN
     RETURN NEW;
   END IF;
 
-  IF v_is_teacher AND (
-    v_parent_status = 'published'
-    OR (
-      v_parent_creator = auth.uid()
-      AND v_parent_status IN ('draft', 'in_review')
-    )
-  ) THEN
+  IF v_is_teacher
+     AND (
+       v_parent_status = 'published'
+       OR (v_parent_creator = auth.uid() AND v_parent_status IN ('draft', 'in_review'))
+     )
+     AND (
+       v_parent_unit_status IS NULL
+       OR v_parent_unit_status = 'published'
+       OR (v_parent_unit_creator = auth.uid() AND v_parent_unit_status IN ('draft', 'in_review'))
+     ) THEN
     RETURN NEW;
   END IF;
 
