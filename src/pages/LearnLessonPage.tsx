@@ -116,7 +116,17 @@ export default function LearnLessonPage() {
     setReturnPath(`/learn?subject=${encodeURIComponent(unit.subject)}&unit=${unit.id}`);
     const { data: progress } = await client.from("learn_student_lesson_progress").select("current_block,completed,lesson_version").eq("user_id",user.id).eq("lesson_id",lessonId);
     const saved=(progress||[]).find((row:any)=>row.lesson_version===data.version);
-    setStep(challengeMode || saved?.completed ? 0 : Math.max(0, Math.min(Number(saved?.current_block) || 0, getBlocks(data.content).length - 1)));
+    if (!saved) {
+      const { error: startError } = await client.rpc("learn_save_lesson_progress", {
+        p_lesson_id: data.id,
+        p_lesson_version: data.version,
+        p_current_block: 0,
+        p_completed: false,
+      });
+      if (startError) throw startError;
+    }
+    const lastBlock = Math.max(0, getBlocks(data.content).length - 1);
+    setStep(challengeMode || saved?.completed ? 0 : saved ? Math.min(lastBlock, Math.max(0, Number(saved.current_block) + 1)) : 0);
     setLoading(false);
     } catch (error) {
       setLoadError("This lesson could not be loaded. Your saved progress has not been changed.");
@@ -148,7 +158,7 @@ export default function LearnLessonPage() {
     busyRef.current = true;
     setSaving(true);
     try {
-      if(!challengeMode)await saveProgress(visible[next].index);
+      if(!challengeMode)await saveProgress(visible[step].index);
       setStep(next);
       setHintOpen(false);
       window.scrollTo({ top: 0, behavior: reduceMotion ? "instant" : "smooth" });
