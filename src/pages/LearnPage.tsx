@@ -276,15 +276,46 @@ export default function LearnPage() {
           )}
         </>
       ) : selectedUnit ? (
-        <section className="space-y-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="outline">{selectedUnit.unit_code}</Badge>
-            <Badge variant="secondary">Verified source</Badge>
+        <section className="space-y-5">
+          <div className="rounded-3xl border border-primary/15 bg-gradient-to-br from-primary/10 via-card to-card p-5 shadow-sm sm:p-7">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant="outline">{selectedUnit.unit_code}</Badge>
+                  <Badge variant="secondary">Verified source</Badge>
+                  <Badge variant="outline">{selectedUnit.topics.length} topics</Badge>
+                </div>
+                <h2 className="mt-3 text-xl font-extrabold tracking-tight sm:text-2xl">Unit overview</h2>
+                <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
+                  {selectedUnit.description || "This unit is part of the published curriculum. Explore its topics and lessons to build your understanding."}
+                </p>
+              </div>
+              <LearnGuidebook title={selectedUnit.title} description={selectedUnit.description} objectives={selectedUnit.learning_objectives} sourceTitle={selectedUnit.source_title} sourceReference={selectedUnit.source_reference} sourceUrl={selectedUnit.source_url} />
+            </div>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
-            <p className="text-sm text-muted-foreground">{selectedUnit.topics.length} topics · {selectedUnit.source_title}</p>
-            <LearnGuidebook title={selectedUnit.title} description={selectedUnit.description} objectives={selectedUnit.learning_objectives} sourceTitle={selectedUnit.source_title} sourceReference={selectedUnit.source_reference} sourceUrl={selectedUnit.source_url} />
+
+          {selectedUnit.learning_objectives?.length > 0 && (
+            <section className="rounded-2xl border border-border bg-card p-5" aria-labelledby="learn-unit-objectives">
+              <h3 id="learn-unit-objectives" className="font-bold">What you will learn</h3>
+              <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+                {selectedUnit.learning_objectives.map((objective, index) => (
+                  <li key={index} className="flex gap-2 text-sm leading-6">
+                    <CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-primary"/>
+                    <span>{objective}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <div className="rounded-2xl border border-border bg-muted/40 p-5">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Textbook / source reference</p>
+            <p className="mt-1 text-sm font-semibold">{selectedUnit.source_title}</p>
+            {selectedUnit.source_reference && <p className="mt-1 text-sm text-muted-foreground">{selectedUnit.source_reference}</p>}
+            {selectedUnit.source_url && <a className="mt-2 inline-block text-sm font-semibold text-primary underline underline-offset-4" href={selectedUnit.source_url} target="_blank" rel="noreferrer">Open source reference</a>}
           </div>
+
+          <p className="text-sm text-muted-foreground">Opening this overview does not mark the unit as completed or mastered. Topic completion requires finishing its published lessons and answering its published questions; it does not automatically mean mastery.</p>
           <LearnJourneyRoad topics={selectedUnit.topics} />
         </section>
       ) : (
