@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   LayoutDashboard, School, ClipboardCheck, BookOpen, Library, CalendarCheck,
   ShieldCheck, MessageSquare, ClipboardList, BarChart3, Plus, Send, Check, FileText,
-  RefreshCw, Upload, CalendarDays,
+  RefreshCw, Upload, CalendarDays, Eye, Download, Pencil, X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -17,7 +17,7 @@ import {
   SchoolPrimaryButton, SchoolSecondaryButton, SchoolField,
   schoolInputClass, schoolSelectClass, schoolTextareaClass,
 } from "@/components/school/SchoolPortalPrimitives";
-import { createBook } from "@/lib/libraryApi";
+import { createBook, downloadBookPdf, getPdfPublicUrl, updateBook } from "@/lib/libraryApi";
 
 const navItems: SchoolNavItem[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
@@ -128,6 +128,10 @@ export default function SchoolTeacherPortal() {
   const [bookType, setBookType] = useState<"textbook" | "notes" | "practice" | "reference">("textbook");
   const [bookFile, setBookFile] = useState<File | null>(null);
   const [bookUploading, setBookUploading] = useState(false);
+  const [editingBookId, setEditingBookId] = useState("");
+  const [bookSearch, setBookSearch] = useState("");
+  const [bookStatusFilter, setBookStatusFilter] = useState("all");
+  const [bookActionId, setBookActionId] = useState("");
 
   const [attendanceSectionId, setAttendanceSectionId] = useState("");
   const [attendanceDate, setAttendanceDate] = useState(new Date().toLocaleDateString("en-CA"));
@@ -174,10 +178,10 @@ export default function SchoolTeacherPortal() {
       db.from("school_behavior_reports").select("id,student_membership_id,section_id,reported_by_membership_id,report_type,severity,description,status,review_note,created_at").eq("school_id", schoolId).order("created_at", { ascending: false }).limit(100),
       db.from("school_behavior_followups").select("id,report_id,student_membership_id,section_id,assigned_to_membership_id,follow_up_type,due_date,notes,status,outcome,completed_at,created_at").eq("school_id", schoolId).order("due_date", { ascending: true }),
       db.from("quizzes").select("id,title,subject,grade,school_section_id,school_review_status,school_review_feedback,created_at").eq("school_id", schoolId).eq("school_teacher_membership_id", activeMembership.id).order("created_at", { ascending: false }),
-      db.from("library_books").select("id,title,subject,grade,school_section_id,school_review_status,status,pdf_path").eq("school_id", schoolId).eq("uploader_id", user?.id),
+      db.from("library_books").select("id,title,author,description,subject,type,grade,school_grade_label,school_section_id,school_review_status,status,pdf_path,created_at,uploader_id").eq("school_id", schoolId).order("created_at", { ascending: false }),
       db.from("school_staff_tasks").select("id,title,description,status,due_date,priority,task_type,response,assigned_by_membership_id").eq("school_id", schoolId).eq("assigned_to_membership_id", activeMembership.id).order("created_at", { ascending: false }),
       db.from("school_conversations").select("id,conversation_type,section_id,student_membership_id,subject_name,last_message_at").eq("school_id", schoolId).order("last_message_at", { ascending: false }).limit(100),
-      db.from("book_uploads").select("book_id,moderation_note,status").eq("uploader_id", user?.id || ""),
+      db.from("book_uploads").select("book_id,moderation_note,status,school_review_status,updated_at").eq("uploader_id", user?.id || "").eq("school_id", schoolId),
         db.from("school_staff_evaluations").select("id,evaluation_type,rating,period_start,period_end,notes,created_at").eq("school_id", schoolId).eq("target_membership_id", activeMembership.id).order("created_at", { ascending: false }).limit(50),
       ]);
       const error = [assignmentsRes, sectionsRes, subjectsRes, termsRes, categoriesRes, membersRes, assessmentsRes, marksRes, homeworkRes, sessionsRes, behaviorRes, behaviorFollowupsRes, quizzesRes, booksRes, tasksRes, conversationsRes, bookUploadsRes].find((result) => result.error)?.error;
@@ -478,25 +482,92 @@ export default function SchoolTeacherPortal() {
     await load();
   };
 
+  const resetBookForm = () => {
+    setBookTitle(""); setBookAuthor(""); setBookDescription(""); setBookFile(null);
+    setBookSectionId(""); setBookSubject(""); setBookType("textbook"); setEditingBookId("");
+  };
+
+  const editRejectedBook = (book: any) => {
+    if (book.school_review_status !== "rejected" || book.uploader_id !== user?.id) return;
+    setEditingBookId(book.id);
+    setBookTitle(book.title || "");
+    setBookAuthor(book.author || "");
+    setBookDescription(book.description || "");
+    setBookSectionId(book.school_section_id || "");
+    setBookSubject(book.subject || "");
+    setBookType(["textbook", "notes", "practice", "reference"].includes(book.type) ? book.type : "textbook");
+    setBookFile(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const openLibraryBook = async (book: any) => {
+    const popup = window.open("about:blank", "_blank");
+    if (!popup) return toast.error("Allow pop-ups to preview this private resource.");
+    setBookActionId(book.id);
+    try {
+      const signedUrl = await getPdfPublicUrl(book.pdf_path);
+      if (!signedUrl) throw new Error("The resource file is unavailable.");
+      popup.opener = null;
+      popup.location.href = signedUrl;
+    } catch (error: any) {
+      popup.close();
+      toast.error(error?.message || "Resource preview is unavailable.");
+    } finally {
+      setBookActionId("");
+    }
+  };
+
+  const downloadLibraryBook = async (book: any) => {
+    setBookActionId(book.id);
+    try {
+      await downloadBookPdf(book.pdf_path, book.title || "learning-resource");
+      toast.success("Resource download started.");
+    } catch (error: any) {
+      toast.error(error?.message || "Resource download failed.");
+    } finally {
+      setBookActionId("");
+    }
+  };
+
   const uploadLibraryBook = async (event: React.FormEvent) => {
     event.preventDefault();
-    const section = sections.find((item) => item.id === bookSectionId);
-    if (!section || !bookTitle.trim() || !bookSubject || !bookFile || !user?.id) return toast.error("Complete the resource details and choose a PDF.");
+    if (!bookTitle.trim() || !bookSubject || !bookSectionId || !user?.id) {
+      return toast.error("Complete the resource title, assigned section and subject.");
+    }
     setBookUploading(true);
     try {
-      await createBook({
-        title: bookTitle.trim(), author: bookAuthor.trim() || user.name,
-        subject: bookSubject, description: bookDescription.trim(),
-        gradeLevel: Number(String(section.grade_label).match(/\d+/)?.[0] || 0) || null,
-        type: bookType, bookCategory: "academic", pdfFile: bookFile,
-        uploaderId: user.id, uploaderRole: "teacher",
-        schoolSubmission: { schoolId: schoolId!, sectionId: section.id },
-      });
-      toast.success("Resource uploaded and sent to an authorized academic leader for approval.");
-      setBookTitle(""); setBookAuthor(""); setBookDescription(""); setBookFile(null);
+      if (editingBookId) {
+        const rejectedBook = books.find((book) => book.id === editingBookId && book.school_review_status === "rejected");
+        if (!rejectedBook) throw new Error("This resource is no longer available for correction.");
+        await updateBook(editingBookId, {
+          title: bookTitle.trim(),
+          author: bookAuthor.trim() || user.name,
+          description: bookDescription.trim(),
+          type: bookType,
+        });
+        const { error } = await db.rpc("school_teacher_resubmit_library_book", { p_book_id: editingBookId });
+        if (error) throw error;
+        toast.success("Corrected resource resubmitted for academic review.");
+      } else {
+        if (!bookFile) return toast.error("Choose a PDF file to upload.");
+        const section = sections.find((item) => item.id === bookSectionId);
+        if (!section || !assignmentsForSection(section.id).some((assignment) =>
+          assignment.assignment_kind === "subject" && assignment.subject_name === bookSubject
+        )) return toast.error("Choose a subject assigned to you in the selected section.");
+        await createBook({
+          title: bookTitle.trim(), author: bookAuthor.trim() || user.name,
+          subject: bookSubject, description: bookDescription.trim(),
+          gradeLevel: Number(String(section.grade_label).match(/\d+/)?.[0] || 0) || null,
+          type: bookType, bookCategory: "academic", pdfFile: bookFile,
+          uploaderId: user.id, uploaderRole: "teacher",
+          schoolSubmission: { schoolId: schoolId!, sectionId: section.id },
+        });
+        toast.success("Resource uploaded and sent for authorized academic review.");
+      }
+      resetBookForm();
       await load();
     } catch (error: any) {
-      toast.error(error?.message || "Library resource upload failed.");
+      toast.error(error?.message || "Library resource could not be saved.");
     } finally {
       setBookUploading(false);
     }
@@ -815,28 +886,79 @@ export default function SchoolTeacherPortal() {
     </div>
   );
 
-  const renderLibrary = () => (
-    <div className="space-y-5">
-      <SchoolPageHeading title="Textbooks, notes & resources" description="Upload PDFs for your assigned subject and section. Resources remain unavailable to students until the authorized academic leader approves them." />
-      <SchoolPanel title="Upload learning resource">
-        <form onSubmit={uploadLibraryBook} className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          <SchoolField label="Resource title"><input className={schoolInputClass} value={bookTitle} onChange={(event) => setBookTitle(event.target.value)} /></SchoolField>
-          <SchoolField label="Author"><input className={schoolInputClass} value={bookAuthor} onChange={(event) => setBookAuthor(event.target.value)} /></SchoolField>
-          <SchoolField label="Assigned section"><select className={schoolSelectClass} value={bookSectionId} onChange={(event) => setBookSectionId(event.target.value)}><option value="">Choose section</option>{assignedSections.map((section) => <option key={section.id} value={section.id}>{sectionLabel(section.id)}</option>)}</select></SchoolField>
-          <SchoolField label="Subject"><select className={schoolSelectClass} value={bookSubject} onChange={(event) => setBookSubject(event.target.value)}><option value="">Choose subject</option>{assignmentsForSection(bookSectionId).filter((assignment) => assignment.assignment_kind === "subject").map((assignment) => <option key={assignment.id} value={assignment.subject_name}>{assignment.subject_name}</option>)}</select></SchoolField>
-          <SchoolField label="Resource type"><select className={schoolSelectClass} value={bookType} onChange={(event) => setBookType(event.target.value as typeof bookType)}><option value="textbook">Textbook</option><option value="notes">Notes</option><option value="practice">Practice</option><option value="reference">Reference</option></select></SchoolField>
-          <SchoolField label="PDF file"><input type="file" accept="application/pdf,.pdf" className={schoolInputClass + " py-2"} onChange={(event) => setBookFile(event.target.files?.[0] ?? null)} /></SchoolField>
-          <div className="md:col-span-2 xl:col-span-3"><SchoolField label="Description"><textarea className={schoolTextareaClass} value={bookDescription} onChange={(event) => setBookDescription(event.target.value)} /></SchoolField></div>
-          <div className="md:col-span-2 xl:col-span-3"><SchoolPrimaryButton type="submit" disabled={bookUploading}><Upload className="mr-2 h-4 w-4" />{bookUploading ? "Uploading…" : "Upload for authorized academic leader approval"}</SchoolPrimaryButton></div>
-        </form>
-      </SchoolPanel>
-      <SchoolPanel title="Your submitted resources">
-        {books.length ? <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Resource</th><th className="pb-2">Class</th><th className="pb-2">Subject</th><th className="pb-2">Status</th></tr></thead><tbody className="divide-y divide-slate-100">{books.map((book) => <tr key={book.id}><td className="py-3 font-medium text-slate-800"><p>{book.title}</p>{bookUploads.find((upload) => upload.book_id === book.id)?.moderation_note && <p className="mt-1 text-xs font-normal text-amber-700">Manager feedback: {bookUploads.find((upload) => upload.book_id === book.id)?.moderation_note}</p>}</td><td className="py-3 text-slate-600">{sectionLabel(book.school_section_id)}</td><td className="py-3 text-slate-600">{book.subject}</td><td className="py-3"><SchoolStatus value={book.school_review_status || book.status} /></td></tr>)}</tbody></table></div> : <SchoolEmptyState title="No resources uploaded" description="Upload textbooks, notes, and learning PDFs for your assigned classes." />}
-      </SchoolPanel>
-    </div>
-  );
+  const renderLibrary = () => {
+    const visibleBooks = books.filter((book) => {
+      const status = book.school_review_status || book.status || "unknown";
+      if (status !== "approved" && book.uploader_id !== user?.id) return false;
+      const matchesStatus = bookStatusFilter === "all" || status === bookStatusFilter;
+      const query = bookSearch.trim().toLowerCase();
+      const matchesSearch = !query || [book.title, book.author, book.subject, book.description]
+        .some((value) => String(value || "").toLowerCase().includes(query));
+      return matchesStatus && matchesSearch;
+    });
+    const pendingCount = books.filter((book) => book.uploader_id === user?.id && (book.school_review_status || book.status) === "pending").length;
+    const approvedCount = books.filter((book) => (book.school_review_status || book.status) === "approved").length;
+    const rejectedCount = books.filter((book) => book.uploader_id === user?.id && book.school_review_status === "rejected").length;
 
-  const renderAttendance = () => (
+    return (
+      <div className="space-y-5">
+        <SchoolPageHeading title="Textbooks, notes & resources" description="Upload PDF learning materials for your assigned subjects and sections. Students and linked parents can access school resources only after authorized approval." />
+        <div className="grid gap-3 sm:grid-cols-3">
+          <SchoolMetric label="Awaiting review" value={pendingCount} icon={RefreshCw} />
+          <SchoolMetric label="Approved resources" value={approvedCount} icon={Check} />
+          <SchoolMetric label="Returned for correction" value={rejectedCount} icon={FileText} />
+        </div>
+        <SchoolPanel title={editingBookId ? "Correct and resubmit resource" : "Upload learning resource"}>
+          <form onSubmit={uploadLibraryBook} className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            <SchoolField label="Resource title"><input required maxLength={180} className={schoolInputClass} value={bookTitle} onChange={(event) => setBookTitle(event.target.value)} /></SchoolField>
+            <SchoolField label="Author"><input maxLength={160} className={schoolInputClass} value={bookAuthor} onChange={(event) => setBookAuthor(event.target.value)} /></SchoolField>
+            <SchoolField label="Assigned section"><select required disabled={!!editingBookId} className={schoolSelectClass} value={bookSectionId} onChange={(event) => { setBookSectionId(event.target.value); setBookSubject(""); }}><option value="">Choose section</option>{assignedSections.map((section) => <option key={section.id} value={section.id}>{sectionLabel(section.id)}</option>)}</select></SchoolField>
+            <SchoolField label="Subject"><select required disabled={!!editingBookId} className={schoolSelectClass} value={bookSubject} onChange={(event) => setBookSubject(event.target.value)}><option value="">Choose subject</option>{assignmentsForSection(bookSectionId).filter((assignment) => assignment.assignment_kind === "subject").map((assignment) => <option key={assignment.id} value={assignment.subject_name}>{assignment.subject_name}</option>)}</select></SchoolField>
+            <SchoolField label="Resource type"><select className={schoolSelectClass} value={bookType} onChange={(event) => setBookType(event.target.value as typeof bookType)}><option value="textbook">Textbook</option><option value="notes">Notes</option><option value="practice">Practice</option><option value="reference">Reference</option></select></SchoolField>
+            {!editingBookId && <SchoolField label="PDF file (maximum 50 MB)"><input required type="file" accept="application/pdf,.pdf" className={schoolInputClass + " py-2"} onChange={(event) => setBookFile(event.target.files?.[0] ?? null)} /></SchoolField>}
+            <div className="md:col-span-2 xl:col-span-3"><SchoolField label="Description"><textarea maxLength={4000} className={schoolTextareaClass} value={bookDescription} onChange={(event) => setBookDescription(event.target.value)} /></SchoolField></div>
+            <div className="flex flex-wrap items-center gap-2 md:col-span-2 xl:col-span-3">
+              <SchoolPrimaryButton type="submit" disabled={bookUploading}><Upload className="mr-2 h-4 w-4" />{bookUploading ? "Saving…" : editingBookId ? "Save corrections and resubmit" : "Upload for academic review"}</SchoolPrimaryButton>
+              {editingBookId && <SchoolSecondaryButton type="button" onClick={resetBookForm}><X className="mr-2 h-4 w-4" />Cancel correction</SchoolSecondaryButton>}
+              <p className="text-xs text-slate-500">{editingBookId ? "The original PDF and assigned class remain unchanged. Update the metadata requested in the review feedback." : "PDF files are validated before upload and remain private behind signed, permission-checked access."}</p>
+            </div>
+          </form>
+        </SchoolPanel>
+        <SchoolPanel title="Resources for your assigned classes">
+          <div className="mb-4 flex flex-col gap-2 sm:flex-row">
+            <input aria-label="Search resources" placeholder="Search title, author or subject" className={schoolInputClass + " min-w-0 flex-1"} value={bookSearch} onChange={(event) => setBookSearch(event.target.value)} />
+            <select aria-label="Filter resources by review status" className={schoolSelectClass + " sm:w-52"} value={bookStatusFilter} onChange={(event) => setBookStatusFilter(event.target.value)}>
+              <option value="all">All statuses</option><option value="pending">Awaiting review</option><option value="approved">Approved</option><option value="rejected">Returned for correction</option>
+            </select>
+          </div>
+          {visibleBooks.length ? <div className="space-y-3">
+            {visibleBooks.map((book) => {
+              const status = book.school_review_status || book.status || "unknown";
+              const feedback = bookUploads.find((upload) => upload.book_id === book.id)?.moderation_note;
+              return <article key={book.id} className="rounded-xl border border-slate-200 p-4">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold text-slate-900">{book.title}</h3><SchoolStatus value={status} /></div>
+                    <p className="mt-1 text-sm text-slate-600">{book.author || "Author not provided"} · {book.subject} · {sectionLabel(book.school_section_id)} · {book.type || "Resource"}</p>
+                    {book.description && <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">{book.description}</p>}
+                    {feedback && <div className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900"><span className="font-medium">Academic review feedback:</span> {feedback}</div>}
+                    <p className="mt-2 text-xs text-slate-500">Submitted {book.created_at ? new Date(book.created_at).toLocaleDateString() : "date unavailable"}</p>
+                  </div>
+                  <div className="flex flex-wrap gap-2 sm:justify-end">
+                    <button type="button" onClick={() => void openLibraryBook(book)} disabled={bookActionId === book.id} className="inline-flex items-center rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"><Eye className="mr-1.5 h-4 w-4" />Preview</button>
+                    <button type="button" onClick={() => void downloadLibraryBook(book)} disabled={bookActionId === book.id} className="inline-flex items-center rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"><Download className="mr-1.5 h-4 w-4" />Download</button>
+                    {status === "rejected" && book.uploader_id === user?.id && <button type="button" onClick={() => editRejectedBook(book)} className="inline-flex items-center rounded-lg border border-blue-200 px-3 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50"><Pencil className="mr-1.5 h-4 w-4" />Correct & resubmit</button>}
+                  </div>
+                </div>
+              </article>;
+            })}
+          </div> : <SchoolEmptyState title={books.length ? "No matching resources" : "No resources uploaded"} description={books.length ? "Change the search or status filter to see your class resources." : "Upload textbooks, notes, and learning PDFs for your assigned classes."} />}
+        </SchoolPanel>
+      </div>
+    );
+  };
+
+    const renderAttendance = () => (
     <div className="space-y-5">
       <SchoolPageHeading title="Homeroom attendance" description="Daily attendance can only be recorded for sections where you are the assigned homeroom teacher." />
       <SchoolPanel title="Record daily attendance">

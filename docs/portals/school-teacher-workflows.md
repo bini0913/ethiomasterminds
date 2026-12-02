@@ -123,7 +123,7 @@ Attendance history could select a submitted/locked session and the same lock sta
 5. **Part 5 — Homework:** teacher-side atomic creation/edit/resubmission, maximum score, guarded grading/return, student response submission and private attachments implemented; signed-in E2E verification remains.
 6. **Part 6 — Attendance:** complete this workflow with an atomic homeroom submission RPC, complete-roster and duplicate protection, date navigation, immutable submitted sessions, audited school-leadership corrections and linked-parent notifications.
 7. **Part 7 — Behavior:** scoped reporting, homeroom review, private follow-ups, rejection reasons and audit history implemented; clean-reset, signed-in negative-scope and device verification remain.
-8. **Part 8 — Resources:** upload/preview/download, secure storage, metadata integrity, approval and student access.
+8. **Part 8 — Resources:** upload/preview/download, secure storage, metadata integrity, approval and student access; teacher-side workflow implemented, with release verification tracked below.
 9. **Part 9 — Communication:** teacher/student/linked-parent messaging, participant scope, delivery, unread state, realtime and failure/retry.
 10. **Part 10 — Tasks, progress and evaluation:** teacher tasks, student progress signals, evaluation visibility and leave integration.
 11. **Part 11 — Integration and release QA:** cross-workflow validation, RLS negative tests, desktop/mobile, Android, Windows and full reliability checks.
@@ -182,3 +182,22 @@ Part 1 is a foundation audit/repair; it does **not** claim the whole Teacher Por
 - Signed-in leadership correction test with audit-history visibility and parent notification.
 - Verify linked-parent notifications appear in the actual parent portal and mobile push delivery, not only in the database notification table.
 - Desktop/tablet/mobile attendance workflow review and regression for history navigation.
+
+
+## Part 8 — resources and library
+
+### Delivered
+- Expanded the School Teacher resource workspace with real submission counts, status filtering, search, resource metadata and review feedback.
+- Teachers can also preview and download approved resources shared to their assigned subjects/sections. Pending and rejected items from other teachers are not shown in the teacher workspace; correction actions remain limited to the submitting teacher.
+- Added private PDF preview through short-lived signed storage URLs and direct download through the existing permission-checked storage client. The library buckets remain private; no public bucket or bypass URL was introduced.
+- Retained the existing 50 MB PDF validation and guarded school submission RPC. Uploads remain pending until the existing authorized school review workflow approves them.
+- Added correction of rejected resource metadata and a guarded resubmission RPC. The RPC requires the original active teacher to retain the matching subject/section assignment, accepts only draft/rejected items, preserves immutable school ownership and scope, and atomically returns both the resource and its moderation record to pending.
+- Added database privilege/function-contract tests and a static School Teacher Part 8 checker to signed-in portal reliability CI.
+- No mock data, new storage bucket, or replacement backend was introduced.
+
+### Verification still required
+- Clean database reset and Part 8 pgTAP execution on CI.
+- Signed-in positive and negative tests for assigned teacher, wrong subject/section, inactive teacher, cross-school user and other teacher attempting to preview, download, edit or resubmit.
+- Verify approved resource visibility for enrolled students and linked parents, and verify pending/rejected content remains hidden from them.
+- Verify the existing academic review queue can approve/reject a resource and that review feedback reaches the submitting teacher.
+- Desktop/tablet/mobile upload, preview, download and correction usability, including large and malformed PDF handling.
