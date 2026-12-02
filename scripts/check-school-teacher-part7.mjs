@@ -17,7 +17,7 @@ const checks = [
   ["Follow-up table has RLS enabled", migration.includes("ALTER TABLE public.school_behavior_followups ENABLE ROW LEVEL SECURITY")],
   ["Follow-up history has RLS enabled", migration.includes("ALTER TABLE public.school_behavior_followup_history ENABLE ROW LEVEL SECURITY")],
   ["Review history has RLS enabled", migration.includes("ALTER TABLE public.school_behavior_report_review_history ENABLE ROW LEVEL SECURITY")],
-  ["Direct follow-up writes are revoked from clients", migration.includes("REVOKE ALL ON public.school_behavior_followups FROM PUBLIC, anon") && migration.includes("GRANT SELECT ON public.school_behavior_followups TO authenticated")],
+  ["Direct follow-up writes are revoked from clients", migration.includes("REVOKE ALL ON public.school_behavior_followups FROM PUBLIC, anon, authenticated") && migration.includes("GRANT SELECT ON public.school_behavior_followups TO authenticated")],
   ["Follow-up creation verifies approved report and homeroom scope", migration.includes("school_can_manage_behavior_followup(p_report_id)") && migration.includes("v_report.status <> 'approved'")],
   ["Follow-up update is limited to assigned teacher or leadership", migration.includes("v_actor_membership = v_followup.assigned_to_membership_id") && migration.includes("Only the assigned homeroom teacher or school leadership")],
   ["Follow-up completion requires outcome and terminal states lock", migration.includes("A meaningful outcome is required to complete a follow-up") && migration.includes("Completed or cancelled follow-ups are locked")],
