@@ -18,7 +18,7 @@ INSERT INTO public.user_roles (user_id, role) VALUES
   ('a1000000-0000-4000-8000-000000000003', 'teacher'),
   ('a1000000-0000-4000-8000-000000000004', 'student');
 
-SELECT plan(18);
+SELECT plan(15);
 
 -- Administrator creates and publishes a curriculum only after independent teacher approval.
 SET LOCAL ROLE authenticated;
