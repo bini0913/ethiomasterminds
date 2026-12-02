@@ -1,0 +1,41 @@
+BEGIN;
+
+CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
+
+SELECT plan(8);
+
+SELECT ok(
+  NOT has_function_privilege('anon', 'public.learn_save_lesson_progress(uuid,integer,integer,boolean)', 'EXECUTE'),
+  'anonymous users cannot call lesson progress persistence'
+);
+SELECT ok(
+  has_function_privilege('authenticated', 'public.learn_save_lesson_progress(uuid,integer,integer,boolean)', 'EXECUTE'),
+  'authenticated students can call guarded lesson progress persistence'
+);
+SELECT ok(
+  position('for update' IN lower(pg_get_functiondef('public.learn_save_lesson_progress(uuid,integer,integer,boolean)'::regprocedure))) > 0,
+  'lesson progress row is locked during progression validation'
+);
+SELECT ok(
+  position('p_current_block > v_saved_block + 1' IN lower(pg_get_functiondef('public.learn_save_lesson_progress(uuid,integer,integer,boolean)'::regprocedure))) > 0,
+  'server rejects skipped lesson blocks'
+);
+SELECT ok(
+  position('p_current_block <> 0 or coalesce(p_completed, false)' IN lower(pg_get_functiondef('public.learn_save_lesson_progress(uuid,integer,integer,boolean)'::regprocedure))) > 0,
+  'a new lesson must begin at block zero and cannot be completed immediately'
+);
+SELECT ok(
+  position('v_saved_block < v_block_count - 1' IN lower(pg_get_functiondef('public.learn_save_lesson_progress(uuid,integer,integer,boolean)'::regprocedure))) > 0,
+  'lesson completion requires the previous block to have been reached'
+);
+SELECT ok(
+  position('on conflict (user_id, lesson_id, lesson_version) do nothing' IN lower(pg_get_functiondef('public.learn_save_lesson_progress(uuid,integer,integer,boolean)'::regprocedure))) > 0,
+  'concurrent first-open requests initialize progress safely'
+);
+SELECT ok(
+  position('set search_path = public, pg_temp' IN lower(pg_get_functiondef('public.learn_save_lesson_progress(uuid,integer,integer,boolean)'::regprocedure))) > 0,
+  'security definer function uses a fixed search path'
+);
+
+SELECT * FROM finish();
+ROLLBACK;
