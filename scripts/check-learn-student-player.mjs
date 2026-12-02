@@ -21,7 +21,7 @@ assert.ok(player.includes('learn_save_lesson_progress'), "Lesson progress must b
 assert.ok(player.includes('learn_submit_lesson_answer') && player.includes('learn_submit_topic_challenge_answer'), "Lesson and Boss Challenge answers must use their separate database RPCs");
 assert.ok(player.includes('block.type==="question"'), "Challenge mode must focus on question blocks");
 assert.ok(player.includes('eq("topic_id",challengeTopicId)') && player.includes("questionPool"), "Boss Challenge must assemble questions from every published lesson in the selected topic");
-assert.ok(player.includes("p_lesson_id:question.lessonId") && player.includes("p_block_index:question.index"), "Topic challenge answers must be checked against their original published lesson and block");
+assert.ok(/p_lesson_id:\s*question\.lessonId/.test(player) && /p_block_index:\s*question\.index/.test(player), "Topic challenge answers must be checked against their original published lesson and block");
 assert.ok(road.includes('from("learn_published_lessons")'), "Road must only show published lessons");
 assert.ok(road.includes('learn_student_lesson_progress') && road.includes('learn_student_lesson_attempts'), "Road must recalculate completion from current lesson versions and question attempts");
 assert.ok(road.includes('mode=challenge'), "Road must provide a separate question point");
