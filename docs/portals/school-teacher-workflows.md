@@ -212,6 +212,7 @@ Part 1 is a foundation audit/repair; it does **not** claim the whole Teacher Por
 - Added Supabase Realtime publication for school messages and live inbox refresh while the teacher portal is open.
 - Improved the teacher inbox with unread badges, total unread count, last activity time, and a responsive message composer.
 - Added message length validation, send-in-progress protection, and automatic read marking when a teacher opens a conversation.
+- Message bodies are capped at 10,000 characters in the teacher composer and match the existing database constraint.
 - Reused existing school conversation, parent-link, assignment, RLS, parent-notification, and Supabase infrastructure. No replacement messaging backend or mock data.
 
 ### Security and verification boundaries
