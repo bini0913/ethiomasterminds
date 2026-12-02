@@ -11,7 +11,7 @@ import { db } from "@/integrations/untypedClient";
 type Topic = { id: string; title: string; description: string; sequence_number: number; source_reference: string };
 type Lesson = { id: string; topic_id: string; title: string; sequence_number: number; content: Record<string, any>; version: number; estimated_minutes?: number | null };
 type LessonProgress = { lesson_id: string; lesson_version: number; completed: boolean };
-type QuestionAttempt = { lesson_id: string; lesson_version: number; block_index: number; is_correct: boolean };
+type QuestionAttempt = { lesson_id: string; lesson_version: number; block_index: number; is_correct: boolean; attempt_context: "lesson" | "challenge" };
 type NodeState = "locked" | "available" | "active" | "completed" | "mastered" | "review";
 type RoadNode = { key: string; kind: "lesson" | "challenge"; lesson: Lesson; topic: Topic; state: NodeState; questionCount: number };
 type TopicSection = { topic: Topic; nodes: RoadNode[]; mastered: boolean; needsReview: boolean; lessonCount: number; answeredCount: number; accuracy: number };
@@ -69,7 +69,7 @@ export default function LearnJourneyRoad({ topics }: { topics: Topic[] }) {
         if (ids.length) {
           const [progress, attempts] = await Promise.all([
             client.from("learn_student_lesson_progress").select("lesson_id,lesson_version,completed").eq("user_id", user.id).in("lesson_id", ids),
-            client.from("learn_student_lesson_attempts").select("lesson_id,lesson_version,block_index,is_correct").eq("user_id", user.id).in("lesson_id", ids),
+            client.from("learn_student_lesson_attempts").select("lesson_id,lesson_version,block_index,is_correct,attempt_context").eq("user_id", user.id).in("lesson_id", ids),
           ]);
           if (progress.error) throw progress.error;
           if (attempts.error) throw attempts.error;
@@ -94,13 +94,20 @@ export default function LearnJourneyRoad({ topics }: { topics: Topic[] }) {
 
   const { sections, totals, nextNode } = useMemo(() => {
     const completedKeys = new Set(progressRows.filter((row) => row.completed).map((row) => `${row.lesson_id}:${row.lesson_version}`));
-    const answered = new Map<string, boolean>(); attemptRows.forEach((row) => { const key = `${row.lesson_id}:${row.lesson_version}:${row.block_index}`; answered.set(key, Boolean(answered.get(key) || row.is_correct)); });
+    const answered = new Map<string, boolean>();
+    const challengeAnswered = new Set<string>();
+    attemptRows.forEach((row) => {
+      const key = `${row.lesson_id}:${row.lesson_version}:${row.block_index}`;
+      answered.set(key, Boolean(answered.get(key) || row.is_correct));
+      if (row.attempt_context === "challenge") challengeAnswered.add(key);
+    });
     let assigned = false; let total = 0; let completed = 0; let recommendation: RoadNode | null = null;
     const result: TopicSection[] = topics.slice().sort((a, b) => a.sequence_number - b.sequence_number).map((topic) => {
       const topicLessons = lessons.filter((lesson) => lesson.topic_id === topic.id).sort((a, b) => a.sequence_number - b.sequence_number);
       const questionKeys = topicLessons.flatMap((lesson) => questionIndexes(lesson).map((index) => `${lesson.id}:${lesson.version}:${index}`));
       const answeredCount = questionKeys.filter((key) => answered.has(key)).length; const correctCount = questionKeys.filter((key) => answered.get(key) === true).length; const accuracy = answeredCount ? correctCount / answeredCount : 0;
-      const challengeCompleted = questionKeys.length > 0 && answeredCount >= questionKeys.length;
+      const challengeAnsweredCount = questionKeys.filter((key) => challengeAnswered.has(key)).length;
+      const challengeCompleted = questionKeys.length > 0 && challengeAnsweredCount >= questionKeys.length;
       const challengeQuestionCount = questionKeys.length;
       const lessonsDone = topicLessons.length > 0 && topicLessons.every((lesson) => completedKeys.has(`${lesson.id}:${lesson.version}`)); const mastered = lessonsDone && answeredCount >= 5 && accuracy >= 0.8; const needsReview = lessonsDone && answeredCount >= 5 && accuracy < 0.6;
       const nodes: RoadNode[] = topicLessons.map((lesson) => {
