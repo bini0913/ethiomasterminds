@@ -55,7 +55,7 @@ select ok(
 );
 select ok(
   pg_get_functiondef('public.school_teacher_create_behavior_followup(uuid,text,date,text)'::regprocedure)
-    LIKE '%school_is_homeroom_teacher%'
+    LIKE '%school_can_manage_behavior_followup(p_report_id)%'
   and pg_get_functiondef('public.school_teacher_create_behavior_followup(uuid,text,date,text)'::regprocedure)
     LIKE '%report.status <> ''approved''%',
   'follow-ups require an approved report in homeroom scope'
