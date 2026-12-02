@@ -146,7 +146,11 @@ export default function LearnLessonPage() {
     busyRef.current = true;
     setSaving(true);
     try {
-      const {data,error}=await (db as any).rpc("learn_submit_lesson_answer",{p_lesson_id:question.lessonId,p_block_index:question.index,p_selected_option:choices[question.key]});
+      const rpcName = challengeMode ? "learn_submit_topic_challenge_answer" : "learn_submit_lesson_answer";
+      const rpcArgs = challengeMode
+        ? { p_topic_id: challengeTopicId, p_lesson_id: question.lessonId, p_block_index: question.index, p_selected_option: choices[question.key] }
+        : { p_lesson_id: question.lessonId, p_block_index: question.index, p_selected_option: choices[question.key] };
+      const {data,error}=await (db as any).rpc(rpcName,rpcArgs);
       if(error) throw error;
       if (!data || typeof data.is_correct !== "boolean") throw new Error("Could not check your answer.");
       setResults((current)=>({...current,[question.key]:data}));
