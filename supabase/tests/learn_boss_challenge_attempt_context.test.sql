@@ -6,7 +6,13 @@ CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SELECT plan(9);
 
 SELECT ok(
-  has_column('public', 'learn_student_lesson_attempts', 'attempt_context'),
+  EXISTS (
+    SELECT 1
+    FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'learn_student_lesson_attempts'
+      AND column_name = 'attempt_context'
+  ),
   'lesson attempts record whether they came from lesson practice or Boss Challenge'
 );
 
