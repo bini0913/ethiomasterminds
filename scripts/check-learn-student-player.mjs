@@ -10,6 +10,7 @@ const migration = read("../supabase/migrations/20261130140000_learn_student_play
 const masteryMigration = read("../supabase/migrations/20261201123000_learn_mastery_progression_v5.sql");
 const progressionMigration = read("../supabase/migrations/20261202100000_learn_lesson_progression_integrity.sql");
 const challengeGateMigration = read("../supabase/migrations/20261202120000_learn_topic_challenge_prerequisite.sql");
+const bossChallengeMigration = read("../supabase/migrations/20261202130000_learn_boss_challenge_attempt_context.sql");
 const today = read("../src/components/learn/LearnTodayPanel.tsx");
 const styles = read("../src/index.css");
 const contract = read("../docs/learn-lesson-content-contract-v2.md");
@@ -17,7 +18,7 @@ assert.ok(app.includes('path="/learn/lesson/:lessonId"'), "Lesson player route m
 assert.ok(routeManifest.includes('"/learn/lesson/:lessonId"'), "Lesson player route must be in the route manifest");
 assert.ok(player.includes('from("learn_published_lessons")'), "Student player must read published lesson snapshots");
 assert.ok(player.includes('learn_save_lesson_progress'), "Lesson progress must be saved through the database RPC");
-assert.ok(player.includes('learn_submit_lesson_answer'), "Question answers must be validated by the database RPC");
+assert.ok(player.includes('learn_submit_lesson_answer') && player.includes('learn_submit_topic_challenge_answer'), "Lesson and Boss Challenge answers must use their separate database RPCs");
 assert.ok(player.includes('block.type==="question"'), "Challenge mode must focus on question blocks");
 assert.ok(player.includes('eq("topic_id",challengeTopicId)') && player.includes("questionPool"), "Boss Challenge must assemble questions from every published lesson in the selected topic");
 assert.ok(player.includes("p_lesson_id:question.lessonId") && player.includes("p_block_index:question.index"), "Topic challenge answers must be checked against their original published lesson and block");
@@ -25,7 +26,7 @@ assert.ok(road.includes('from("learn_published_lessons")'), "Road must only show
 assert.ok(road.includes('learn_student_lesson_progress') && road.includes('learn_student_lesson_attempts'), "Road must recalculate completion from current lesson versions and question attempts");
 assert.ok(road.includes('mode=challenge'), "Road must provide a separate question point");
 assert.ok(road.includes("challengeQuestionCount") && road.includes("topicId=${node.topic.id}") && road.includes("questions across this topic"), "Boss Challenge must advertise and open the full topic question pool");
-assert.ok(road.includes("challengeCompleted = questionKeys.length > 0 && answeredCount >= questionKeys.length"), "Boss Challenge must show completion after the entire published topic question pool is answered");
+assert.ok(road.includes('attempt_context') && road.includes('row.attempt_context === "challenge"') && road.includes("challengeAnsweredCount >= questionKeys.length"), "Boss Challenge completion must count only distinct attempts made in challenge mode, not ordinary lesson practice");
 assert.ok(studio.includes('schemaVersion: 2, format: "blocks", blocks:'), "Content Studio must author structured blocks");
 assert.ok(migration.includes("ENABLE ROW LEVEL SECURITY"), "Student progress and attempts must use RLS");
 assert.ok(migration.includes("block - ARRAY['answerKey','explanation','correctOption']"), "Published lessons must not expose answer keys or explanations");
@@ -87,3 +88,8 @@ assert.ok(challengeGateMigration.includes("SECURITY INVOKER"), "Topic challenge 
 assert.ok(challengeGateMigration.includes("progress.user_id = v_user") && challengeGateMigration.includes("progress.completed"), "Challenge access must be based on the signed-in student's saved lesson completion");
 assert.ok(challengeGateMigration.includes("v_done <> v_total"), "Challenge access must reject entry until every current published lesson is complete");
 assert.ok(challengeGateMigration.includes("REVOKE ALL ON FUNCTION public.learn_assert_topic_challenge_access(uuid) FROM PUBLIC, anon, authenticated") && challengeGateMigration.includes("TO authenticated"), "Challenge prerequisite RPC must be callable only by authenticated users");
+
+assert.ok(bossChallengeMigration.includes("attempt_context text NOT NULL DEFAULT 'lesson'") && bossChallengeMigration.includes("'challenge'"), "Question attempts must distinguish ordinary lesson practice from Boss Challenge answers");
+assert.ok(bossChallengeMigration.includes("learn_submit_topic_challenge_answer") && bossChallengeMigration.includes("learn_assert_topic_challenge_access"), "Boss Challenge answer submission must re-check the lesson prerequisite on the server");
+assert.ok(bossChallengeMigration.includes("attempt.attempt_context = 'challenge'"), "Boss Challenge completion must count only dedicated challenge attempts");
+assert.ok(player.includes('challengeMode ? "learn_submit_topic_challenge_answer" : "learn_submit_lesson_answer"'), "The lesson player must route challenge answers through the dedicated challenge RPC");
