@@ -315,7 +315,7 @@ export default function LearnPage() {
             {selectedUnit.source_url && <a className="mt-2 inline-block text-sm font-semibold text-primary underline underline-offset-4" href={selectedUnit.source_url} target="_blank" rel="noreferrer">Open source reference</a>}
           </div>
 
-          <p className="text-sm text-muted-foreground">Opening this overview does not mark the unit as completed or mastered. Topic completion requires finishing its published lessons and answering its published questions; it does not automatically mean mastery.</p>
+          <p className="text-sm text-muted-foreground">This overview does not mark the unit as completed or mastered. Topic completion requires finishing its published lessons and answering its published questions; it does not automatically mean mastery.</p>
           <LearnJourneyRoad topics={selectedUnit.topics} />
         </section>
       ) : (
