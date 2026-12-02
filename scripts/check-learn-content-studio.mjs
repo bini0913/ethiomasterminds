@@ -8,6 +8,7 @@ const migration = read("../supabase/migrations/20261130110000_learn_curriculum_f
 const publicationMigration = read("../supabase/migrations/20261130120000_learn_published_content_snapshots.sql");
 const publicationAccessMigration = read("../supabase/migrations/20261130130000_learn_publication_access_hardening.sql");
 const lessonContract = read("../docs/learn-lesson-content-contract-v2.md");
+const lifecycleTest = read("../supabase/tests/learn_content_studio_role_lifecycle.test.sql");
 
 assert.ok(app.includes('path="/learn/studio"'), "Content Studio must have a route");
 assert.ok(app.includes('allowedRoles={["teacher", "admin", "super_admin", "extreme_admin"]}'), "Content Studio must be limited to authorized content roles");
@@ -39,5 +40,8 @@ assert.ok(page.includes('.eq("version", editingVersion)'), "Draft updates must u
 assert.ok((page.match(/\.eq\("version", row\.version\)/g) || []).length >= 3, "Status, revision and source-verification writes must reject stale versions");
 assert.ok(page.includes("This content changed or is no longer editable"), "A zero-row draft update must not report false success");
 assert.ok(page.includes("This item changed in another session"), "Concurrent workflow changes must ask the user to refresh");
+assert.ok(lifecycleTest.includes("learn-qa-admin@example.test") && lifecycleTest.includes("learn-qa-author@example.test") && lifecycleTest.includes("learn-qa-reviewer@example.test") && lifecycleTest.includes("learn-qa-student@example.test"), "Database lifecycle test must use isolated admin, author, reviewer and student identities");
+assert.ok(lifecycleTest.includes("Authors cannot review their own content") && lifecycleTest.includes("needs_revision") && lifecycleTest.includes("archived"), "Database lifecycle test must cover self-review rejection, revision requests and archival");
+assert.ok(lifecycleTest.includes("learn_published_lessons") && lifecycleTest.includes("immutable history"), "Database lifecycle test must verify student publication snapshots and retained history");
 
 console.log("Learn Content Studio checks passed.");
