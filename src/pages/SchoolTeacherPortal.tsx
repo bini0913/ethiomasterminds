@@ -895,7 +895,7 @@ export default function SchoolTeacherPortal() {
           {behaviorFollowups.length ? behaviorFollowups.map((followup) => (
             <div key={followup.id} className="rounded-md border border-slate-100 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div><p className="text-sm font-semibold text-slate-800">{memberName(followup.student_membership_id)} · {sectionLabel(followup.section_id)}</p><p className="mt-1 text-xs capitalize text-slate-500">{followup.follow_up_type.replaceAll("_", " ")} · Due {followup.due_date}</p></div>
+                <div><p className="text-sm font-semibold text-slate-800">{memberName(followup.student_membership_id)} · {sectionLabel(followup.section_id)}</p><p className="mt-1 text-xs capitalize text-slate-500">{followup.follow_up_type.replace(/_/g, " ")} · Due {followup.due_date}</p></div>
                 <SchoolStatus value={followup.status} />
               </div>
               <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{followup.notes}</p>
