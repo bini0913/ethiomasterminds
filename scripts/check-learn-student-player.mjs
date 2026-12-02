@@ -40,6 +40,12 @@ assert.ok(road.includes(': !assigned ? "active" : "available"') || road.includes
 assert.ok(road.includes("openTopic === section.topic.id") && road.includes("aria-expanded={expanded}"), "Topics must be collapsible and expose their expanded state accessibly");
 assert.ok(road.includes("w-[min(17rem,calc(100vw-5rem))]") && road.includes("role=\"group\""), "Node previews must remain viewport-safe and use non-modal semantics");
 assert.ok(road.includes("answeredCount >= 5") && road.includes("accuracy >= 0.8"), "Road mastery must require completed lessons and minimum question evidence");
+assert.ok(road.includes("const ROAD_WIDTH = 520") && road.includes("const ROAD_SWING = 126"), "Road geometry must use the wider responsive design canvas");
+assert.ok(road.includes("max-w-[520px]") && !road.includes("max-w-[360px]"), "Road must scale up to the agreed 520px visual width");
+assert.ok(road.includes("xl:grid-cols-[minmax(0,1fr)_280px]") && road.includes("xl:sticky xl:top-28"), "The roadmap information rail must move to the desktop layout only");
+assert.ok(road.includes('aria-label="Recommended next lesson"') && road.includes("xl:hidden"), "The recommended next lesson must appear before the road on phone and tablet layouts");
+assert.ok(road.includes("Road guide") && road.includes("Evidence threshold reached"), "The roadmap must explain its visual progress states in text");
+
 assert.ok(masteryMigration.includes("v_attempted >= 5") && masteryMigration.includes("v_right::numeric / NULLIF(v_attempted, 0) >= 0.8"), "Server mastery must use the same five-distinct-question and 80% evidence threshold as the road");
 assert.ok(masteryMigration.includes("v_done = v_total") && masteryMigration.includes("v_lessons_done"), "Server mastery must require all current published lessons to be completed");
 assert.ok(masteryMigration.includes("bool_or(a.is_correct)") && masteryMigration.includes("GROUP BY a.lesson_id, a.lesson_version, a.block_index"), "Mastery evidence must count distinct questions and retain best-ever correctness per question");
