@@ -202,7 +202,7 @@ export default function LearnJourneyRoad({ topics }: { topics: Topic[] }) {
                             {node.state === "locked" ? <p className="mt-4 flex gap-2 text-sm text-muted-foreground"><LockKeyhole className="h-4 w-4 shrink-0" />Complete this topic's lessons to unlock the challenge.</p> : <Button className="mt-4 w-full font-bold" onClick={() => openNode(node)}>{node.kind === "challenge" ? "Start challenge" : ["completed", "mastered", "review"].includes(node.state) ? "Review lesson" : "Start lesson"}</Button>}
                           </PopoverContent>
                         </Popover>
-                        <span className="pointer-events-none absolute left-1/2 top-full mt-3 w-36 -translate-x-1/2 text-center text-xs font-semibold leading-4 text-muted-foreground">{node.kind === "challenge" ? "Topic challenge" : `Lesson ${index + 1}`}</span>
+                        <span title={node.kind === "challenge" ? "Topic challenge" : node.lesson.title} className="pointer-events-none absolute left-1/2 top-full mt-3 w-40 max-w-[calc(100vw-3rem)] -translate-x-1/2 text-center text-xs font-semibold leading-4 text-muted-foreground line-clamp-2">{node.kind === "challenge" ? "Topic challenge" : node.lesson.title}</span>
                       </li>;
                     })}
                   </ol>
