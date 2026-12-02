@@ -6,7 +6,8 @@ CREATE TABLE IF NOT EXISTS public.school_attendance_correction_history (
   session_id uuid NOT NULL REFERENCES public.school_attendance_sessions(id) ON DELETE RESTRICT,
   attendance_record_id uuid NOT NULL REFERENCES public.school_attendance_records(id) ON DELETE RESTRICT,
   student_membership_id uuid NOT NULL REFERENCES public.school_memberships(id) ON DELETE RESTRICT,
-  corrected_by_membership_id uuid NOT NULL REFERENCES public.school_memberships(id) ON DELETE RESTRICT,
+  corrected_by_membership_id uuid REFERENCES public.school_memberships(id) ON DELETE RESTRICT,
+  corrected_by_user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
   previous_status text NOT NULL CHECK (previous_status IN ('present','absent','late','excused')),
   new_status text NOT NULL CHECK (new_status IN ('present','absent','late','excused')),
   previous_note text,
@@ -34,7 +35,7 @@ DECLARE
   v_recorder public.school_memberships%ROWTYPE;
 BEGIN
   IF current_setting('app.school_attendance_correction', true) = 'true'
-     AND public.is_school_manager_or_admin(NEW.school_id) THEN
+     AND (public._is_extreme_admin() OR public.is_school_manager_or_admin(NEW.school_id)) THEN
     RETURN NEW;
   END IF;
   SELECT * INTO v_session FROM public.school_attendance_sessions WHERE id = NEW.session_id;
@@ -210,7 +211,7 @@ BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Authentication required'; END IF;
   SELECT * INTO v_record FROM public.school_attendance_records
   WHERE id = p_record_id FOR UPDATE;
-  IF v_record.id IS NULL OR NOT public.is_school_manager_or_admin(v_record.school_id) THEN
+  IF v_record.id IS NULL OR NOT (public._is_extreme_admin() OR public.is_school_manager_or_admin(v_record.school_id)) THEN
     RAISE EXCEPTION 'Authorized school leadership is required to correct attendance';
   END IF;
   IF p_attendance_status NOT IN ('present','absent','late','excused')
@@ -226,11 +227,11 @@ BEGIN
   v_actor := public.school_my_membership_id(v_record.school_id);
   INSERT INTO public.school_attendance_correction_history(
     school_id, session_id, attendance_record_id, student_membership_id,
-    corrected_by_membership_id, previous_status, new_status,
+    corrected_by_membership_id, corrected_by_user_id, previous_status, new_status,
     previous_note, new_note, reason
   ) VALUES (
     v_record.school_id, v_session.id, v_record.id, v_record.student_membership_id,
-    v_actor, v_record.attendance_status, p_attendance_status,
+    v_actor, auth.uid(), v_record.attendance_status, p_attendance_status,
     v_record.note, nullif(trim(p_note),''), trim(p_reason)
   );
   PERFORM set_config('app.school_attendance_correction','true',true);
