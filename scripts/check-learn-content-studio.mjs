@@ -43,5 +43,8 @@ assert.ok(page.includes("This item changed in another session"), "Concurrent wor
 assert.ok(lifecycleTest.includes("learn-qa-admin@example.test") && lifecycleTest.includes("learn-qa-author@example.test") && lifecycleTest.includes("learn-qa-reviewer@example.test") && lifecycleTest.includes("learn-qa-student@example.test"), "Database lifecycle test must use isolated admin, author, reviewer and student identities");
 assert.ok(lifecycleTest.includes("Authors cannot review their own content") && lifecycleTest.includes("needs_revision") && lifecycleTest.includes("archived"), "Database lifecycle test must cover self-review rejection, revision requests and archival");
 assert.ok(lifecycleTest.includes("learn_published_lessons") && lifecycleTest.includes("immutable history"), "Database lifecycle test must verify student publication snapshots and retained history");
+assert.ok(lifecycleTest.includes("SELECT plan(19)"), "Role lifecycle test must declare its complete assertion count");
+assert.ok(lifecycleTest.includes("author teacher cannot directly approve") && lifecycleTest.includes("author teacher cannot directly publish"), "Author teachers must not be able to approve or publish their own content");
+assert.ok(lifecycleTest.includes("reviewer cannot directly approve or publish") && lifecycleTest.includes("student cannot create curriculum content"), "Reviewers and students must be limited to their permitted actions");
 
 console.log("Learn Content Studio checks passed.");
