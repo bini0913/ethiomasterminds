@@ -1,4 +1,5 @@
 BEGIN;
+SET LOCAL search_path = public, extensions;
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
