@@ -865,6 +865,52 @@ export default function SchoolTeacherPortal() {
       <SchoolPanel title="Reports awaiting homeroom review">
         {behaviorReportsForReview.length ? <div className="space-y-3">{behaviorReportsForReview.map((report) => <div key={report.id} className="rounded-md border border-slate-100 p-3"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-semibold text-slate-800">{memberName(report.student_membership_id)} · {sectionLabel(report.section_id)}</p><p className="mt-1 text-xs capitalize text-slate-500">{report.report_type} · {report.severity} severity</p></div><SchoolStatus value={report.status} /></div><p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{report.description}</p><textarea className={schoolTextareaClass + " mt-3"} value={behaviorReviewNotes[report.id] || ""} onChange={(event) => setBehaviorReviewNotes((current) => ({ ...current, [report.id]: event.target.value }))} placeholder="Optional review note" /><div className="mt-3 flex flex-wrap gap-2"><SchoolPrimaryButton onClick={() => void reviewBehaviorReport(report, true)}>Approve report</SchoolPrimaryButton><SchoolSecondaryButton onClick={() => void reviewBehaviorReport(report, false)}>Reject report</SchoolSecondaryButton></div></div>)}</div> : <SchoolEmptyState title="No reports awaiting review" description="Pending reports for your homeroom sections will appear here." />}
       </SchoolPanel>
+      <SchoolPanel title="Student support follow-ups">
+        <form onSubmit={createBehaviorFollowup} className="grid gap-3 md:grid-cols-2">
+          <SchoolField label="Approved homeroom report">
+            <select className={schoolSelectClass} value={followupReportId} onChange={(event) => setFollowupReportId(event.target.value)}>
+              <option value="">Choose an approved report</option>
+              {behaviorReports.filter((report) => report.status === "approved" && homeroomSectionIds.includes(report.section_id)).map((report) => (
+                <option key={report.id} value={report.id}>{memberName(report.student_membership_id)} · {report.report_type} · {new Date(report.created_at).toLocaleDateString()}</option>
+              ))}
+            </select>
+          </SchoolField>
+          <SchoolField label="Follow-up type">
+            <select className={schoolSelectClass} value={followupType} onChange={(event) => setFollowupType(event.target.value)}>
+              <option value="check_in">Student check-in</option>
+              <option value="parent_meeting">Parent meeting</option>
+              <option value="learning_support">Learning support</option>
+              <option value="counseling_referral">Counseling referral</option>
+              <option value="monitoring">Ongoing monitoring</option>
+            </select>
+          </SchoolField>
+          <SchoolField label="Due date"><input type="date" min={new Date().toLocaleDateString("en-CA")} className={schoolInputClass} value={followupDueDate} onChange={(event) => setFollowupDueDate(event.target.value)} /></SchoolField>
+          <div className="md:col-span-2"><SchoolField label="Private follow-up notes"><textarea className={schoolTextareaClass} maxLength={2000} value={followupNotes} onChange={(event) => setFollowupNotes(event.target.value)} placeholder="Describe the support action and what should be checked." /></SchoolField></div>
+          <div className="md:col-span-2"><SchoolPrimaryButton type="submit" disabled={!followupReportId || followupNotes.trim().length < 3}>Assign follow-up to homeroom teacher</SchoolPrimaryButton></div>
+        </form>
+        <div className="mt-5 space-y-3">
+          {behaviorFollowups.length ? behaviorFollowups.map((followup) => (
+            <div key={followup.id} className="rounded-md border border-slate-100 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div><p className="text-sm font-semibold text-slate-800">{memberName(followup.student_membership_id)} · {sectionLabel(followup.section_id)}</p><p className="mt-1 text-xs capitalize text-slate-500">{followup.follow_up_type.replaceAll("_", " ")} · Due {followup.due_date}</p></div>
+                <SchoolStatus value={followup.status} />
+              </div>
+              <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{followup.notes}</p>
+              {followup.outcome && <p className="mt-2 rounded bg-slate-50 p-2 text-sm text-slate-600">Outcome: {followup.outcome}</p>}
+              {["open", "in_progress"].includes(followup.status) && (
+                <>
+                  <textarea className={schoolTextareaClass + " mt-3"} maxLength={2000} value={behaviorFollowupOutcome[followup.id] || ""} onChange={(event) => setBehaviorFollowupOutcome((current) => ({ ...current, [followup.id]: event.target.value }))} placeholder="Record the outcome before completing this follow-up." />
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {followup.status === "open" && <SchoolSecondaryButton onClick={() => void updateBehaviorFollowup(followup, "in_progress")}>Start follow-up</SchoolSecondaryButton>}
+                    <SchoolPrimaryButton onClick={() => void updateBehaviorFollowup(followup, "completed")}>Complete with outcome</SchoolPrimaryButton>
+                    <SchoolSecondaryButton onClick={() => void updateBehaviorFollowup(followup, "cancelled")}>Cancel</SchoolSecondaryButton>
+                  </div>
+                </>
+              )}
+            </div>
+          )) : <SchoolEmptyState title="No support follow-ups" description="Approved reports in your homeroom sections can be assigned a private follow-up action here." />}
+        </div>
+      </SchoolPanel>
       <SchoolPanel title="Reports you submitted">
         {behaviorReports.filter((report) => report.reported_by_membership_id === activeMembership?.id).length ? <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Student</th><th className="pb-2">Class</th><th className="pb-2">Type</th><th className="pb-2">Severity</th><th className="pb-2">Status</th></tr></thead><tbody className="divide-y divide-slate-100">{behaviorReports.filter((report) => report.reported_by_membership_id === activeMembership?.id).map((report) => <tr key={report.id}><td className="py-3 font-medium text-slate-800">{memberName(report.student_membership_id)}</td><td className="py-3 text-slate-600">{sectionLabel(report.section_id)}</td><td className="py-3 capitalize text-slate-600">{report.report_type}</td><td className="py-3 capitalize text-slate-600">{report.severity}</td><td className="py-3"><SchoolStatus value={report.status} /></td></tr>)}</tbody></table></div> : <SchoolEmptyState title="No behavior reports" description="Your submitted reports will appear here." />}
       </SchoolPanel>
