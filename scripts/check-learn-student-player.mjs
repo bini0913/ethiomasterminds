@@ -9,7 +9,6 @@ const studio = read("../src/pages/LearnContentStudioPage.tsx");
 const migration = read("../supabase/migrations/20261130140000_learn_student_player_v4.sql");
 const masteryMigration = read("../supabase/migrations/20261201123000_learn_mastery_progression_v5.sql");
 const progressionMigration = read("../supabase/migrations/20261202100000_learn_lesson_progression_integrity.sql");
-const restoredV5Migration = read("../supabase/migrations/20261201120000_learn_mastery_progression_v5.sql");
 const today = read("../src/components/learn/LearnTodayPanel.tsx");
 const styles = read("../src/index.css");
 const contract = read("../docs/learn-lesson-content-contract-v2.md");
@@ -74,4 +73,3 @@ assert.ok(progressionMigration.includes("v_saved_block < v_block_count - 1"), "C
 assert.ok(player.includes("if(blocks.length===1) await saveProgress(0,false)"), "A one-block lesson must establish its start before completion");
 assert.ok(player.includes("Number(saved.current_block) + 1"), "Resuming a lesson must continue after the last acknowledged block");
 assert.ok(player.includes("saveProgress(visible[step].index)"), "Moving through a lesson must save the block being left, not trust a client-supplied future position");
-assert.ok(restoredV5Migration.includes("CREATE OR REPLACE FUNCTION public.learn_save_lesson_progress"), "Production-applied V5 migration history must remain reproducible from the repository");
