@@ -45,7 +45,14 @@ SELECT ok(
   'missing or inconsistent upload audit records abort resubmission atomically'
 );
 SELECT ok(
-  NOT has_function_privilege('PUBLIC', 'public.school_teacher_resubmit_library_book(uuid)', 'EXECUTE')
+  NOT EXISTS (
+    SELECT 1
+    FROM pg_proc proc,
+         LATERAL aclexplode(COALESCE(proc.proacl, acldefault('f', proc.proowner))) privilege
+    WHERE proc.oid = 'public.school_teacher_resubmit_library_book(uuid)'::regprocedure
+      AND privilege.grantee = 0
+      AND privilege.privilege_type = 'EXECUTE'
+  )
   AND NOT has_function_privilege('anon', 'public.school_teacher_resubmit_library_book(uuid)', 'EXECUTE'),
   'resource resubmission is not executable by public or anonymous roles'
 );
