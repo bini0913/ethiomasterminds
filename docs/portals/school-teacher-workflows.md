@@ -188,6 +188,7 @@ Part 1 is a foundation audit/repair; it does **not** claim the whole Teacher Por
 
 ### Delivered
 - Expanded the School Teacher resource workspace with real submission counts, status filtering, search, resource metadata and review feedback.
+- Teachers can also preview and download approved resources shared to their assigned subjects/sections. Pending and rejected items from other teachers are not shown in the teacher workspace; correction actions remain limited to the submitting teacher.
 - Added private PDF preview through short-lived signed storage URLs and direct download through the existing permission-checked storage client. The library buckets remain private; no public bucket or bypass URL was introduced.
 - Retained the existing 50 MB PDF validation and guarded school submission RPC. Uploads remain pending until the existing authorized school review workflow approves them.
 - Added correction of rejected resource metadata and a guarded resubmission RPC. The RPC requires the original active teacher to retain the matching subject/section assignment, accepts only draft/rejected items, preserves immutable school ownership and scope, and atomically returns both the resource and its moderation record to pending.
