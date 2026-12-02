@@ -105,6 +105,9 @@ jobs:
       - name: Verify School Teacher Part 5 homework and grading contracts
         run: npm run check:school-teacher-part5
 
+      - name: Verify School Teacher Part 6 attendance lifecycle contracts
+        run: npm run check:school-teacher-part6
+
       - name: Verify Vice Director Part 1 coordination workspace contracts
         run: npm run check:vice-director-part1
 
