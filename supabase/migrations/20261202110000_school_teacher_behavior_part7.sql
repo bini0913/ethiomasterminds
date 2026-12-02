@@ -198,7 +198,7 @@ BEGIN
     AND assignment.assignment_kind = 'homeroom'
     AND teacher.school_role = 'teacher'
     AND teacher.status = 'active'
-  ORDER BY teacher.created_at
+  ORDER BY teacher.id
   LIMIT 1;
 
   IF v_assignee IS NULL THEN
