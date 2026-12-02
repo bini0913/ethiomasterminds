@@ -3,14 +3,53 @@ CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions;
 
 -- Isolated identities are created inside this transaction and rolled back at the end.
+-- The auth.users creation trigger provisions each profile. Give each
+-- isolated fixture a matching request identity so auth.uid()-guarded
+-- provisioning code sees the account currently being created.
+SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000001', true);
+SELECT set_config('request.jwt.claim.role', 'authenticated', true);
+SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
 INSERT INTO auth.users (
   id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
   raw_app_meta_data, raw_user_meta_data, created_at, updated_at
-) VALUES
-  ('a1000000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'learn-qa-admin@example.test', '', now(), '{"provider":"email","providers":["email"]}', '{"name":"Learn QA Admin","account_type":"school"}', now(), now()),
-  ('a1000000-0000-4000-8000-000000000002', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'learn-qa-author@example.test', '', now(), '{"provider":"email","providers":["email"]}', '{"name":"Learn QA Author","account_type":"school"}', now(), now()),
-  ('a1000000-0000-4000-8000-000000000003', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'learn-qa-reviewer@example.test', '', now(), '{"provider":"email","providers":["email"]}', '{"name":"Learn QA Reviewer","account_type":"school"}', now(), now()),
-  ('a1000000-0000-4000-8000-000000000004', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'learn-qa-student@example.test', '', now(), '{"provider":"email","providers":["email"]}', '{"name":"Learn QA Student","account_type":"school"}', now(), now());
+) VALUES (
+  'a1000000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000',
+  'authenticated', 'authenticated', 'learn-qa-admin@example.test', '', now(),
+  '{"provider":"email","providers":["email"]}', '{"name":"Learn QA Admin","account_type":"school"}', now(), now()
+);
+
+SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000002', true);
+SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000002","role":"authenticated"}', true);
+INSERT INTO auth.users (
+  id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+) VALUES (
+  'a1000000-0000-4000-8000-000000000002', '00000000-0000-0000-0000-000000000000',
+  'authenticated', 'authenticated', 'learn-qa-author@example.test', '', now(),
+  '{"provider":"email","providers":["email"]}', '{"name":"Learn QA Author","account_type":"school"}', now(), now()
+);
+
+SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000003', true);
+SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000003","role":"authenticated"}', true);
+INSERT INTO auth.users (
+  id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+) VALUES (
+  'a1000000-0000-4000-8000-000000000003', '00000000-0000-0000-0000-000000000000',
+  'authenticated', 'authenticated', 'learn-qa-reviewer@example.test', '', now(),
+  '{"provider":"email","providers":["email"]}', '{"name":"Learn QA Reviewer","account_type":"school"}', now(), now()
+);
+
+SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000004', true);
+SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000004","role":"authenticated"}', true);
+INSERT INTO auth.users (
+  id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+) VALUES (
+  'a1000000-0000-4000-8000-000000000004', '00000000-0000-0000-0000-000000000000',
+  'authenticated', 'authenticated', 'learn-qa-student@example.test', '', now(),
+  '{"provider":"email","providers":["email"]}', '{"name":"Learn QA Student","account_type":"school"}', now(), now()
+);
 
 INSERT INTO public.user_roles (user_id, role) VALUES
   ('a1000000-0000-4000-8000-000000000001', 'admin'),
