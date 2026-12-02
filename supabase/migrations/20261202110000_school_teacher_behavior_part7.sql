@@ -316,7 +316,7 @@ $$;
 
 REVOKE ALL ON public.school_behavior_report_review_history FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON public.school_behavior_followup_history FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON public.school_behavior_followups FROM PUBLIC, anon;
+REVOKE ALL ON public.school_behavior_followups FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.school_behavior_report_review_history TO authenticated;
 GRANT SELECT ON public.school_behavior_followup_history TO authenticated;
 GRANT SELECT ON public.school_behavior_followups TO authenticated;
