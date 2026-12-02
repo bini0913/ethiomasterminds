@@ -19,7 +19,7 @@ const checks = [
   ["Mark-read RPC validates conversation access and is idempotent", migration.includes("school_can_access_conversation(conversation.id)") && migration.includes("ON CONFLICT(message_id,membership_id) DO NOTHING")],
   ["New RPCs are unavailable to public and anonymous roles", migration.includes("REVOKE ALL ON FUNCTION public.school_teacher_conversation_unread_counts(uuid,uuid) FROM PUBLIC,anon") && migration.includes("REVOKE ALL ON FUNCTION public.school_teacher_mark_conversation_read(uuid,uuid,uuid) FROM PUBLIC,anon")],
   ["School messages are added to Supabase Realtime publication", migration.includes("ALTER PUBLICATION supabase_realtime ADD TABLE public.school_messages")],
-  ["PgTAP verifies privilege and teacher scope contracts", test.includes("plan(11)") && test.includes("active teacher membership") && test.includes("anonymous")],
+  ["PgTAP verifies privilege and teacher scope contracts", test.includes("plan(12)") && test.includes("active teacher membership") && test.includes("anonymous")],
   ["Part 9 checker is registered in package scripts", packageJson.scripts["check:school-teacher-part9"] === "node scripts/check-school-teacher-part9.mjs"],
   ["Part 9 checker runs in signed-in portal reliability CI", workflow.includes("check:school-teacher-part9")],
   ["Part 9 communication scope and security boundaries are documented", docs.includes("Part 9 — communication and messaging") && docs.includes("unread counts")],
