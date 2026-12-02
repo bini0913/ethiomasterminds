@@ -26,7 +26,7 @@ This checklist covers the full content lifecycle for curriculum, unit, topic and
 - `supabase test db` runs pgTAP tests for publication snapshots, parent integrity, review revision cycles, and lesson progression.
 - The Supabase schema workflow replays all migrations against a clean local database before running pgTAP.
 
-## Required staging/manual end-to-end run
+## Automated role-lifecycle scenario\n\nThe transactional pgTAP scenario `learn_content_studio_role_lifecycle.test.sql` creates four isolated auth identities inside a rollback-only test transaction. It exercises curriculum/unit/topic publication gates, lesson authoring, self-review rejection, independent approval, student visibility, revision requests, preservation of the old published snapshot, republication and archival. It does not create users or content in production.\n\n## Required staging/manual end-to-end run
 
 Use dedicated non-production accounts only. Do not use real student accounts or production curriculum records as fixtures.
 
