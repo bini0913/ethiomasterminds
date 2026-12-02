@@ -76,22 +76,17 @@ BEGIN
 END;
 $$;
 
-DO $$
-DECLARE
-  t text;
-BEGIN
-  FOREACH t IN ARRAY ARRAY['learn_units', 'learn_topics', 'learn_lessons'] LOOP
-    EXECUTE format(
-      'DROP TRIGGER IF EXISTS %I_validate_parent_scope ON public.%I',
-      t, t
-    );
-    EXECUTE format(
-      'CREATE TRIGGER %I_validate_parent_scope BEFORE INSERT OR UPDATE OF curriculum_id, grade_level, unit_id, topic_id ON public.%I FOR EACH ROW EXECUTE FUNCTION public.learn_validate_content_parent_scope()',
-      t, t
-    );
-  END LOOP;
-END;
-$$;
+CREATE TRIGGER learn_units_validate_parent_scope
+  BEFORE INSERT OR UPDATE OF curriculum_id, grade_level ON public.learn_units
+  FOR EACH ROW EXECUTE FUNCTION public.learn_validate_content_parent_scope();
+
+CREATE TRIGGER learn_topics_validate_parent_scope
+  BEFORE INSERT OR UPDATE OF unit_id ON public.learn_topics
+  FOR EACH ROW EXECUTE FUNCTION public.learn_validate_content_parent_scope();
+
+CREATE TRIGGER learn_lessons_validate_parent_scope
+  BEFORE INSERT OR UPDATE OF topic_id ON public.learn_lessons
+  FOR EACH ROW EXECUTE FUNCTION public.learn_validate_content_parent_scope();
 
 REVOKE ALL ON FUNCTION public.learn_validate_content_parent_scope() FROM PUBLIC, anon, authenticated;
 
