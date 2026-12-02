@@ -9,12 +9,12 @@ const packageJson = JSON.parse(fs.readFileSync("package.json", "utf8"));
 const docs = fs.readFileSync("docs/portals/school-teacher-workflows.md", "utf8");
 
 const checks = [
-  ["Resource list is scoped to the active school and signed-in uploader", portal.includes('db.from("library_books")') && portal.includes('.eq("school_id", schoolId).eq("uploader_id", user?.id)')],
+  ["Resource list is scoped to the active school and RLS-visible resources", portal.includes('db.from("library_books")') && portal.includes('.eq("school_id", schoolId)') && portal.includes('status !== "approved" && book.uploader_id !== user?.id')],
   ["Upload remains routed through the guarded school submission workflow", portal.includes("schoolSubmission: { schoolId: schoolId!, sectionId: section.id }") && library.includes("school_submit_library_book")],
   ["Upload subject must be assigned in the selected section", portal.includes("assignmentsForSection(section.id).some")],
   ["PDF preview uses a short-lived signed URL", portal.includes("getPdfPublicUrl(book.pdf_path)") && library.includes("createSignedUrl(normalizedPath, 3600)")],
   ["PDF download uses the existing permission-checked library helper", portal.includes("downloadBookPdf(book.pdf_path") && library.includes('storage.from("library-files").download(normalizedPath)')],
-  ["Rejected resources can be corrected and resubmitted", portal.includes("editRejectedBook") && portal.includes("school_teacher_resubmit_library_book") && portal.includes("updateBook(editingBookId")],
+  ["Rejected resources can be corrected and resubmitted", portal.includes("editRejectedBook") && portal.includes('book.uploader_id !== user?.id') && portal.includes("school_teacher_resubmit_library_book") && portal.includes("updateBook(editingBookId")],
   ["Teacher resource resubmission requires the guarded existing ownership helper", migration.includes("school_can_manage_library_book(p_book_id)") && migration.includes("school_review_status NOT IN ('draft', 'rejected')")],
   ["Resubmission returns both book and upload moderation state to pending", migration.includes("UPDATE public.library_books") && migration.includes("UPDATE public.book_uploads") && migration.includes("school_review_status = 'pending'")],
   ["Resubmission uses the existing guarded transition and preserves school assignment", migration.includes("app.school_book_transition") && migration.includes("school_teacher_membership_id = v_book.school_teacher_membership_id")],
