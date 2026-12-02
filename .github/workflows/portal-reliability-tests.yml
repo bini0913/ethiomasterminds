@@ -111,6 +111,9 @@ jobs:
       - name: Verify School Teacher Part 7 behavior and student support contracts
         run: npm run check:school-teacher-part7
 
+      - name: Verify School Teacher Part 8 resources and library contracts
+        run: npm run check:school-teacher-part8
+
       - name: Verify Vice Director Part 1 coordination workspace contracts
         run: npm run check:vice-director-part1
 
