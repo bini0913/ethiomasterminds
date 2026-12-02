@@ -22,7 +22,7 @@ const checks = [
   ["PgTAP covers RPC privilege, security definer and resubmission constraints", test.includes("plan(9)") && test.includes("security definer transaction") && test.includes("active assigned teacher")],
   ["Part 8 contract is registered in package scripts", packageJson.scripts["check:school-teacher-part8"] === "node scripts/check-school-teacher-part8.mjs"],
   ["Part 8 contract is included in portal reliability CI", workflow.includes("check:school-teacher-part8")],
-  ["Teacher resource workflow and remaining verification are documented", docs.includes("Part 8 — resources and library") && docs.includes("approved resource visibility for enrolled students")),
+  ["Teacher resource workflow and remaining verification are documented", docs.includes("Part 8 — resources and library") && docs.includes("approved resource visibility for enrolled students")],
 ];
 
 const failures = checks.filter(([, ok]) => !ok).map(([name]) => name);
