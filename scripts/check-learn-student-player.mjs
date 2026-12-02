@@ -9,6 +9,7 @@ const studio = read("../src/pages/LearnContentStudioPage.tsx");
 const migration = read("../supabase/migrations/20261130140000_learn_student_player_v4.sql");
 const masteryMigration = read("../supabase/migrations/20261201123000_learn_mastery_progression_v5.sql");
 const progressionMigration = read("../supabase/migrations/20261202100000_learn_lesson_progression_integrity.sql");
+const challengeGateMigration = read("../supabase/migrations/20261202120000_learn_topic_challenge_prerequisite.sql");
 const today = read("../src/components/learn/LearnTodayPanel.tsx");
 const styles = read("../src/index.css");
 const contract = read("../docs/learn-lesson-content-contract-v2.md");
@@ -80,3 +81,9 @@ assert.ok(progressionMigration.includes("v_saved_block < v_block_count - 2"), "C
 assert.ok(player.includes("if(blocks.length===1) await saveProgress(0,false)"), "A one-block lesson must establish its start before completion");
 assert.ok(player.includes("Number(saved.current_block) + 1"), "Resuming a lesson must continue after the last acknowledged block");
 assert.ok(player.includes("saveProgress(visible[step].index)"), "Moving through a lesson must save the block being left, not trust a client-supplied future position");
+
+assert.ok(player.includes('rpc("learn_assert_topic_challenge_access"'), "Direct topic challenge routes must verify the lesson-completion prerequisite before loading questions");
+assert.ok(challengeGateMigration.includes("SECURITY INVOKER"), "Topic challenge prerequisite checks must run with the student's own RLS-scoped access");
+assert.ok(challengeGateMigration.includes("progress.user_id = v_user") && challengeGateMigration.includes("progress.completed"), "Challenge access must be based on the signed-in student's saved lesson completion");
+assert.ok(challengeGateMigration.includes("v_done <> v_total"), "Challenge access must reject entry until every current published lesson is complete");
+assert.ok(challengeGateMigration.includes("REVOKE ALL ON FUNCTION public.learn_assert_topic_challenge_access(uuid) FROM PUBLIC, anon, authenticated") && challengeGateMigration.includes("TO authenticated"), "Challenge prerequisite RPC must be callable only by authenticated users");

@@ -72,6 +72,15 @@ export default function LearnLessonPage() {
         toast.error("This topic does not belong to your selected grade and curriculum.");
         navigate("/learn",{replace:true}); setLoading(false); return;
       }
+      const { error: challengeAccessError } = await client.rpc("learn_assert_topic_challenge_access", {
+        p_topic_id: challengeTopicId,
+      });
+      if (challengeAccessError) {
+        toast.error("Complete every published lesson in this topic before starting its challenge.");
+        navigate(`/learn?subject=${encodeURIComponent(unit.subject)}&unit=${unit.id}`, { replace: true });
+        setLoading(false);
+        return;
+      }
       const { data: lessonRows, error: lessonsError } = await client.from("learn_published_lessons")
         .select("id,topic_id,title,sequence_number,learning_objectives,estimated_minutes,content,source_reference,version")
         .eq("topic_id",challengeTopicId)
