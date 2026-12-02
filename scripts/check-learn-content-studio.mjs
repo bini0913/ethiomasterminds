@@ -34,5 +34,10 @@ assert.ok(publicationMigration.includes("learn_validate_content_submission"), "D
 assert.ok(lessonContract.includes('"schemaVersion": 2'), "Structured lesson content schema must be documented");
 assert.ok(page.includes("Students will continue seeing the last published snapshot"), "Published content revisions must not remove the live student version");
 assert.ok(page.includes("at least one learning objective"), "The editor must require learning objectives for units and lessons");
+assert.ok(page.includes("const [editingVersion, setEditingVersion] = useState<number | null>(null)"), "Draft editing must retain the version opened by the author");
+assert.ok(page.includes('.eq("version", editingVersion)'), "Draft updates must use optimistic version matching");
+assert.ok((page.match(/\.eq\("version", row\.version\)/g) || []).length >= 3, "Status, revision and source-verification writes must reject stale versions");
+assert.ok(page.includes("This content changed or is no longer editable"), "A zero-row draft update must not report false success");
+assert.ok(page.includes("This item changed in another session"), "Concurrent workflow changes must ask the user to refresh");
 
 console.log("Learn Content Studio checks passed.");

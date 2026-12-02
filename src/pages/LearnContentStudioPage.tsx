@@ -73,6 +73,7 @@ export default function LearnContentStudioPage() {
   const [revisions, setRevisions] = useState<ContentRow[]>([]);
   const [editorType, setEditorType] = useState<ContentType>("unit");
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingVersion, setEditingVersion] = useState<number | null>(null);
   const [form, setForm] = useState<Record<string, string>>(blankForm("unit"));
 
   const load = useCallback(async () => {
@@ -117,6 +118,7 @@ export default function LearnContentStudioPage() {
   const resetEditor = (type = editorType) => {
     setEditorType(type);
     setEditingId(null);
+    setEditingVersion(null);
     setForm(blankForm(type));
   };
 
@@ -127,6 +129,7 @@ export default function LearnContentStudioPage() {
     }
     setEditorType(type);
     setEditingId(row.id);
+    setEditingVersion(row.version);
     if (type === "curriculum") {
       setForm({ code: row.code || "", name: row.name || "", region: row.region || "", academic_year_label: row.academic_year_label || "", grade_levels: (row.grade_levels || []).join(", ") });
     } else if (type === "unit") {
@@ -176,10 +179,11 @@ export default function LearnContentStudioPage() {
     setSaving(true);
     const table = TABLES[editorType];
     const result = editingId
-      ? await db.from(table).update(payload).eq("id", editingId).select("id").maybeSingle()
+      ? await db.from(table).update(payload).eq("id", editingId).eq("version", editingVersion).select("id").maybeSingle()
       : await db.from(table).insert({ ...payload, status: "draft" }).select("id").single();
     setSaving(false);
     if (result.error) { toast.error(result.error.message); return; }
+    if (!result.data) { toast.error("This content changed or is no longer editable. Refresh the Studio and reopen the latest version."); return; }
     toast.success(editingId ? "Draft updated and a new version recorded." : LABELS[editorType] + " draft created.");
     resetEditor(editorType);
     await load();
@@ -187,8 +191,9 @@ export default function LearnContentStudioPage() {
 
   const setStatus = async (type: ContentType, row: ContentRow, status: string) => {
     const db = supabase as any;
-    const { error: updateError } = await db.from(TABLES[type]).update({ status }).eq("id", row.id);
+    const { data: updated, error: updateError } = await db.from(TABLES[type]).update({ status }).eq("id", row.id).eq("version", row.version).select("id").maybeSingle();
     if (updateError) { toast.error(updateError.message); return; }
+    if (!updated) { toast.error("This item changed in another session. Refresh the Studio before changing its status."); return; }
     toast.success(LABELS[type] + " moved to " + status.replace("_", " ") + ".");
     await load();
   };
@@ -200,8 +205,9 @@ export default function LearnContentStudioPage() {
     );
     if (!confirmed) return;
     const db = supabase as any;
-    const { error: revisionError } = await db.from(TABLES[type]).update({ status: "draft" }).eq("id", row.id);
+    const { data: revised, error: revisionError } = await db.from(TABLES[type]).update({ status: "draft" }).eq("id", row.id).eq("version", row.version).select("id").maybeSingle();
     if (revisionError) { toast.error(revisionError.message); return; }
+    if (!revised) { toast.error("This item changed in another session. Refresh the Studio before creating a revision."); return; }
     toast.success("A new draft version is ready. The currently published version remains available to students.");
     await load();
     editItem(type, { ...row, status: "draft", version: row.version + 1 });
@@ -209,8 +215,9 @@ export default function LearnContentStudioPage() {
 
   const verifyUnitSource = async (row: ContentRow) => {
     const db = supabase as any;
-    const { error: updateError } = await db.from(TABLES.unit).update({ source_verification: "verified" }).eq("id", row.id);
+    const { data: updated, error: updateError } = await db.from(TABLES.unit).update({ source_verification: "verified" }).eq("id", row.id).eq("version", row.version).select("id").maybeSingle();
     if (updateError) { toast.error(updateError.message); return; }
+    if (!updated) { toast.error("This unit changed in another session. Refresh the Studio before verifying its source."); return; }
     toast.success("Source verified. This creates a new recorded content version.");
     await load();
   };
