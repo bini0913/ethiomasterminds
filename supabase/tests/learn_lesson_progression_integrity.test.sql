@@ -33,7 +33,7 @@ SELECT ok(
   'concurrent first-open requests initialize progress safely'
 );
 SELECT ok(
-  position('set search_path = public, pg_temp' IN lower(pg_get_functiondef('public.learn_save_lesson_progress(uuid,integer,integer,boolean)'::regprocedure))) > 0,
+  position('set search_path to 'public', 'pg_temp'' IN lower(pg_get_functiondef('public.learn_save_lesson_progress(uuid,integer,integer,boolean)'::regprocedure))) > 0,
   'security definer function uses a fixed search path'
 );
 
