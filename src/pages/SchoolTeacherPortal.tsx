@@ -77,7 +77,9 @@ export default function SchoolTeacherPortal() {
   const [attendanceRecords, setAttendanceRecords] = useState<any[]>([]);
   const [attendanceRecordsError, setAttendanceRecordsError] = useState<string | null>(null);
   const [behaviorReports, setBehaviorReports] = useState<any[]>([]);
+  const [behaviorFollowups, setBehaviorFollowups] = useState<any[]>([]);
   const [behaviorReviewNotes, setBehaviorReviewNotes] = useState<Record<string, string>>({});
+  const [behaviorFollowupOutcome, setBehaviorFollowupOutcome] = useState<Record<string, string>>({});
   const [quizzes, setQuizzes] = useState<any[]>([]);
   const [books, setBooks] = useState<any[]>([]);
   const [bookUploads, setBookUploads] = useState<any[]>([]);
@@ -136,6 +138,10 @@ export default function SchoolTeacherPortal() {
   const [behaviorType, setBehaviorType] = useState("positive");
   const [behaviorSeverity, setBehaviorSeverity] = useState("low");
   const [behaviorDescription, setBehaviorDescription] = useState("");
+  const [followupReportId, setFollowupReportId] = useState("");
+  const [followupType, setFollowupType] = useState("check_in");
+  const [followupDueDate, setFollowupDueDate] = useState(new Date().toLocaleDateString("en-CA"));
+  const [followupNotes, setFollowupNotes] = useState("");
 
   const [messageStudentId, setMessageStudentId] = useState("");
   const [messageParticipants, setMessageParticipants] = useState<string[]>([]);
@@ -153,7 +159,7 @@ export default function SchoolTeacherPortal() {
       const [
         assignmentsRes, sectionsRes, subjectsRes, termsRes, categoriesRes,
         membersRes, assessmentsRes, marksRes, homeworkRes, sessionsRes,
-        behaviorRes, quizzesRes, booksRes, tasksRes, conversationsRes, bookUploadsRes, evaluationsRes,
+        behaviorRes, behaviorFollowupsRes, quizzesRes, booksRes, tasksRes, conversationsRes, bookUploadsRes, evaluationsRes,
       ] = await Promise.all([
       db.from("school_teacher_assignments").select("id,section_id,subject_name,assignment_kind").eq("school_id", schoolId).eq("teacher_membership_id", activeMembership.id),
       db.from("school_sections").select("id,academic_year_id,grade_label,section_name,homeroom_teacher_id").eq("school_id", schoolId),
@@ -166,6 +172,7 @@ export default function SchoolTeacherPortal() {
       db.from("school_homework_assignments").select("id,title,section_id,subject_name,instructions,due_at,total_points,status,review_feedback,created_at").eq("school_id", schoolId).eq("teacher_membership_id", activeMembership.id).order("created_at", { ascending: false }),
       db.from("school_attendance_sessions").select("id,section_id,attendance_date,recorded_by_membership_id,status,submitted_at").eq("school_id", schoolId).order("attendance_date", { ascending: false }).limit(60),
       db.from("school_behavior_reports").select("id,student_membership_id,section_id,reported_by_membership_id,report_type,severity,description,status,review_note,created_at").eq("school_id", schoolId).order("created_at", { ascending: false }).limit(100),
+      db.from("school_behavior_followups").select("id,report_id,student_membership_id,section_id,assigned_to_membership_id,follow_up_type,due_date,notes,status,outcome,completed_at,created_at").eq("school_id", schoolId).order("due_date", { ascending: true }),
       db.from("quizzes").select("id,title,subject,grade,school_section_id,school_review_status,school_review_feedback,created_at").eq("school_id", schoolId).eq("school_teacher_membership_id", activeMembership.id).order("created_at", { ascending: false }),
       db.from("library_books").select("id,title,subject,grade,school_section_id,school_review_status,status,pdf_path").eq("school_id", schoolId).eq("uploader_id", user?.id),
       db.from("school_staff_tasks").select("id,title,description,status,due_date,priority,task_type,response,assigned_by_membership_id").eq("school_id", schoolId).eq("assigned_to_membership_id", activeMembership.id).order("created_at", { ascending: false }),
@@ -173,7 +180,7 @@ export default function SchoolTeacherPortal() {
       db.from("book_uploads").select("book_id,moderation_note,status").eq("uploader_id", user?.id || ""),
         db.from("school_staff_evaluations").select("id,evaluation_type,rating,period_start,period_end,notes,created_at").eq("school_id", schoolId).eq("target_membership_id", activeMembership.id).order("created_at", { ascending: false }).limit(50),
       ]);
-      const error = [assignmentsRes, sectionsRes, subjectsRes, termsRes, categoriesRes, membersRes, assessmentsRes, marksRes, homeworkRes, sessionsRes, behaviorRes, quizzesRes, booksRes, tasksRes, conversationsRes, bookUploadsRes].find((result) => result.error)?.error;
+      const error = [assignmentsRes, sectionsRes, subjectsRes, termsRes, categoriesRes, membersRes, assessmentsRes, marksRes, homeworkRes, sessionsRes, behaviorRes, behaviorFollowupsRes, quizzesRes, booksRes, tasksRes, conversationsRes, bookUploadsRes].find((result) => result.error)?.error;
       if (error) {
         toast.error(error.message || "Teacher workspace could not be loaded.");
         setLoadError("Some school records could not be loaded. Try again.");
@@ -193,6 +200,7 @@ export default function SchoolTeacherPortal() {
     setHomework(homeworkRes.data ?? []);
     setAttendanceSessions(sessionsRes.data ?? []);
     setBehaviorReports(behaviorRes.data ?? []);
+    setBehaviorFollowups(behaviorFollowupsRes.data ?? []);
     setQuizzes(quizzesRes.data ?? []);
     setBooks(booksRes.data ?? []);
     setBookUploads(bookUploadsRes.data ?? []);
@@ -542,6 +550,40 @@ export default function SchoolTeacherPortal() {
     if (error) return toast.error(error.message);
     setBehaviorReviewNotes((current) => ({ ...current, [report.id]: "" }));
     toast.success(approve ? "Behavior report approved and added to the student record." : "Behavior report rejected.");
+    await load();
+  };
+
+  const createBehaviorFollowup = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!followupReportId || !followupDueDate || followupNotes.trim().length < 3) {
+      return toast.error("Choose an approved report, due date and meaningful follow-up notes.");
+    }
+    const { error } = await db.rpc("school_teacher_create_behavior_followup", {
+      p_report_id: followupReportId,
+      p_follow_up_type: followupType,
+      p_due_date: followupDueDate,
+      p_notes: followupNotes.trim(),
+    });
+    if (error) return toast.error(error.message);
+    setFollowupReportId("");
+    setFollowupNotes("");
+    toast.success("Student support follow-up assigned to the homeroom teacher.");
+    await load();
+  };
+
+  const updateBehaviorFollowup = async (followup: any, status: "in_progress" | "completed" | "cancelled") => {
+    const outcome = behaviorFollowupOutcome[followup.id]?.trim() || "";
+    if (status === "completed" && outcome.length < 3) {
+      return toast.error("Add the outcome before completing this follow-up.");
+    }
+    const { error } = await db.rpc("school_teacher_update_behavior_followup", {
+      p_followup_id: followup.id,
+      p_status: status,
+      p_outcome: outcome || null,
+    });
+    if (error) return toast.error(error.message);
+    setBehaviorFollowupOutcome((current) => ({ ...current, [followup.id]: "" }));
+    toast.success(status === "completed" ? "Student support follow-up completed." : status === "cancelled" ? "Follow-up cancelled." : "Follow-up marked in progress.");
     await load();
   };
 
