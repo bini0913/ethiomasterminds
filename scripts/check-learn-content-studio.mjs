@@ -49,6 +49,9 @@ assert.ok(page.includes("Preview content") && page.includes("<ReviewPreview"), "
 assert.ok(page.includes("function ReviewPreview") && page.includes("function ReviewBlock"), "Review preview must render metadata, objectives, source references and structured lesson blocks");
 assert.ok(page.includes("Correct answer") && page.includes("Explanation:"), "Review preview must expose answer keys and explanations to authorized reviewers");
 assert.ok(page.includes("This preview does not change the submitted content"), "Review preview must be read-only and preserve workflow state");
+assert.ok(page.includes("openReviewDecision") && page.includes("reviewDecision") && page.includes("Confirm approval"), "Teacher review decisions must use an explicit in-app confirmation dialog");
+assert.ok(page.includes("Explain what needs attention (required)") && page.includes("Send revision request"), "Revision requests and rejections must collect actionable written feedback");
+assert.ok(page.includes("savingReview") && page.includes("disabled={savingReview}"), "Review submission must prevent duplicate actions while saving");
 assert.ok(lifecycleTest.includes("learn-qa-admin@example.test") && lifecycleTest.includes("learn-qa-author@example.test") && lifecycleTest.includes("learn-qa-reviewer@example.test") && lifecycleTest.includes("learn-qa-student@example.test"), "Database lifecycle test must use isolated admin, author, reviewer and student identities");
 assert.ok(lifecycleTest.includes("Authors cannot review their own content") && lifecycleTest.includes("needs_revision") && lifecycleTest.includes("archived"), "Database lifecycle test must cover self-review rejection, revision requests and archival");
 assert.ok(lifecycleTest.includes("learn_published_lessons") && lifecycleTest.includes("immutable history"), "Database lifecycle test must verify student publication snapshots and retained history");
