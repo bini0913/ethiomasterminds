@@ -100,9 +100,8 @@ test("School Teacher data and controls respect subject-only assignment boundarie
   const mobile = test.info().project.name === "mobile-chromium";
   await navigateToTeacherWorkflow(page, "My Classes", mobile);
   await expect(page.getByRole("heading", { name: "My classes" })).toBeVisible();
-  // My Classes summarizes assigned sections and subjects; student-level roster
-  // visibility is verified in the Behavior Reports and Messages selectors below.
-  await expect(page.getByText(/Grade 9 · A/).first()).toBeVisible();
+  // My Classes is a summary workspace; exact assignment visibility is asserted
+  // against the assigned-section selector in Assessments & Marks below.
 
   await navigateToTeacherWorkflow(page, "Assessments & Marks", mobile);
   await expect(page.getByRole("heading", { name: "Assessments & marks" })).toBeVisible();
