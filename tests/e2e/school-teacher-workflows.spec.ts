@@ -24,6 +24,7 @@ async function authenticateAsSchoolTeacher(page: Page) {
     ({ key, session }) => window.localStorage.setItem(key, JSON.stringify(session)),
     { key: storageKey, session: data.session },
   );
+  return { client, userId: data.user.id };
 }
 
 async function authenticateTeacherClient(email: string) {
@@ -93,7 +94,37 @@ test("School Teacher data and controls respect subject-only assignment boundarie
   test.setTimeout(120_000);
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
-  await authenticateAsSchoolTeacher(page);
+  const { client, userId } = await authenticateAsSchoolTeacher(page);
+  const { data: ownMemberships, error: ownMembershipError } = await client
+    .from("school_memberships")
+    .select("id,school_id,school_role,status")
+    .eq("user_id", userId)
+    .eq("status", "active");
+  const membershipIds = (ownMemberships ?? []).map((membership) => membership.id);
+  const { data: visibleSchools, error: visibleSchoolsError } = await client
+    .from("schools")
+    .select("id")
+    .eq("id", "20000000-0000-4000-8000-000000000001");
+  const { data: ownAssignments, error: ownAssignmentsError } = membershipIds.length
+    ? await client.from("school_teacher_assignments")
+        .select("id,teacher_membership_id,section_id")
+        .eq("school_id", "20000000-0000-4000-8000-000000000001")
+        .in("teacher_membership_id", membershipIds)
+    : { data: [], error: null };
+  console.log("School Teacher browser bootstrap diagnostics", JSON.stringify({
+    userId,
+    ownMembershipError: ownMembershipError?.message ?? null,
+    ownMemberships,
+    visibleSchoolsError: visibleSchoolsError?.message ?? null,
+    visibleSchools,
+    ownAssignmentsError: ownAssignmentsError?.message ?? null,
+    ownAssignments,
+  }));
+  expect(ownMembershipError, "Teacher must be able to read their own active school membership").toBeNull();
+  expect(ownMemberships?.length ?? 0, "CI teacher must resolve to one active school membership").toBe(1);
+  expect(visibleSchoolsError, "Teacher must be able to read their active school").toBeNull();
+  expect(visibleSchools?.length ?? 0, "CI teacher's active school must be visible").toBe(1);
+  expect(ownAssignments?.length ?? 0, "CI teacher's active membership must resolve its assignment").toBe(1);
   await page.goto("/school/teacher", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: "Teacher workspace" })).toBeVisible({ timeout: 25_000 });
 
