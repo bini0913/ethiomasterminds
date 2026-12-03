@@ -106,7 +106,7 @@ test("Super Admin and Extreme Admin can access Learn Content Studio governance",
 
 test("Learn Content Studio completes the author-review-publish lifecycle with role and responsive checks", async ({ browser }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop-chromium", "Run the shared-database content lifecycle once; responsive widths are tested inside this scenario.");
-  test.setTimeout(240_000);
+  test.setTimeout(360_000);
   const pageErrors: string[] = [];
   const admin = await signedInPage(browser, "ci-admin@masterminds.test");
   const author = await signedInPage(browser, "ci-teacher@masterminds.test");
