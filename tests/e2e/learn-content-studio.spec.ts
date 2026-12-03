@@ -55,6 +55,22 @@ async function reviewAsTeacher(page: Page, title: string) {
   await expect(card).toContainText("in review");
 }
 
+async function requestRevisionAsTeacher(page: Page, title: string) {
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Content Studio" })).toBeVisible();
+  await page.getByRole("button", { name: "Review queue", exact: true }).click();
+  const card = page.locator("div.rounded-xl.border.p-4").filter({ hasText: title }).first();
+  await expect(card).toBeVisible();
+  await card.getByRole("button", { name: "Preview content", exact: true }).click();
+  await expect(page.getByRole("heading", { name: `Review preview: ${title}` })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await card.getByRole("button", { name: "Request revision", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Request a revision" })).toBeVisible();
+  await page.getByLabel("Explain what needs attention (required)").fill("Please clarify the main explanation and make the worked reasoning easier to follow.");
+  await page.getByRole("button", { name: "Send revision request", exact: true }).click();
+  await expect(page.getByText("The review queue is clear.")).toBeVisible();
+}
+
 async function publishAsAdmin(page: Page, tab: string, title: string) {
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Content Studio" })).toBeVisible();
@@ -153,31 +169,75 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     await expect(authorReviewCard.getByRole("button", { name: "Approve review", exact: true })).toHaveCount(0);
     await expect(authorReviewCard.getByRole("button", { name: "Preview content", exact: true })).toHaveCount(0);
 
+    await requestRevisionAsTeacher(reviewer.page, "Learn QA Lesson");
+
+    // The author sees actionable feedback, revises the draft and resubmits it.
+    await author.page.getByRole("button", { name: "Refresh", exact: true }).click();
+    await expect(author.page.getByRole("heading", { name: "Content Studio" })).toBeVisible();
+    const returnedDraft = contentCard(author.page, "Learn QA Lesson");
+    await expect(returnedDraft).toContainText("Please clarify the main explanation");
+    await returnedDraft.getByRole("button", { name: "Edit draft", exact: true }).click();
+    await author.page.getByLabel("Heading text").fill("Revised main idea");
+    await author.page.getByRole("button", { name: "Save draft", exact: true }).click();
+    await submitForReview(author.page, "Learn QA Lesson");
     await reviewAsTeacher(reviewer.page, "Learn QA Lesson");
     await publishAsAdmin(admin.page, "Lessons", "Learn QA Lesson");
 
-    // Revision and archive confirmations must be accessible in-app dialogs and cancellable.
-    const lessonCard = contentCard(admin.page, "Learn QA Lesson");
+    // Students receive only the published snapshot, not the new draft version.
+    const firstPublished = await student.client
+      .from("learn_published_lessons")
+      .select("id,title")
+      .eq("title", "Learn QA Lesson");
+    expect(firstPublished.error).toBeNull();
+    expect(firstPublished.data).toHaveLength(1);
+
+    // Admin revision dialog preserves the live snapshot until the new version is reviewed.
+    let lessonCard = contentCard(admin.page, "Learn QA Lesson");
     await lessonCard.getByRole("button", { name: "Create new version", exact: true }).click();
     await expect(admin.page.getByRole("heading", { name: "Create a new draft version?" })).toBeVisible();
     await expect(admin.page.getByText(/last published snapshot/)).toBeVisible();
     await admin.page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await lessonCard.getByRole("button", { name: "Create new version", exact: true }).click();
+    await admin.page.getByRole("button", { name: "Create draft version", exact: true }).click();
+    await expect(admin.page.getByLabel("Lesson title")).toHaveValue("Learn QA Lesson");
+    await admin.page.getByLabel("Lesson title").fill("Learn QA Lesson v2");
+    await admin.page.getByRole("button", { name: "Save draft", exact: true }).click();
+    await submitForReview(admin.page, "Learn QA Lesson v2");
+
+    const liveSnapshotDuringRevision = await student.client
+      .from("learn_published_lessons")
+      .select("id,title")
+      .eq("title", "Learn QA Lesson");
+    const unpublishedRevision = await student.client
+      .from("learn_published_lessons")
+      .select("id,title")
+      .eq("title", "Learn QA Lesson v2");
+    expect(liveSnapshotDuringRevision.error).toBeNull();
+    expect(liveSnapshotDuringRevision.data).toHaveLength(1);
+    expect(unpublishedRevision.error).toBeNull();
+    expect(unpublishedRevision.data).toHaveLength(0);
+
+    await reviewAsTeacher(reviewer.page, "Learn QA Lesson v2");
+    await publishAsAdmin(admin.page, "Lessons", "Learn QA Lesson v2");
+
+    // Archiving requires confirmation; cancelling leaves the published lesson live.
+    lessonCard = contentCard(admin.page, "Learn QA Lesson v2");
     await lessonCard.getByRole("button", { name: "Archive", exact: true }).click();
     await expect(admin.page.getByRole("heading", { name: "Archive this content?" })).toBeVisible();
     await expect(admin.page.getByText(/version history will be retained/)).toBeVisible();
     await admin.page.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(lessonCard).toContainText("published");
 
-    // Students cannot enter the Content Studio but can read the approved published snapshot.
+    // Students cannot enter the Content Studio and receive the new version only after publication.
     await student.page.goto("/learn/studio", { waitUntil: "domcontentloaded" });
     await student.page.waitForURL((url) => url.pathname === "/", { timeout: 25_000 });
     const { data: publishedLessons, error: publishedError } = await student.client
       .from("learn_published_lessons")
       .select("id,title")
-      .eq("title", "Learn QA Lesson");
+      .eq("title", "Learn QA Lesson v2");
     expect(publishedError).toBeNull();
     expect(publishedLessons).toHaveLength(1);
-    expect(publishedLessons?.[0].title).toBe("Learn QA Lesson");
+    expect(publishedLessons?.[0].title).toBe("Learn QA Lesson v2");
 
     // Check the actual teacher authoring workspace at the six agreed responsive widths.
     for (const viewport of [
