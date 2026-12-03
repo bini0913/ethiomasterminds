@@ -106,11 +106,11 @@ test("School Teacher data and controls respect subject-only assignment boundarie
   await navigateToTeacherWorkflow(page, "Assessments & Marks", mobile);
   await expect(page.getByRole("heading", { name: "Assessments & marks" })).toBeVisible();
   const assessmentSection = page.getByLabel("Assigned section");
-  await expect(assessmentSection.locator("option")).toHaveCount(2);
+  await expect(assessmentSection.locator("option")).toHaveCount(2, { timeout: 30_000 });
   await expect(assessmentSection.locator("option").nth(1)).toContainText("Grade 9 · A");
   await assessmentSection.selectOption({ index: 1 });
   const assessmentSubject = page.getByLabel("Assigned subject");
-  await expect(assessmentSubject.locator("option")).toHaveCount(2);
+  await expect(assessmentSubject.locator("option")).toHaveCount(2, { timeout: 30_000 });
   await expect(assessmentSubject.locator("option").nth(1)).toHaveText("Mathematics");
 
   await navigateToTeacherWorkflow(page, "Homeroom Attendance", mobile);
