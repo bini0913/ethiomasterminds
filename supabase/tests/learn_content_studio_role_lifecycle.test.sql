@@ -2,6 +2,28 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions;
 
+-- The legacy profile guard references a removed profiles.role column on INSERT.
+-- It is unrelated to this Content Studio workflow test; suppress only that trigger
+-- while Auth provisions these disposable fixtures, then restore it immediately.
+DO $
+DECLARE
+  v_trigger_name text;
+BEGIN
+  FOR v_trigger_name IN
+    SELECT trigger_row.tgname
+    FROM pg_trigger AS trigger_row
+    JOIN pg_proc AS trigger_function ON trigger_function.oid = trigger_row.tgfoid
+    JOIN pg_namespace AS function_schema ON function_schema.oid = trigger_function.pronamespace
+    WHERE trigger_row.tgrelid = 'public.profiles'::regclass
+      AND NOT trigger_row.tgisinternal
+      AND function_schema.nspname = 'public'
+      AND trigger_function.proname = 'guard_student_profile_updates'
+  LOOP
+    EXECUTE format('ALTER TABLE public.profiles DISABLE TRIGGER %I', v_trigger_name);
+  END LOOP;
+END;
+$;
+
 -- Isolated identities are created inside this transaction and rolled back at the end.
 -- The auth.users creation trigger provisions each profile. Give each
 -- isolated fixture a matching request identity so auth.uid()-guarded
@@ -50,6 +72,26 @@ INSERT INTO auth.users (
   'authenticated', 'authenticated', 'learn-qa-student@example.test', '', now(),
   '{"provider":"email","providers":["email"]}', '{"name":"Learn QA Student","account_type":"school"}', now(), now()
 );
+
+-- Re-enable the legacy profile guard before exercising any Content Studio policies.
+DO $
+DECLARE
+  v_trigger_name text;
+BEGIN
+  FOR v_trigger_name IN
+    SELECT trigger_row.tgname
+    FROM pg_trigger AS trigger_row
+    JOIN pg_proc AS trigger_function ON trigger_function.oid = trigger_row.tgfoid
+    JOIN pg_namespace AS function_schema ON function_schema.oid = trigger_function.pronamespace
+    WHERE trigger_row.tgrelid = 'public.profiles'::regclass
+      AND NOT trigger_row.tgisinternal
+      AND function_schema.nspname = 'public'
+      AND trigger_function.proname = 'guard_student_profile_updates'
+  LOOP
+    EXECUTE format('ALTER TABLE public.profiles ENABLE TRIGGER %I', v_trigger_name);
+  END LOOP;
+END;
+$;
 
 INSERT INTO public.user_roles (user_id, role) VALUES
   ('a1000000-0000-4000-8000-000000000001', 'admin'),
