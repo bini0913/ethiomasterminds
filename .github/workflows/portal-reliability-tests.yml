@@ -120,6 +120,9 @@ jobs:
       - name: Verify School Teacher Part 10 tasks, progress and evaluation contracts
         run: npm run check:school-teacher-part10
 
+      - name: Verify School Teacher Part 11 integration and responsive QA contracts
+        run: npm run check:school-teacher-part11
+
       - name: Verify Vice Director Part 1 coordination workspace contracts
         run: npm run check:vice-director-part1
 
