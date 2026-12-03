@@ -1,8 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
-expect.setDefaultTimeout(10_000);
-
 const supabaseUrl = process.env.VITE_SUPABASE_URL;
 const supabaseKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 const testPassword = process.env.CI_TEST_PASSWORD ?? "Local-Only-Test-Password-2026!";
