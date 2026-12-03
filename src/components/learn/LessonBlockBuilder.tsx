@@ -22,10 +22,35 @@ const BLOCK_TYPES: Array<{ type: string; label: string; icon: typeof Pilcrow; ma
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
 const meta = (type: string) => BLOCK_TYPES.find((item) => item.type === type);
 
+const SUPPORTED_BLOCK_TYPES = new Set(BLOCK_TYPES.map((item) => item.type));
+
+function isBlock(value: unknown): value is Block {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const candidate = value as Record<string, unknown>;
+  if (typeof candidate.type !== "string" || !SUPPORTED_BLOCK_TYPES.has(candidate.type)) return false;
+  if (candidate.type === "question") {
+    if (!Array.isArray(candidate.options) || candidate.options.length < 2) return false;
+    if (!candidate.options.every((option) =>
+      Boolean(option) &&
+      typeof option === "object" &&
+      typeof (option as Record<string, unknown>).id === "string" &&
+      typeof (option as Record<string, unknown>).text === "string"
+    )) return false;
+    return typeof candidate.prompt === "string" &&
+      typeof candidate.answerKey === "string" &&
+      candidate.options.some((option) =>
+        (option as Record<string, unknown>).id === candidate.answerKey
+      );
+  }
+  return true;
+}
+
 function parse(value: string): Block[] | null {
   try {
-    const parsed = JSON.parse(value || "{}");
-    return Array.isArray(parsed?.blocks) ? parsed.blocks : null;
+    const parsed: unknown = JSON.parse(value || "{}");
+    if (!parsed || typeof parsed !== "object" || !Array.isArray((parsed as { blocks?: unknown }).blocks)) return null;
+    const blocks = (parsed as { blocks: unknown[] }).blocks;
+    return blocks.every(isBlock) ? blocks : null;
   } catch { return null; }
 }
 
@@ -45,7 +70,7 @@ export default function LessonBlockBuilder({ value, onChange }: Props) {
   if (rawMode || !blocks) {
     return <div className="space-y-2">
       <div className="flex items-center justify-between gap-2"><Label>Lesson blocks (JSON)</Label>{blocks && <Button type="button" size="sm" variant="ghost" onClick={() => setRawMode(false)}><ListChecks />Visual editor</Button>}</div>
-      {!blocks && <p className="rounded-lg border border-destructive/40 bg-destructive/5 p-2 text-xs text-destructive">The JSON is not valid yet. Fix it to return to the visual editor.</p>}
+      {!blocks && <p className="rounded-lg border border-destructive/40 bg-destructive/5 p-2 text-xs text-destructive">The JSON must contain a blocks array with supported block objects and valid question options. Fix it to return to the visual editor.</p>}
       <Textarea className="min-h-80 font-mono text-xs" value={value} onChange={(e) => onChange(e.target.value)} aria-label="Lesson blocks JSON" />
     </div>;
   }
@@ -80,11 +105,14 @@ export default function LessonBlockBuilder({ value, onChange }: Props) {
 
 function BlockFields({ block, onPatch }: { block: Block; onPatch: (patch: Partial<Block>) => void }) {
   const groupId = useId();
-  const text = (key: string, label: string, multi = false, placeholder = "") => <div className="space-y-1">
-    <Label className="text-xs text-muted-foreground">{label}</Label>
-    {multi ? <Textarea className="min-h-20 text-sm" value={String(block[key] ?? "")} placeholder={placeholder} onChange={(e) => onPatch({ [key]: e.target.value })} />
-      : <Input value={String(block[key] ?? "")} placeholder={placeholder} onChange={(e) => onPatch({ [key]: e.target.value })} />}
-  </div>;
+  const text = (key: string, label: string, multi = false, placeholder = "") => {
+    const fieldId = `${groupId}-${key}`;
+    return <div className="space-y-1">
+      <Label htmlFor={fieldId} className="text-xs text-muted-foreground">{label}</Label>
+      {multi ? <Textarea id={fieldId} className="min-h-20 text-sm" value={String(block[key] ?? "")} placeholder={placeholder} onChange={(e) => onPatch({ [key]: e.target.value })} />
+        : <Input id={fieldId} value={String(block[key] ?? "")} placeholder={placeholder} onChange={(e) => onPatch({ [key]: e.target.value })} />}
+    </div>;
+  };
   switch (block.type) {
     case "heading": return text("text", "Heading text");
     case "paragraph": case "callout": return text("text", block.type === "callout" ? "Note text" : "Text", true);
