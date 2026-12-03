@@ -125,6 +125,22 @@ test("School Teacher data and controls respect subject-only assignment boundarie
   expect(visibleSchoolsError, "Teacher must be able to read their active school").toBeNull();
   expect(visibleSchools?.length ?? 0, "CI teacher's active school must be visible").toBe(1);
   expect(ownAssignments?.length ?? 0, "CI teacher's active membership must resolve its assignment").toBe(1);
+  const { data: exactAssignmentRows, error: exactAssignmentError } = await client
+    .from("school_teacher_assignments")
+    .select("id,section_id,subject_name,assignment_kind")
+    .eq("school_id", "20000000-0000-4000-8000-000000000001")
+    .eq("teacher_membership_id", "70000000-0000-4000-8000-000000000002");
+  const { data: exactSectionRows, error: exactSectionError } = await client
+    .from("school_sections")
+    .select("id,academic_year_id,grade_label,section_name,homeroom_teacher_id")
+    .eq("school_id", "20000000-0000-4000-8000-000000000001");
+  console.log("School Teacher exact workspace query diagnostics", JSON.stringify({
+    exactAssignmentError: exactAssignmentError?.message ?? null,
+    exactAssignmentRows,
+    exactSectionError: exactSectionError?.message ?? null,
+    exactSectionRows,
+  }));
+
   await page.goto("/school/teacher", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: "Teacher workspace" })).toBeVisible({ timeout: 25_000 });
 
@@ -136,6 +152,10 @@ test("School Teacher data and controls respect subject-only assignment boundarie
 
   await navigateToTeacherWorkflow(page, "Assessments & Marks", mobile);
   await expect(page.getByRole("heading", { name: "Assessments & marks" })).toBeVisible();
+  console.log("School Teacher workspace UI diagnostics", JSON.stringify({
+    alerts: await page.locator('[role="alert"]').allTextContents(),
+    pageErrors,
+  }));
   const assessmentSection = page.getByLabel("Assigned section");
   await expect(assessmentSection.locator("option")).toHaveCount(2, { timeout: 30_000 });
   await expect(assessmentSection.locator("option").nth(1)).toContainText("Grade 9 · A");
