@@ -55,6 +55,8 @@ async function reviewAsTeacher(page: Page, title: string) {
   await expect(page.getByRole("heading", { name: "Approve this review" })).toBeVisible();
   await page.getByRole("button", { name: "Confirm approval", exact: true }).click();
   await expect(card).toContainText(/in review/i);
+  await expect(card.getByRole("button", { name: "Mark approved", exact: true })).toHaveCount(0);
+  await expect(card.getByRole("button", { name: "Publish", exact: true })).toHaveCount(0);
 }
 
 async function requestRevisionAsTeacher(page: Page, title: string) {
@@ -84,6 +86,20 @@ async function publishAsAdmin(page: Page, tab: string, title: string) {
   await card.getByRole("button", { name: "Publish", exact: true }).click();
   await expect(card).toContainText("published");
 }
+
+test("Super Admin and Extreme Admin can access Learn Content Studio governance", async ({ browser }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "Role access is checked once per CI database.");
+  for (const email of ["ci-super-admin@masterminds.test", "ci-extreme-admin@masterminds.test"]) {
+    const account = await signedInPage(browser, email);
+    try {
+      await account.page.goto("/learn/studio", { waitUntil: "domcontentloaded" });
+      await expect(account.page.getByRole("heading", { name: "Content Studio" })).toBeVisible();
+      await expect(account.page.getByRole("button", { name: "Curricula", exact: true })).toBeVisible();
+    } finally {
+      await account.close();
+    }
+  }
+});
 
 test("Learn Content Studio completes the author-review-publish lifecycle with role and responsive checks", async ({ browser }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop-chromium", "Run the shared-database content lifecycle once; responsive widths are tested inside this scenario.");
