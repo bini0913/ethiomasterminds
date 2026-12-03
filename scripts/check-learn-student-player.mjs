@@ -56,7 +56,7 @@ assert.ok(masteryMigration.includes("v_done = v_total") && masteryMigration.incl
 assert.ok(masteryMigration.includes("bool_or(a.is_correct)") && masteryMigration.includes("GROUP BY a.lesson_id, a.lesson_version, a.block_index"), "Mastery evidence must count distinct questions and retain best-ever correctness per question");
 assert.ok(masteryMigration.includes("learn_student_topic_progress.challenge_completed OR EXCLUDED.challenge_completed"), "Once earned, topic mastery must not be erased by later retries");
 assert.ok(today.includes("MAX_DAILY_LESSON_GOAL = 10") && today.includes("localStorage"), "Daily learning goal must be adjustable and persisted on the device");
-assert.ok(player.includes("useReducedMotion") && player.includes("Topic practice complete"), "Lesson transitions must respect reduced motion and avoid claiming mastery from a single lesson score");
+assert.ok(player.includes("useReducedMotion") && player.includes("Lesson complete!") && player.includes("Completing a lesson is not the same as mastering the topic"), "Lesson transitions must respect reduced motion and clearly distinguish lesson completion from topic mastery");
 assert.ok(styles.includes(".learn-node-active") && styles.includes("@media (prefers-reduced-motion: reduce)"), "Learn motion styles must include an accessible reduced-motion fallback");
 console.log("Learn student player checks passed.");
 
