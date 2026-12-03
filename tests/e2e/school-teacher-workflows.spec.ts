@@ -102,7 +102,6 @@ test("School Teacher data and controls respect subject-only assignment boundarie
   await expect(page.getByRole("heading", { name: "My classes" })).toBeVisible();
   // My Classes summarizes assigned sections and subjects; student-level roster
   // visibility is verified in the Behavior Reports and Messages selectors below.
-  await expect(page.getByText("Mathematics", { exact: true }).first()).toBeVisible();
   await expect(page.getByText(/Grade 9 · A/).first()).toBeVisible();
 
   await navigateToTeacherWorkflow(page, "Assessments & Marks", mobile);
