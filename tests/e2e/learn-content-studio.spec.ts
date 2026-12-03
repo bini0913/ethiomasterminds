@@ -191,8 +191,9 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     await author.page.getByLabel("Heading text").fill("The main idea");
     await author.page.getByRole("button", { name: "Question", exact: true }).click();
     await author.page.getByLabel("Question").fill("Which answer is correct?");
-    await author.page.getByLabel("Option A").fill("Correct answer");
-    await author.page.getByLabel("Option B").fill("Incorrect answer");
+    const questionBlock = author.page.locator(".learn-block-builder ol > li").filter({ hasText: "Question" }).last();
+    await questionBlock.locator('input[aria-label="Option A"]').fill("Correct answer");
+    await questionBlock.locator('input[aria-label="Option B"]').fill("Incorrect answer");
     await author.page.getByLabel("Explanation shown after answering").fill("The first option follows the worked example.");
     await author.page.getByRole("button", { name: "Create draft", exact: true }).click();
     await submitForReview(author.page, "Learn QA Lesson");
