@@ -126,6 +126,10 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     await expect(author.page.getByRole("heading", { name: "Content Studio" })).toBeVisible();
     await expect(author.page.getByRole("button", { name: "Curricula", exact: true })).toHaveCount(0);
 
+    await reviewer.page.goto("/learn/studio", { waitUntil: "domcontentloaded" });
+    await expect(reviewer.page.getByRole("heading", { name: "Content Studio" })).toBeVisible();
+    await expect(reviewer.page.getByRole("button", { name: "Review queue", exact: true })).toBeVisible();
+
     console.log("LEARN_STUDIO_QA: curriculum workflow");
     // Administrator creates a curriculum; an independent teacher reviews it.
     await admin.page.getByRole("button", { name: "Curricula", exact: true }).click();
