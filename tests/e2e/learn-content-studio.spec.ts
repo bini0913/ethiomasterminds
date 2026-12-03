@@ -10,7 +10,7 @@ test.skip(!supabaseUrl || !supabaseKey, "Learn Content Studio browser tests requ
 type SignedInPage = { page: Page; client: SupabaseClient; close: () => Promise<void> };
 
 async function signedInPage(browser: Browser, email: string): Promise<SignedInPage> {
-  const context = await browser.newContext();
+  const context = await browser.newContext({ baseURL: "http://127.0.0.1:4173" });
   const page = await context.newPage();
   const client = createClient(supabaseUrl!, supabaseKey!, {
     auth: { persistSession: false, autoRefreshToken: false },
