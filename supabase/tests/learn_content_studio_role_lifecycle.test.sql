@@ -2,10 +2,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions;
 
--- Isolated identities are created through the trusted Auth service bootstrap path,
--- then the test switches to authenticated claims for each role-specific assertion.
-SELECT set_config('request.jwt.claim.role', 'service_role', true);
-SELECT set_config('request.jwt.claims', '{"role":"service_role"}', true);
+-- Isolated identities are created inside this transaction and rolled back at the end.
 INSERT INTO auth.users (
   id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
   raw_app_meta_data, raw_user_meta_data, created_at, updated_at
