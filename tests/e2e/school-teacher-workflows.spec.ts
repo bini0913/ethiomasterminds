@@ -143,7 +143,7 @@ test("School Teacher data and controls respect subject-only assignment boundarie
 });
 
 
-test("School Teacher authorization is enforced for assigned, unassigned, suspended and cross-school identities", async ({}, testInfo) => {
+test("School Teacher authorization is enforced for assigned, unassigned, suspended and cross-school identities", async () => {
   test.setTimeout(60_000);
   const schoolId = "20000000-0000-4000-8000-000000000001";
   const sectionId = "40000000-0000-4000-8000-000000000001";
@@ -172,7 +172,7 @@ test("School Teacher authorization is enforced for assigned, unassigned, suspend
     expect(students?.length ?? 0, `${actor.label}: target student roster visibility`).toBe(actor.shouldCreate ? 1 : 0);
 
     const { data, error } = await client.rpc("school_teacher_create_and_submit_quiz", {
-      p_title: `CI identity authorization ${testInfo.project.name}`,
+      p_title: `CI identity authorization ${test.info().project.name}`,
       p_description: "Isolated authorization matrix test",
       p_section_id: sectionId,
       p_subject_name: "Mathematics",
