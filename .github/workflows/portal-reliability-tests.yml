@@ -294,10 +294,13 @@ jobs:
         run: npm install --no-save --legacy-peer-deps @playwright/test
 
       - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
 
-      - name: Test signed-in portals on desktop and mobile
-        run: npx playwright test tests/e2e/signed-in-portals.spec.ts --project=desktop-chromium --project=mobile-chromium
+      - name: Test existing signed-in portals on desktop and mobile
+        run: npx playwright test tests/e2e/signed-in-portals.spec.ts --project=desktop-chromium --project=mobile-chromium --workers=2
+
+      - name: Test Learn Content Studio lifecycle in isolation
+        run: npx playwright test tests/e2e/learn-content-studio.spec.ts --project=desktop-chromium --workers=1
 
       - name: Diagnose Supabase Auth failure
         if: failure() && env.DB_URL != ''

@@ -59,4 +59,13 @@ assert.ok(lifecycleTest.includes("SELECT plan(19)"), "Role lifecycle test must d
 assert.ok(lifecycleTest.includes("author teacher cannot directly approve") && lifecycleTest.includes("author teacher cannot directly publish"), "Author teachers must not be able to approve or publish their own content");
 assert.ok(lifecycleTest.includes("reviewer cannot directly approve or publish") && lifecycleTest.includes("student cannot create curriculum content"), "Reviewers and students must be limited to their permitted actions");
 
+
+assert.ok(page.includes('pendingAction') && page.includes('Create a new draft version?'), "Revision creation must use an explicit in-app confirmation dialog");
+assert.ok(page.includes('Archive this content?') && page.includes('Archive content'), "Archiving must use an explicit in-app confirmation dialog");
+assert.ok(!page.includes("window.confirm"), "Content Studio must not rely on browser-native confirmation popups");
+const browserWorkflowTest = read("../tests/e2e/learn-content-studio.spec.ts");
+assert.ok(browserWorkflowTest.includes("learn/studio") && browserWorkflowTest.includes("Review queue"), "Content Studio must have an authenticated browser workflow test");
+assert.ok(browserWorkflowTest.includes("ci-teacher@masterminds.test") && browserWorkflowTest.includes("ci-academic-director@masterminds.test") && browserWorkflowTest.includes("ci-admin@masterminds.test") && browserWorkflowTest.includes("ci-student@masterminds.test"), "Browser workflow must exercise separate author, reviewer, admin and student accounts");
+assert.ok(browserWorkflowTest.includes("1440") && browserWorkflowTest.includes("768") && browserWorkflowTest.includes("390"), "Content Studio browser QA must cover desktop, tablet and mobile viewports");
+
 console.log("Learn Content Studio checks passed.");

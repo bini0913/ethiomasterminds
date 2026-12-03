@@ -1,0 +1,301 @@
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { expect, test, type Browser, type Page } from "@playwright/test";
+
+const supabaseUrl = process.env.VITE_SUPABASE_URL;
+const supabaseKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+const testPassword = process.env.CI_TEST_PASSWORD ?? "Local-Only-Test-Password-2026!";
+
+test.skip(!supabaseUrl || !supabaseKey, "Learn Content Studio browser tests require the isolated local Supabase CI environment.");
+// This workflow mutates shared CI fixtures; do not retry against partially-created content.
+test.describe.configure({ retries: 0 });
+
+type SignedInPage = { page: Page; client: SupabaseClient; close: () => Promise<void> };
+
+async function signedInPage(browser: Browser, email: string): Promise<SignedInPage> {
+  const context = await browser.newContext({ baseURL: "http://127.0.0.1:4173" });
+  const page = await context.newPage();
+  page.setDefaultTimeout(10_000);
+  const client = createClient(supabaseUrl!, supabaseKey!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data, error } = await client.auth.signInWithPassword({ email, password: testPassword });
+  if (error || !data.session) {
+    await context.close();
+    throw new Error(`Learn Content Studio CI sign-in failed for ${email}: ${error?.message ?? "No session returned"}`);
+  }
+
+  const storageKey = `sb-${new URL(supabaseUrl!).hostname.split(".")[0]}-auth-token`;
+  await page.addInitScript(
+    ({ key, session }) => window.localStorage.setItem(key, JSON.stringify(session)),
+    { key: storageKey, session: data.session },
+  );
+  return { page, client, close: () => context.close() };
+}
+
+function contentCard(page: Page, title: string) {
+  return page.locator("div.rounded-xl.border.p-3").filter({ hasText: title }).first();
+}
+
+async function submitForReview(page: Page, title: string) {
+  const card = contentCard(page, title);
+  await expect(card).toBeVisible();
+  await card.getByRole("button", { name: "Submit for review", exact: true }).click();
+  await expect(card).toContainText("in review");
+}
+
+async function reviewAsTeacher(page: Page, title: string) {
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Content Studio" })).toBeVisible();
+  await page.getByRole("button", { name: "Review queue", exact: true }).click();
+  const card = page.locator("div.rounded-xl.border.p-4").filter({ hasText: title }).first();
+  await expect(card).toBeVisible();
+  await card.getByRole("button", { name: "Preview content", exact: true }).click();
+  await expect(page.getByRole("heading", { name: `Review preview: ${title}` })).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Close dialog", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await card.getByRole("button", { name: "Approve review", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Approve this review" })).toBeVisible();
+  await page.getByRole("button", { name: "Confirm approval", exact: true }).click();
+  await expect(card).toContainText(/in review/i);
+  await expect(card.getByRole("button", { name: "Mark approved", exact: true })).toHaveCount(0);
+  await expect(card.getByRole("button", { name: "Publish", exact: true })).toHaveCount(0);
+}
+
+async function requestRevisionAsTeacher(page: Page, title: string) {
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Content Studio" })).toBeVisible();
+  await page.getByRole("button", { name: "Review queue", exact: true }).click();
+  const card = page.locator("div.rounded-xl.border.p-4").filter({ hasText: title }).first();
+  await expect(card).toBeVisible();
+  await card.getByRole("button", { name: "Preview content", exact: true }).click();
+  await expect(page.getByRole("heading", { name: `Review preview: ${title}` })).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Close dialog", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await card.getByRole("button", { name: "Request revision", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Request a revision" })).toBeVisible();
+  await page.getByLabel("Explain what needs attention (required)").fill("Please clarify the main explanation and make the worked reasoning easier to follow.");
+  await page.getByRole("button", { name: "Send revision request", exact: true }).click();
+  await expect(page.getByText("The review queue is clear.")).toBeVisible();
+}
+
+async function publishAsAdmin(page: Page, tab: string, title: string) {
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Content Studio" })).toBeVisible();
+  await page.getByRole("button", { name: tab, exact: true }).click();
+  const card = contentCard(page, title);
+  await expect(card.getByRole("button", { name: "Mark approved", exact: true })).toBeVisible();
+  await card.getByRole("button", { name: "Mark approved", exact: true }).click();
+  await expect(card.getByRole("button", { name: "Publish", exact: true })).toBeVisible();
+  await card.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(card).toContainText("published");
+}
+
+test("Super Admin and Extreme Admin can access Learn Content Studio governance", async ({ browser }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "Role access is checked once per CI database.");
+  for (const email of ["ci-super-admin@masterminds.test", "ci-extreme-admin@masterminds.test"]) {
+    const account = await signedInPage(browser, email);
+    try {
+      await account.page.goto("/learn/studio", { waitUntil: "domcontentloaded" });
+      await expect(account.page.getByRole("heading", { name: "Content Studio" })).toBeVisible();
+      await expect(account.page.getByRole("button", { name: "Curricula", exact: true })).toBeVisible();
+    } finally {
+      await account.close();
+    }
+  }
+});
+
+test("Learn Content Studio completes the author-review-publish lifecycle with role and responsive checks", async ({ browser }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "Run the shared-database content lifecycle once; responsive widths are tested inside this scenario.");
+  test.setTimeout(360_000);
+  const pageErrors: string[] = [];
+  const admin = await signedInPage(browser, "ci-admin@masterminds.test");
+  const author = await signedInPage(browser, "ci-teacher@masterminds.test");
+  const reviewer = await signedInPage(browser, "ci-academic-director@masterminds.test");
+  const student = await signedInPage(browser, "ci-student@masterminds.test");
+
+  try {
+    for (const account of [admin, author, reviewer, student]) {
+      account.page.on("pageerror", (error) => pageErrors.push(error.message));
+    }
+
+    console.log("LEARN_STUDIO_QA: role entry");
+    // Role entry: administrators can govern curricula; teachers cannot create them.
+    await admin.page.goto("/learn/studio", { waitUntil: "domcontentloaded" });
+    await expect(admin.page.getByRole("heading", { name: "Content Studio" })).toBeVisible();
+    await expect(admin.page.getByRole("button", { name: "Curricula", exact: true })).toBeVisible();
+
+    await author.page.goto("/learn/studio", { waitUntil: "domcontentloaded" });
+    await expect(author.page.getByRole("heading", { name: "Content Studio" })).toBeVisible();
+    await expect(author.page.getByRole("button", { name: "Curricula", exact: true })).toHaveCount(0);
+
+    await reviewer.page.goto("/learn/studio", { waitUntil: "domcontentloaded" });
+    await expect(reviewer.page.getByRole("heading", { name: "Content Studio" })).toBeVisible();
+    await expect(reviewer.page.getByRole("button", { name: "Review queue", exact: true })).toBeVisible();
+
+    console.log("LEARN_STUDIO_QA: curriculum workflow");
+    // Administrator creates a curriculum; an independent teacher reviews it.
+    await admin.page.getByRole("button", { name: "Curricula", exact: true }).click();
+    await admin.page.getByLabel("Curriculum code").fill("oromia");
+    await admin.page.getByLabel("Curriculum name").fill("Learn QA Curriculum");
+    await admin.page.getByLabel("Region / jurisdiction").fill("Oromia");
+    await admin.page.getByLabel("Grades (comma-separated: 9, 10, 11, 12)").fill("9");
+    await admin.page.getByRole("button", { name: "Create draft", exact: true }).click();
+    await expect(contentCard(admin.page, "Learn QA Curriculum")).toBeVisible();
+    await submitForReview(admin.page, "Learn QA Curriculum");
+    await reviewAsTeacher(reviewer.page, "Learn QA Curriculum");
+    await publishAsAdmin(admin.page, "Curricula", "Learn QA Curriculum");
+
+    console.log("LEARN_STUDIO_QA: unit workflow");
+    // A source-grounded unit must be verified before it can be approved and published.
+    await admin.page.getByRole("button", { name: "Units", exact: true }).click();
+    await admin.page.getByLabel("Curriculum").selectOption({ label: "Learn QA Curriculum" });
+    await admin.page.getByLabel("Subject").fill("Mathematics");
+    await admin.page.getByLabel("Unit code").fill("U1");
+    await admin.page.getByLabel("Unit title").fill("Learn QA Unit");
+    await admin.page.getByLabel("Learning objectives (one per line)").fill("Explain the main mathematical idea");
+    await admin.page.getByLabel("Textbook / source title").fill("Learn QA Textbook");
+    await admin.page.getByLabel("Page / section reference").fill("Unit 1, pages 1–5");
+    await admin.page.getByRole("button", { name: "Create draft", exact: true }).click();
+    const unitCard = contentCard(admin.page, "Learn QA Unit");
+    await expect(unitCard.getByRole("button", { name: "Verify source", exact: true })).toBeVisible();
+    await unitCard.getByRole("button", { name: "Verify source", exact: true }).click();
+    await expect(unitCard).toContainText("verified");
+    await submitForReview(admin.page, "Learn QA Unit");
+    await reviewAsTeacher(reviewer.page, "Learn QA Unit");
+    await publishAsAdmin(admin.page, "Units", "Learn QA Unit");
+
+    console.log("LEARN_STUDIO_QA: topic workflow");
+    // Topic publication is also reviewed independently.
+    await admin.page.getByRole("button", { name: "Topics", exact: true }).click();
+    await admin.page.getByLabel("Parent unit").selectOption({ label: "Learn QA Unit · Grade 9" });
+    await admin.page.getByLabel("Topic title").fill("Learn QA Topic");
+    await admin.page.getByLabel("Sequence").fill("1");
+    await admin.page.getByLabel("Textbook / source reference").fill("Pages 1–3");
+    await admin.page.getByRole("button", { name: "Create draft", exact: true }).click();
+    await submitForReview(admin.page, "Learn QA Topic");
+    await reviewAsTeacher(reviewer.page, "Learn QA Topic");
+    await publishAsAdmin(admin.page, "Topics", "Learn QA Topic");
+
+    console.log("LEARN_STUDIO_QA: lesson authoring");
+    // A teacher authors a real structured lesson. The author cannot review their own submission.
+    await author.page.getByRole("button", { name: "Refresh", exact: true }).click();
+    await expect(author.page.getByRole("heading", { name: "Content Studio" })).toBeVisible();
+    await author.page.getByRole("button", { name: "Lessons", exact: true }).click();
+    await author.page.getByLabel("Parent topic").selectOption({ label: "Learn QA Topic" });
+    await author.page.getByLabel("Lesson title").fill("Learn QA Lesson");
+    await author.page.getByLabel("Sequence").fill("1");
+    await author.page.getByLabel("Estimated minutes").fill("12");
+    await author.page.getByLabel("Learning objectives (one per line)").fill("Solve a simple mathematical problem");
+    await author.page.getByLabel("Textbook / source reference").fill("Pages 2–4");
+    await author.page.getByRole("button", { name: "Heading", exact: true }).click();
+    await author.page.getByLabel("Heading text").fill("The main idea");
+    await author.page.getByRole("button", { name: "Question", exact: true }).click();
+    await author.page.getByLabel("Question").fill("Which answer is correct?");
+    const questionBlock = author.page.locator(".learn-block-builder ol > li").filter({ hasText: "Question" }).last();
+    await questionBlock.locator('input[aria-label="Option A"]').fill("Correct answer");
+    await questionBlock.locator('input[aria-label="Option B"]').fill("Incorrect answer");
+    await author.page.getByLabel("Explanation shown after answering").fill("The first option follows the worked example.");
+    await author.page.getByRole("button", { name: "Create draft", exact: true }).click();
+    await submitForReview(author.page, "Learn QA Lesson");
+    const authorReviewCard = contentCard(author.page, "Learn QA Lesson");
+    await expect(authorReviewCard.getByRole("button", { name: "Approve review", exact: true })).toHaveCount(0);
+    await expect(authorReviewCard.getByRole("button", { name: "Preview content", exact: true })).toHaveCount(0);
+
+    console.log("LEARN_STUDIO_QA: request lesson revision");
+    await requestRevisionAsTeacher(reviewer.page, "Learn QA Lesson");
+
+    console.log("LEARN_STUDIO_QA: author revision");
+    // The author sees actionable feedback, revises the draft and resubmits it.
+    await author.page.getByRole("button", { name: "Refresh", exact: true }).click();
+    await expect(author.page.getByRole("heading", { name: "Content Studio" })).toBeVisible();
+    const returnedDraft = contentCard(author.page, "Learn QA Lesson");
+    await expect(returnedDraft).toContainText("Please clarify the main explanation");
+    await returnedDraft.getByRole("button", { name: "Edit draft", exact: true }).click();
+    await author.page.getByLabel("Heading text").fill("Revised main idea");
+    await author.page.getByRole("button", { name: "Save draft", exact: true }).click();
+    await submitForReview(author.page, "Learn QA Lesson");
+    await reviewAsTeacher(reviewer.page, "Learn QA Lesson");
+    await publishAsAdmin(admin.page, "Lessons", "Learn QA Lesson");
+
+    console.log("LEARN_STUDIO_QA: first publication");
+    // Students receive only the published snapshot, not the new draft version.
+    const firstPublished = await student.client
+      .from("learn_published_lessons")
+      .select("id,title")
+      .eq("title", "Learn QA Lesson");
+    expect(firstPublished.error).toBeNull();
+    expect(firstPublished.data).toHaveLength(1);
+
+    console.log("LEARN_STUDIO_QA: second version workflow");
+    // Admin revision dialog preserves the live snapshot until the new version is reviewed.
+    let lessonCard = contentCard(admin.page, "Learn QA Lesson");
+    await lessonCard.getByRole("button", { name: "Create new version", exact: true }).click();
+    await expect(admin.page.getByRole("heading", { name: "Create a new draft version?" })).toBeVisible();
+    await expect(admin.page.getByText(/last published snapshot/)).toBeVisible();
+    await admin.page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await lessonCard.getByRole("button", { name: "Create new version", exact: true }).click();
+    await admin.page.getByRole("button", { name: "Create draft version", exact: true }).click();
+    await expect(admin.page.getByLabel("Lesson title")).toHaveValue("Learn QA Lesson");
+    await admin.page.getByLabel("Lesson title").fill("Learn QA Lesson v2");
+    await admin.page.getByRole("button", { name: "Save draft", exact: true }).click();
+    await submitForReview(admin.page, "Learn QA Lesson v2");
+
+    const liveSnapshotDuringRevision = await student.client
+      .from("learn_published_lessons")
+      .select("id,title")
+      .eq("title", "Learn QA Lesson");
+    const unpublishedRevision = await student.client
+      .from("learn_published_lessons")
+      .select("id,title")
+      .eq("title", "Learn QA Lesson v2");
+    expect(liveSnapshotDuringRevision.error).toBeNull();
+    expect(liveSnapshotDuringRevision.data).toHaveLength(1);
+    expect(unpublishedRevision.error).toBeNull();
+    expect(unpublishedRevision.data).toHaveLength(0);
+
+    await reviewAsTeacher(reviewer.page, "Learn QA Lesson v2");
+    await publishAsAdmin(admin.page, "Lessons", "Learn QA Lesson v2");
+
+    // Archiving requires confirmation; cancelling leaves the published lesson live.
+    lessonCard = contentCard(admin.page, "Learn QA Lesson v2");
+    await lessonCard.getByRole("button", { name: "Archive", exact: true }).click();
+    await expect(admin.page.getByRole("heading", { name: "Archive this content?" })).toBeVisible();
+    await expect(admin.page.getByText(/version history will be retained/)).toBeVisible();
+    await admin.page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(lessonCard).toContainText("published");
+
+    console.log("LEARN_STUDIO_QA: student visibility");
+    // Students cannot enter the Content Studio and receive the new version only after publication.
+    await student.page.goto("/learn/studio", { waitUntil: "domcontentloaded" });
+    await student.page.waitForURL((url) => url.pathname === "/", { timeout: 25_000 });
+    const { data: publishedLessons, error: publishedError } = await student.client
+      .from("learn_published_lessons")
+      .select("id,title")
+      .eq("title", "Learn QA Lesson v2");
+    expect(publishedError).toBeNull();
+    expect(publishedLessons).toHaveLength(1);
+    expect(publishedLessons?.[0].title).toBe("Learn QA Lesson v2");
+
+    console.log("LEARN_STUDIO_QA: responsive widths");
+    // Check the actual teacher authoring workspace at the six agreed responsive widths.
+    for (const viewport of [
+      { name: "small phone", width: 360, height: 800 },
+      { name: "phone", width: 390, height: 844 },
+      { name: "tablet", width: 768, height: 1024 },
+      { name: "small desktop", width: 1024, height: 900 },
+      { name: "desktop", width: 1280, height: 900 },
+      { name: "wide desktop", width: 1440, height: 1000 },
+    ]) {
+      await author.page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await expect(author.page.getByRole("heading", { name: "Content Studio" })).toBeVisible();
+      await expect.poll(
+        () => author.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+        { message: `${viewport.name} Content Studio should not overflow the viewport` },
+      ).toBe(true);
+    }
+
+    expect(pageErrors, "Content Studio must not produce browser runtime errors across its role workflows").toEqual([]);
+  } finally {
+    await Promise.all([admin.close(), author.close(), reviewer.close(), student.close()]);
+  }
+});
