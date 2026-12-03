@@ -14,7 +14,7 @@ const checks = [
   ["Task dashboard shows open, awaiting-review, verified and overdue counts", portal.includes('label="Open tasks"') && portal.includes('label="Awaiting review"') && portal.includes('label="Verified"') && portal.includes('label="Overdue"')],
   ["Teacher task view displays immutable assignment details and task history", portal.includes("Task history") && portal.includes("school_staff_task_events") && portal.includes("Task details are assigned by school leadership")],
   ["Task event history is loaded only for the teacher's assigned task IDs", portal.includes('.in("task_id", loadedTaskIds)')],
-  ["Progress includes approved assessment averages and graded homework averages", portal.includes("gradedHomeworkCount") && portal.includes("homeworkAverage") && portal.includes("assessment average")],
+  ["Progress includes approved assessment averages and graded homework averages", portal.includes("gradedHomeworkCount") && portal.includes("homeworkAverage") && portal.includes("Assessment average")],
   ["Progress view explicitly avoids presenting teacher-scoped data as official results", portal.includes("not official report-card averages or school-wide rankings")],
   ["Performance evaluations remain read-only and scoped to the signed-in teacher membership", portal.includes('.eq("target_membership_id", activeMembership.id)') && portal.includes("Read-only feedback published to your own School Teacher membership")],
   ["Task history table has RLS and a task-visibility policy", migration.includes("ALTER TABLE public.school_staff_task_events ENABLE ROW LEVEL SECURITY") && migration.includes("school_can_view_staff_task(task_id)")],
