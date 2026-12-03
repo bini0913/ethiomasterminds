@@ -126,7 +126,7 @@ Attendance history could select a submitted/locked session and the same lock sta
 8. **Part 8 — Resources:** upload/preview/download, secure storage, metadata integrity, approval and student access; teacher-side workflow implemented, with release verification tracked below.
 9. **Part 9 — Communication:** teacher/student/linked-parent messaging, participant scope, delivery, unread state, realtime and failure/retry.
 10. **Part 10 — Tasks, progress and evaluations:** guarded teacher task completion, immutable task history, assignment-scoped progress signals and read-only evaluation visibility.
-11. **Part 11 — Integration and release QA:** cross-workflow validation, RLS negative tests, desktop/mobile, Android, Windows and full reliability checks.
+11. **Part 11 — Integration and release QA:** responsive cross-workflow E2E and assignment-scope checks added; remaining release verification is tracked below.
 
 ## Part 7 — behavior reporting and student support follow-up
 
@@ -244,3 +244,23 @@ Part 1 is a foundation audit/repair; it does **not** claim the whole Teacher Por
 - Verify progress values against approved assessment marks and graded homework for realistic multi-section fixtures, including students without records and teachers with subject-only versus homeroom assignments.
 - Verify evaluation visibility for the evaluated teacher and authorized leadership, and confirm unrelated teachers cannot read evaluation notes.
 - Desktop, tablet and Android signed-in review of task, progress and evaluation screens.
+
+
+## Part 11 — integration and release QA
+
+### Delivered
+- Added an end-to-end School Teacher workflow suite using the isolated CI School Teacher account and real local Supabase data.
+- The responsive navigation test visits all 13 teacher workspaces on desktop, tablet and mobile and fails on uncaught browser runtime errors.
+- Assignment-boundary coverage verifies the seeded teacher sees only the assigned Grade 9 · A / Mathematics class and CI Student in the assessment, behavior and messaging workflows.
+- The subject-only teacher fixture is explicitly denied the homeroom attendance submission path and sees the no-homeroom state.
+- Progress is checked for its teacher-scoped, non-official-results disclosure; leadership-only teacher assignment, school structure and results-publication navigation must not appear in the teacher portal.
+- Registered the Part 11 static contract checker in signed-in portal reliability CI. The existing pipeline runs the new Playwright spec on desktop and mobile Chromium and retains tablet checks within the spec.
+- Reused the existing CI authentication, seeded school, Supabase backend and Playwright setup. No production data, mock records, new backend or permission expansion was introduced.
+
+### Verification still required before declaring the entire School Teacher portal release-complete
+- Exercise positive and negative database authorization with separate assigned, unassigned, inactive and cross-school teacher identities for every mutation and private read workflow. Existing pgTAP privilege/function checks are not a substitute for all identity-level RLS behavior.
+- Add realistic seeded lifecycle fixtures for assessment approval/return/resubmission, quiz moderation, homework grading/return/resubmission, attendance correction, behavior follow-up, resource approval/download, message read receipts, task verification/return and evaluation privacy; verify both teacher and leadership sides.
+- Verify private storage object access after teacher assignment changes, student transfer/deactivation and linked-parent access changes.
+- Verify actual parent/student inbox and push delivery for attendance, behavior, resource and communication events.
+- Complete a production-account review on supported desktop/tablet/Android devices using authorized school test accounts. CI uses isolated fixtures and does not prove live production delivery or configuration.
+- Confirm the production deployment includes all merged School Teacher migrations and policies before release sign-off.
