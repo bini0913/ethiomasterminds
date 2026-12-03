@@ -119,7 +119,7 @@ BEGIN
     RAISE EXCEPTION 'Teacher can update only tasks assigned to their membership';
   END IF;
 
-  IF p_status NOT IN ('in_progress', 'submitted')
+  IF p_status IS NULL OR p_status NOT IN ('in_progress', 'submitted')
      OR v_task.status NOT IN ('open', 'in_progress', 'returned') THEN
     RAISE EXCEPTION 'Task cannot make the requested transition';
   END IF;
