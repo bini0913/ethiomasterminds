@@ -264,3 +264,21 @@ Part 1 is a foundation audit/repair; it does **not** claim the whole Teacher Por
 - Verify actual parent/student inbox and push delivery for attendance, behavior, resource and communication events.
 - Complete a production-account review on supported desktop/tablet/Android devices using authorized school test accounts. CI uses isolated fixtures and does not prove live production delivery or configuration.
 - Confirm the production deployment includes all merged School Teacher migrations and policies before release sign-off.
+
+
+## Part 12 — identity-level authorization verification
+
+### Delivered in this phase
+- Extended the isolated local Supabase CI seed with distinct School Teacher identities: an assigned teacher, an active but unassigned teacher, a suspended teacher whose prior assignment remains in the fixture, and a teacher assigned only in a separate school.
+- Added a Playwright authorization matrix that signs in as each identity independently and checks assignment visibility, student-roster visibility and the guarded atomic quiz-authoring RPC against the target school's Grade 9 · A / Mathematics section.
+- The assigned teacher must be able to read the assigned roster and create a quiz. Unassigned, suspended and other-school teachers must see no target-school assignment or student record and must be rejected by the quiz RPC.
+- Registered the School Teacher responsive and identity-scoped Playwright suite as an explicit CI step. Part 11's spec existed but the reliability workflow invoked only `signed-in-portals.spec.ts`; this phase closes that execution gap rather than assuming file presence means the test ran.
+- All fixtures remain confined to the ephemeral local Supabase CI database. No production records, application permissions, migrations or backend services are changed.
+
+### Remaining release verification
+- Extend identity-matrix coverage from quiz authoring to assessment submission/review, homework create/edit/grade, attendance submission/correction, behavior review/follow-up, resource preview/download/resubmission, messaging/read receipts and task/evaluation privacy.
+- Add lifecycle fixtures for returned/rejected content and student transfer/deactivation, then verify private storage access after each scope change.
+- Verify parent/student inbox and push delivery using authorized test accounts on desktop/tablet/Android.
+- Confirm production has all merged School Teacher migrations and policies before final release sign-off.
+
+Part 12 is a focused first identity matrix, not a claim that every School Teacher mutation and private read path has been exhaustively tested.
