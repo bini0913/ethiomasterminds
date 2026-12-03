@@ -52,7 +52,7 @@ async function reviewAsTeacher(page: Page, title: string) {
   await card.getByRole("button", { name: "Approve review", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Approve this review" })).toBeVisible();
   await page.getByRole("button", { name: "Confirm approval", exact: true }).click();
-  await expect(card).toContainText("in review");
+  await expect(card).toContainText(/in review/i);
 }
 
 async function requestRevisionAsTeacher(page: Page, title: string) {
