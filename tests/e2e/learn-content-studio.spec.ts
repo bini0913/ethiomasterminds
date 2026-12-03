@@ -41,6 +41,8 @@ async function submitForReview(page: Page, title: string) {
 }
 
 async function reviewAsTeacher(page: Page, title: string) {
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Content Studio" })).toBeVisible();
   await page.getByRole("button", { name: "Review queue", exact: true }).click();
   const card = page.locator("div.rounded-xl.border.p-4").filter({ hasText: title }).first();
   await expect(card).toBeVisible();
@@ -50,10 +52,12 @@ async function reviewAsTeacher(page: Page, title: string) {
   await card.getByRole("button", { name: "Approve review", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Approve this review" })).toBeVisible();
   await page.getByRole("button", { name: "Confirm approval", exact: true }).click();
-  await expect(card).toContainText("In review");
+  await expect(card).toContainText("in review");
 }
 
 async function publishAsAdmin(page: Page, tab: string, title: string) {
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Content Studio" })).toBeVisible();
   await page.getByRole("button", { name: tab, exact: true }).click();
   const card = contentCard(page, title);
   await expect(card.getByRole("button", { name: "Mark approved", exact: true })).toBeVisible();
@@ -117,7 +121,7 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
 
     // Topic publication is also reviewed independently.
     await admin.page.getByRole("button", { name: "Topics", exact: true }).click();
-    await admin.page.getByLabel("Parent unit").selectOption({ label: /Learn QA Unit/ });
+    await admin.page.getByLabel("Parent unit").selectOption({ label: "Learn QA Unit · Grade 9" });
     await admin.page.getByLabel("Topic title").fill("Learn QA Topic");
     await admin.page.getByLabel("Sequence").fill("1");
     await admin.page.getByLabel("Textbook / source reference").fill("Pages 1–3");
@@ -127,6 +131,8 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     await publishAsAdmin(admin.page, "Topics", "Learn QA Topic");
 
     // A teacher authors a real structured lesson. The author cannot review their own submission.
+    await author.page.getByRole("button", { name: "Refresh", exact: true }).click();
+    await expect(author.page.getByRole("heading", { name: "Content Studio" })).toBeVisible();
     await author.page.getByRole("button", { name: "Lessons", exact: true }).click();
     await author.page.getByLabel("Parent topic").selectOption({ label: "Learn QA Topic" });
     await author.page.getByLabel("Lesson title").fill("Learn QA Lesson");
