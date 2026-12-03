@@ -1,4 +1,6 @@
 import { cloneElement, isValidElement, useCallback, useEffect, useId, useMemo, useState } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import type { FormEvent, ReactElement, ReactNode } from "react";
 import { BookOpen, CheckCircle2, Clock3, FileText, Loader2, Plus, RefreshCw, ShieldCheck, XCircle } from "lucide-react";
 import { toast } from "sonner";
@@ -11,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import LessonBlockBuilder from "@/components/learn/LessonBlockBuilder";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 type ContentType = "curriculum" | "unit" | "topic" | "lesson";
 type StudioTab = "overview" | "curricula" | "units" | "topics" | "lessons" | "reviews" | "history";
@@ -75,6 +78,7 @@ export default function LearnContentStudioPage() {
   const [editorType, setEditorType] = useState<ContentType>("unit");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingVersion, setEditingVersion] = useState<number | null>(null);
+  const [reviewPreview, setReviewPreview] = useState<{ type: ContentType; row: ContentRow } | null>(null);
   const [form, setForm] = useState<Record<string, string>>(blankForm("unit"));
 
   const load = useCallback(async () => {
@@ -252,6 +256,7 @@ export default function LearnContentStudioPage() {
   const renderStatusActions = (type: ContentType, row: ContentRow) => {
     const currentApproval = reviewForVersion(type, row);
     return <div className="flex flex-wrap gap-2">
+      {row.status === "in_review" && (isAdmin || (isTeacher && row.created_by !== user?.id)) && <Button size="sm" variant="outline" onClick={() => setReviewPreview({ type, row })}><BookOpen className="mr-1 h-4 w-4"/>Preview content</Button>}
       {isTeacher && row.status === "in_review" && row.created_by !== user?.id && <>
         <Button size="sm" onClick={() => void submitReview(type, row, "approved")}><CheckCircle2 className="mr-1 h-4 w-4"/>Approve review</Button>
         <Button size="sm" variant="outline" onClick={() => void submitReview(type, row, "needs_revision")}><RefreshCw className="mr-1 h-4 w-4"/>Request revision</Button>
@@ -367,7 +372,120 @@ export default function LearnContentStudioPage() {
     </CardContent></Card>}
 
     {tab === "history" && <Card><CardHeader><CardTitle>Version history</CardTitle><CardDescription>Every saved edit is recorded as an immutable snapshot.</CardDescription></CardHeader><CardContent className="space-y-3">{revisions.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 border-b pb-3 last:border-0"><div><p className="font-medium">{LABELS[item.entity_type as ContentType]} · {item.change_summary}</p><p className="text-xs text-muted-foreground">Version {item.version} · {new Date(item.created_at).toLocaleString()}</p></div><Badge variant="outline">Snapshot</Badge></div>)}{revisions.length === 0 && <p className="text-sm text-muted-foreground">No version snapshots are available yet.</p>}</CardContent></Card>}
+    <Dialog open={Boolean(reviewPreview)} onOpenChange={(open) => { if (!open) setReviewPreview(null); }}>
+      <DialogContent className="max-w-3xl">
+        {reviewPreview && <ReviewPreview type={reviewPreview.type} row={reviewPreview.row} curricula={curricula} units={units} topics={topics}/>}
+      </DialogContent>
+    </Dialog>
   </div>;
+}
+
+
+function ReviewPreview({
+  type, row, curricula, units, topics,
+}: {
+  type: ContentType;
+  row: ContentRow;
+  curricula: ContentRow[];
+  units: ContentRow[];
+  topics: ContentRow[];
+}) {
+  const objectives = Array.isArray(row.learning_objectives) ? row.learning_objectives : [];
+  const blocks = row.content?.schemaVersion === 2 && Array.isArray(row.content.blocks)
+    ? row.content.blocks
+    : typeof row.content?.body === "string"
+      ? [{ type: "markdown", body: row.content.body }]
+      : [];
+  const parentUnit = type === "topic" || type === "lesson"
+    ? units.find((item) => item.id === (type === "topic" ? row.unit_id : topics.find((topic) => topic.id === row.topic_id)?.unit_id))
+    : undefined;
+  const parentTopic = type === "lesson" ? topics.find((item) => item.id === row.topic_id) : undefined;
+  const parentCurriculum = type === "unit"
+    ? curricula.find((item) => item.id === row.curriculum_id)
+    : parentUnit ? curricula.find((item) => item.id === parentUnit.curriculum_id) : undefined;
+
+  return <>
+    <DialogHeader>
+      <DialogTitle>Review preview: {row.title || row.name || row.code || LABELS[type]}</DialogTitle>
+      <DialogDescription>Read-only view of version {row.version}. This preview does not change the submitted content or its publication status.</DialogDescription>
+    </DialogHeader>
+    <div className="max-h-[65vh] space-y-5 overflow-y-auto pr-1">
+      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        <Badge variant="outline">{LABELS[type]}</Badge>
+        <Badge variant="secondary">{row.status.replace("_", " ")}</Badge>
+        {type === "unit" && <span>Grade {row.grade_level} · {row.subject}</span>}
+        {type === "lesson" && row.estimated_minutes && <span>{row.estimated_minutes} minutes</span>}
+        {type === "curriculum" && Array.isArray(row.grade_levels) && <span>Grades {row.grade_levels.join(", ")}</span>}
+      </div>
+      {type === "curriculum" && <section className="space-y-2 rounded-xl border p-4">
+        <h3 className="font-semibold">Curriculum details</h3>
+        <p className="text-sm">Code: {row.code || "—"}</p>
+        <p className="text-sm">Region / jurisdiction: {row.region || "Not specified"}</p>
+        <p className="text-sm">Academic year: {row.academic_year_label || "Not specified"}</p>
+      </section>}
+      {type === "unit" && <section className="space-y-2 rounded-xl border p-4">
+        <h3 className="font-semibold">Unit details</h3>
+        <p className="text-sm text-muted-foreground">{parentCurriculum?.name || "Curriculum not found"} · {row.unit_code}</p>
+        <p className="text-sm">{row.description || "No description provided."}</p>
+      </section>}
+      {type === "topic" && <section className="space-y-2 rounded-xl border p-4">
+        <h3 className="font-semibold">Topic details</h3>
+        <p className="text-sm text-muted-foreground">Unit: {parentUnit?.title || "Unit not found"}</p>
+        <p className="text-sm">{row.description || "No description provided."}</p>
+      </section>}
+      {type === "lesson" && <section className="space-y-2 rounded-xl border p-4">
+        <h3 className="font-semibold">Lesson details</h3>
+        <p className="text-sm text-muted-foreground">{parentTopic?.title || "Topic not found"} · {parentUnit?.title || "Unit not found"}</p>
+      </section>}
+      {objectives.length > 0 && <section className="space-y-2 rounded-xl border p-4">
+        <h3 className="font-semibold">Learning objectives</h3>
+        <ul className="list-disc space-y-1 pl-5 text-sm">{objectives.map((objective: string, index: number) => <li key={index}>{objective}</li>)}</ul>
+      </section>}
+      {(type === "unit" || type === "topic" || type === "lesson") && <section className="space-y-1 rounded-xl border p-4">
+        <h3 className="font-semibold">Textbook / source reference</h3>
+        {type === "unit" && <p className="text-sm">{row.source_title || "Source title not provided"}</p>}
+        <p className="text-sm text-muted-foreground">{row.source_reference || "Source reference not provided"}</p>
+        {type === "unit" && row.source_url && <a className="break-all text-sm text-primary underline" href={row.source_url} target="_blank" rel="noreferrer">Open source link</a>}
+        {type === "unit" && <p className="text-xs text-muted-foreground">Verification: {row.source_verification || "Not verified"}</p>}
+      </section>}
+      {type === "lesson" && <section className="space-y-3">
+        <h3 className="font-semibold">Lesson content ({blocks.length} blocks)</h3>
+        {blocks.length === 0 && <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">No readable lesson blocks were found in this version.</p>}
+        {blocks.map((block: Record<string, any>, index: number) => <ReviewBlock key={index} block={block} index={index}/>)}
+      </section>}
+    </div>
+  </>;
+}
+
+function ReviewBlock({ block, index }: { block: Record<string, any>; index: number }) {
+  const heading = (label: string) => <p className="mb-2 text-xs font-bold uppercase tracking-wide text-muted-foreground">{label} · Block {index + 1}</p>;
+  if (block.type === "heading") return <section className="rounded-xl border p-4">{heading("Heading")}<h3 className="text-xl font-bold">{String(block.text || "")}</h3></section>;
+  if (block.type === "paragraph") return <section className="rounded-xl border p-4">{heading("Explanation")}<p className="whitespace-pre-wrap text-sm leading-7">{String(block.text || "")}</p></section>;
+  if (block.type === "markdown") return <section className="rounded-xl border p-4">{heading("Rich text")}<div className="prose prose-sm dark:prose-invert max-w-none"><ReactMarkdown remarkPlugins={[remarkGfm]}>{String(block.body || "")}</ReactMarkdown></div></section>;
+  if (block.type === "example") return <section className="rounded-xl border p-4">{heading("Worked example")}<h4 className="mb-2 font-semibold">{String(block.title || "Worked example")}</h4><div className="prose prose-sm dark:prose-invert max-w-none"><ReactMarkdown remarkPlugins={[remarkGfm]}>{String(block.text || "")}</ReactMarkdown></div></section>;
+  if (block.type === "formula") return <section className="rounded-xl border p-4">{heading("Formula")}<p className="text-center font-serif text-xl">{String(block.text || "")}</p>{block.description && <p className="mt-2 text-center text-sm text-muted-foreground">{String(block.description)}</p>}</section>;
+  if (block.type === "callout") return <aside className="rounded-xl border-l-4 border-warning bg-warning/10 p-4">{heading("Key idea")}<p className="text-sm leading-6">{String(block.text || "")}</p></aside>;
+  if (block.type === "image") {
+    const url = String(block.url || "");
+    const validUrl = url.startsWith("https://") || url.startsWith("http://");
+    return <figure className="rounded-xl border p-4">{heading("Image")}{validUrl ? <img src={url} alt={String(block.alt || "")} className="max-h-72 max-w-full rounded-lg object-contain"/> : <p className="text-sm text-muted-foreground">Image URL is missing or is not an HTTP(S) link.</p>}{block.caption && <figcaption className="mt-2 text-center text-sm text-muted-foreground">{String(block.caption)}</figcaption>}</figure>;
+  }
+  if (block.type === "question") {
+    const options = Array.isArray(block.options) ? block.options : [];
+    const correct = options.find((option: Record<string, any>) => option.id === block.answerKey);
+    return <section className="space-y-3 rounded-xl border p-4">
+      {heading("Assessment question")}
+      <p className="font-semibold">{String(block.prompt || "Question prompt missing")}</p>
+      <ol className="space-y-2">{options.map((option: Record<string, any>, optionIndex: number) => <li key={option.id || optionIndex} className={`rounded-lg border p-3 text-sm ${option.id === block.answerKey ? "border-success bg-success/10 font-semibold" : ""}`}>
+        <span className="mr-2 font-bold">{String(option.id || optionIndex + 1)}.</span>{String(option.text || "")}{option.id === block.answerKey && <Badge className="ml-2" variant="outline">Correct answer</Badge>}
+      </li>)}</ol>
+      {block.hint && <p className="text-sm text-muted-foreground"><strong>Hint:</strong> {String(block.hint)}</p>}
+      {block.explanation && <p className="text-sm leading-6"><strong>Explanation:</strong> {String(block.explanation)}</p>}
+      {!correct && <p className="text-sm text-destructive">No valid answer key is selected.</p>}
+    </section>;
+  }
+  if (block.type === "divider") return <hr className="border-border"/>;
+  return <section className="rounded-xl border border-warning/40 bg-warning/5 p-4 text-sm">Unsupported block type: {String(block.type || "unknown")}</section>;
 }
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
