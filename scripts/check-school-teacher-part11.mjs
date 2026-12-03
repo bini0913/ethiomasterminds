@@ -27,7 +27,7 @@ const checks = [
   ["Curriculum workspace explicitly binds teacher delivery to assigned subjects", curriculum.includes("teacherAssignments") && curriculum.includes("teacherSections") && curriculum.includes("My assigned curriculum units")],
   ["Part 11 checker is registered in package scripts", packageJson.scripts["check:school-teacher-part11"] === "node scripts/check-school-teacher-part11.mjs"],
   ["Part 11 checker runs in signed-in portal reliability CI", workflow.includes("check:school-teacher-part11")],
-  ["Part 11 integration and remaining live-release boundaries are documented", docs.includes("Part 11 — integration and release QA") && docs.includes("production account")],
+  ["Part 11 integration and remaining live-release boundaries are documented", docs.includes("Part 11 — integration and release QA") && docs.includes("production-account review")],
 ];
 
 const failures = checks.filter(([, ok]) => !ok).map(([name]) => name);
