@@ -84,6 +84,9 @@ export default function SchoolTeacherPortal() {
   const [books, setBooks] = useState<any[]>([]);
   const [bookUploads, setBookUploads] = useState<any[]>([]);
   const [tasks, setTasks] = useState<any[]>([]);
+  const [taskEvents, setTaskEvents] = useState<any[]>([]);
+  const [taskEventsError, setTaskEventsError] = useState<string | null>(null);
+  const [taskSubmittingId, setTaskSubmittingId] = useState("");
   const [evaluations, setEvaluations] = useState<any[]>([]);
   const [conversations, setConversations] = useState<any[]>([]);
   const [selectedConversationId, setSelectedConversationId] = useState("");
@@ -181,7 +184,7 @@ export default function SchoolTeacherPortal() {
       db.from("school_behavior_followups").select("id,report_id,student_membership_id,section_id,assigned_to_membership_id,follow_up_type,due_date,notes,status,outcome,completed_at,created_at").eq("school_id", schoolId).order("due_date", { ascending: true }),
       db.from("quizzes").select("id,title,subject,grade,school_section_id,school_review_status,school_review_feedback,created_at").eq("school_id", schoolId).eq("school_teacher_membership_id", activeMembership.id).order("created_at", { ascending: false }),
       db.from("library_books").select("id,title,author,description,subject,type,grade,school_grade_label,school_section_id,school_review_status,status,pdf_path,created_at,uploader_id").eq("school_id", schoolId).order("created_at", { ascending: false }),
-      db.from("school_staff_tasks").select("id,title,description,status,due_date,priority,task_type,response,assigned_by_membership_id").eq("school_id", schoolId).eq("assigned_to_membership_id", activeMembership.id).order("created_at", { ascending: false }),
+      db.from("school_staff_tasks").select("id,title,description,status,due_date,priority,task_type,response,assigned_by_membership_id,submitted_at,verified_at,created_at,updated_at").eq("school_id", schoolId).eq("assigned_to_membership_id", activeMembership.id).order("created_at", { ascending: false }),
       db.from("school_conversations").select("id,conversation_type,section_id,student_membership_id,subject_name,last_message_at").eq("school_id", schoolId).order("last_message_at", { ascending: false }).limit(100),
       db.from("book_uploads").select("book_id,moderation_note,status,school_review_status,updated_at").eq("uploader_id", user?.id || "").eq("school_id", schoolId),
         db.from("school_staff_evaluations").select("id,evaluation_type,rating,period_start,period_end,notes,created_at").eq("school_id", schoolId).eq("target_membership_id", activeMembership.id).order("created_at", { ascending: false }).limit(50),
@@ -211,7 +214,21 @@ export default function SchoolTeacherPortal() {
     setBooks(booksRes.data ?? []);
     setBookUploads(bookUploadsRes.data ?? []);
     setEvaluations(evaluationsRes.data ?? []);
-    setTasks(tasksRes.data ?? []);
+    const loadedTasks = tasksRes.data ?? [];
+    setTasks(loadedTasks);
+    const loadedTaskIds = loadedTasks.map((task: any) => task.id);
+    if (loadedTaskIds.length) {
+      const { data: taskEventRows, error: taskEventError } = await db.from("school_staff_task_events")
+        .select("id,task_id,event_type,previous_status,new_status,created_at")
+        .in("task_id", loadedTaskIds).order("created_at", { ascending: false });
+      if (requestId === loadRequestRef.current) {
+        setTaskEvents(taskEventRows ?? []);
+        setTaskEventsError(taskEventError ? "Task history is temporarily unavailable." : null);
+      }
+    } else {
+      setTaskEvents([]);
+      setTaskEventsError(null);
+    }
     setConversations(conversationsRes.data ?? []);
     if (!assessmentTermId && termsRes.data?.length) setAssessmentTermId(termsRes.data[0].id);
     const userIds = [...new Set((membersRes.data ?? []).map((member: any) => member.user_id))];
@@ -318,11 +335,16 @@ export default function SchoolTeacherPortal() {
       const assessment = assessments.find((item) => item.id === mark.assessment_id);
       return assessment?.max_score ? (Number(mark.score) / Number(assessment.max_score)) * 100 : null;
     }).filter((value): value is number => value !== null && Number.isFinite(value));
+    const studentSubmissions = submissions.filter((submission) => submission.student_membership_id === student.id);
+    const gradedSubmissions = studentSubmissions.filter((submission) => submission.grade !== null && submission.grade !== undefined && Number.isFinite(Number(submission.grade)) && Number(submission.total_points) > 0);
+    const homeworkPercentages = gradedSubmissions.map((submission) => (Number(submission.grade) / Number(submission.total_points)) * 100);
     return {
       student,
       approvedCount: approvedMarks.length,
       average: percentages.length ? `${(percentages.reduce((sum, value) => sum + value, 0) / percentages.length).toFixed(1)}%` : "—",
-      homeworkCount: submissions.filter((submission) => submission.student_membership_id === student.id).length,
+      homeworkCount: studentSubmissions.length,
+      gradedHomeworkCount: gradedSubmissions.length,
+      homeworkAverage: homeworkPercentages.length ? `${(homeworkPercentages.reduce((sum, value) => sum + value, 0) / homeworkPercentages.length).toFixed(1)}%` : "—",
     };
   }), [assignedStudents, marks, assessments, submissions]);
 
@@ -722,9 +744,17 @@ export default function SchoolTeacherPortal() {
   };
 
   const updateTask = async (task: any, status: "in_progress" | "submitted") => {
-    const { error } = await db.from("school_staff_tasks").update({ status, response: taskResponseById[task.id] ?? task.response ?? null }).eq("id", task.id);
-    if (error) return toast.error(error.message);
-    setTaskResponseById((current) => ({ ...current, [task.id]: "" }));
+    const response = taskResponseById[task.id] ?? task.response ?? "";
+    if (status === "submitted" && response.trim().length < 3) {
+      toast.error("Add a meaningful response before submitting this task.");
+      return;
+    }
+    setTaskSubmittingId(task.id);
+    const { error } = await db.rpc("school_teacher_update_assigned_task", {
+      p_task_id: task.id, p_status: status, p_response: response,
+    });
+    setTaskSubmittingId("");
+    if (error) return toast.error(error.message || "Task could not be updated.");
     toast.success(status === "submitted" ? "Task submitted for review." : "Task marked in progress.");
     await load();
   };
@@ -1114,26 +1144,60 @@ export default function SchoolTeacherPortal() {
     </div>
   );
 
-  const renderTasks = () => (
-    <div className="space-y-5">
-      <SchoolPageHeading title="Assigned tasks" description="Complete follow-up tasks assigned by your School Manager or Division Director, and submit your work for review." />
-      <SchoolPanel title="Your task list">
-        {tasks.length ? <div className="space-y-3">{tasks.map((task) => <div key={task.id} className="rounded-lg border border-slate-200 p-3"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-sm font-semibold text-slate-800">{task.title}</p><p className="mt-1 text-xs text-slate-500">{task.task_type} · {task.priority} priority · {task.due_date ? `Due ${task.due_date}` : "No due date"}</p><p className="mt-2 text-sm text-slate-700">{task.description}</p></div><SchoolStatus value={task.status} /></div><textarea className={schoolTextareaClass + " mt-3"} disabled={!["open", "in_progress", "returned"].includes(task.status)} value={taskResponseById[task.id] ?? task.response ?? ""} onChange={(event) => setTaskResponseById((current) => ({ ...current, [task.id]: event.target.value }))} placeholder="Describe your work or response" />{["open", "in_progress", "returned"].includes(task.status) && <div className="mt-3 flex gap-2"><SchoolSecondaryButton onClick={() => void updateTask(task, "in_progress")}>Mark in progress</SchoolSecondaryButton><SchoolPrimaryButton onClick={() => void updateTask(task, "submitted")}>Submit for review</SchoolPrimaryButton></div>}</div>)}</div> : <SchoolEmptyState title="No assigned tasks" description="Tasks assigned to you will appear here." />}
-      </SchoolPanel>
-    </div>
-  );
+  const renderTasks = () => {
+    const openCount = tasks.filter((task) => ["open", "in_progress", "returned"].includes(task.status)).length;
+    const submittedCount = tasks.filter((task) => task.status === "submitted").length;
+    const verifiedCount = tasks.filter((task) => task.status === "verified").length;
+    const overdueCount = tasks.filter((task) => task.due_date && task.due_date < new Date().toLocaleDateString("en-CA") && !["verified", "cancelled"].includes(task.status)).length;
+    const eventLabels: Record<string, string> = { created: "Task assigned", started: "Work started", submitted: "Submitted for review", verified: "Verified by reviewer", returned: "Returned for correction", cancelled: "Task cancelled", response_updated: "Response updated" };
+    return (
+      <div className="space-y-5">
+        <SchoolPageHeading title="Assigned tasks" description="Complete tasks assigned by your School Manager or School Admin, track review outcomes, and resubmit returned work." />
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <SchoolMetric label="Open tasks" value={openCount} detail="Open, in progress or returned" icon={ClipboardList} />
+          <SchoolMetric label="Awaiting review" value={submittedCount} detail="Submitted to the task assigner" icon={ClipboardCheck} />
+          <SchoolMetric label="Verified" value={verifiedCount} detail="Completed and reviewed" icon={Check} />
+          <SchoolMetric label="Overdue" value={overdueCount} detail="Past due and not yet closed" icon={CalendarDays} />
+        </div>
+        {taskEventsError && <p role="status" className="text-xs text-amber-700">{taskEventsError}</p>}
+        <SchoolPanel title="Your task list" description="Task details are assigned by school leadership and cannot be changed from the teacher portal.">
+          {tasks.length ? <div className="space-y-3">{tasks.map((task) => {
+            const editable = ["open", "in_progress", "returned"].includes(task.status);
+            const response = taskResponseById[task.id] ?? task.response ?? "";
+            const history = taskEvents.filter((event) => event.task_id === task.id).slice(0, 5);
+            return <div key={task.id} className="rounded-lg border border-slate-200 p-3">
+              <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><p className="text-sm font-semibold text-slate-800">{task.title}</p><p className="mt-1 text-xs text-slate-500">{String(task.task_type || "follow_up").replace(/_/g, " ")} · {task.priority} priority · {task.due_date ? `Due ${task.due_date}` : "No due date"}</p><p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{task.description || "No additional instructions."}</p></div><SchoolStatus value={task.status} /></div>
+              {task.submitted_at && <p className="mt-2 text-xs text-slate-500">Last submitted {new Date(task.submitted_at).toLocaleString()}</p>}
+              {editable ? <><textarea className={schoolTextareaClass + " mt-3"} rows={3} maxLength={4000} value={response} onChange={(event) => setTaskResponseById((current) => ({ ...current, [task.id]: event.target.value }))} placeholder="Describe the work completed or the response to this task (max 4,000 characters)." /><div className="mt-2 flex flex-wrap items-center justify-between gap-2"><span className="text-xs text-slate-500">{response.length}/4000 characters</span><div className="flex flex-wrap gap-2"><SchoolSecondaryButton disabled={taskSubmittingId === task.id} onClick={() => void updateTask(task, "in_progress")}>{taskSubmittingId === task.id ? "Saving…" : "Save progress"}</SchoolSecondaryButton><SchoolPrimaryButton disabled={taskSubmittingId === task.id || response.trim().length < 3} onClick={() => void updateTask(task, "submitted")}>{taskSubmittingId === task.id ? "Submitting…" : "Submit for review"}</SchoolPrimaryButton></div></div></> : task.response && <div className="mt-3 rounded-md bg-slate-50 p-3"><p className="text-xs font-medium text-slate-500">Your submitted response</p><p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{task.response}</p></div>}
+              {history.length > 0 && <div className="mt-3 border-t border-slate-100 pt-3"><p className="text-xs font-semibold text-slate-600">Task history</p><ol className="mt-2 space-y-1">{history.map((event) => <li key={event.id} className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500"><span>{eventLabels[event.event_type] || "Task updated"}</span><time>{new Date(event.created_at).toLocaleString()}</time></li>)}</ol></div>}
+            </div>;
+          })}</div> : <SchoolEmptyState title="No assigned tasks" description="Tasks assigned to your active School Teacher membership will appear here." />}
+        </SchoolPanel>
+      </div>
+    );
+  };
 
-  const renderProgress = () => (
-    <div className="space-y-5">
-      <SchoolPageHeading title="Student progress" description="Review approved marks and homework activity for your assigned students. Averages use assessments you entered." />
-      <SchoolPanel title="Assigned student register">
-        {progressRows.length ? <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Student</th><th className="pb-2">Class</th><th className="pb-2">Approved marks</th><th className="pb-2">Average score</th><th className="pb-2">Homework submitted</th></tr></thead><tbody className="divide-y divide-slate-100">{progressRows.map(({ student, approvedCount, average, homeworkCount }) => <tr key={student.id}><td className="py-3 font-medium text-slate-800">{memberName(student.id)}</td><td className="py-3 text-slate-600">{sectionLabel(student.section_id)}</td><td className="py-3 tabular-nums text-slate-600">{approvedCount}</td><td className="py-3 tabular-nums text-slate-600">{average}</td><td className="py-3 tabular-nums text-slate-600">{homeworkCount}</td></tr>)}</tbody></table></div> : <SchoolEmptyState title="No assigned students" description="Student progress appears after your class assignments are configured." />}
-      </SchoolPanel>
-      <SchoolPanel title="My performance evaluations">
-        {evaluations.length ? <div className="space-y-3">{evaluations.map((evaluation) => <div key={evaluation.id} className="rounded-md border border-slate-100 p-3"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-semibold capitalize text-slate-800">{String(evaluation.evaluation_type || "Evaluation").replace(/_/g, " ")}</p><p className="mt-1 text-xs text-slate-500">{evaluation.period_start || evaluation.period_end ? `${evaluation.period_start || "Start not set"} – ${evaluation.period_end || "End not set"}` : new Date(evaluation.created_at).toLocaleDateString()}</p></div><p className="text-sm font-semibold tabular-nums text-slate-700">{evaluation.rating}/5</p></div><p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">{evaluation.notes}</p></div>)}</div> : <SchoolEmptyState title="No evaluations yet" description="Your Manager's staff evaluations and the Admin's academic-work reviews will appear here." />}
-      </SchoolPanel>
-    </div>
-  );
+  const renderProgress = () => {
+    const studentsWithMarks = progressRows.filter((row) => row.approvedCount > 0).length;
+    const totalApprovedMarks = progressRows.reduce((sum, row) => sum + row.approvedCount, 0);
+    const totalHomeworkSubmissions = progressRows.reduce((sum, row) => sum + row.homeworkCount, 0);
+    return (
+      <div className="space-y-5">
+        <SchoolPageHeading title="Student progress" description="Review approved assessment results and graded homework for students in your assigned sections. Scores include only assessments and homework available to your teacher membership." />
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <SchoolMetric label="Assigned students" value={progressRows.length} detail="Active students in your assigned sections" icon={School} />
+          <SchoolMetric label="Approved marks" value={totalApprovedMarks} detail={`${studentsWithMarks} students have approved marks`} icon={ClipboardCheck} />
+          <SchoolMetric label="Homework submissions" value={totalHomeworkSubmissions} detail="Submissions for homework you assigned" icon={ClipboardList} />
+        </div>
+        <SchoolPanel title="Assigned student register" description="These are teacher-scoped signals, not official report-card averages or school-wide rankings.">
+          {progressRows.length ? <div className="overflow-x-auto"><table className="w-full min-w-[820px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Student</th><th className="pb-2">Class</th><th className="pb-2">Approved marks</th><th className="pb-2">Assessment average</th><th className="pb-2">Homework submitted</th><th className="pb-2">Graded homework average</th></tr></thead><tbody className="divide-y divide-slate-100">{progressRows.map(({ student, approvedCount, average, homeworkCount, gradedHomeworkCount, homeworkAverage }) => <tr key={student.id}><td className="py-3 font-medium text-slate-800">{memberName(student.id)}</td><td className="py-3 text-slate-600">{sectionLabel(student.section_id)}</td><td className="py-3 tabular-nums text-slate-600">{approvedCount}</td><td className="py-3 tabular-nums text-slate-600">{average}</td><td className="py-3 tabular-nums text-slate-600">{homeworkCount}</td><td className="py-3 tabular-nums text-slate-600">{gradedHomeworkCount ? `${homeworkAverage} · ${gradedHomeworkCount} graded` : "—"}</td></tr>)}</tbody></table></div> : <SchoolEmptyState title="No assigned students" description="Student progress appears after your active section assignments are configured." />}
+        </SchoolPanel>
+        <SchoolPanel title="My performance evaluations" description="Read-only feedback published to your own School Teacher membership. These records cannot be edited from this portal.">
+          {evaluations.length ? <div className="space-y-3">{evaluations.map((evaluation) => <div key={evaluation.id} className="rounded-md border border-slate-100 p-3"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-semibold capitalize text-slate-800">{String(evaluation.evaluation_type || "Evaluation").replace(/_/g, " ")}</p><p className="mt-1 text-xs text-slate-500">{evaluation.period_start || evaluation.period_end ? `${evaluation.period_start || "Start not set"} – ${evaluation.period_end || "End not set"}` : new Date(evaluation.created_at).toLocaleDateString()}</p></div><p className="text-sm font-semibold tabular-nums text-slate-700">{evaluation.rating}/5</p></div><p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">{evaluation.notes}</p></div>)}</div> : <SchoolEmptyState title="No evaluations yet" description="Your School Manager's staff-performance evaluations and School Admin's academic-work reviews will appear here when published." />}
+        </SchoolPanel>
+      </div>
+    );
+  };
 
   let content: React.ReactNode;
   switch (page) {
