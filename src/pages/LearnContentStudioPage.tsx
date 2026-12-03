@@ -79,6 +79,9 @@ export default function LearnContentStudioPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingVersion, setEditingVersion] = useState<number | null>(null);
   const [reviewPreview, setReviewPreview] = useState<{ type: ContentType; row: ContentRow } | null>(null);
+  const [reviewDecision, setReviewDecision] = useState<{ type: ContentType; row: ContentRow; decision: "approved" | "needs_revision" | "rejected" } | null>(null);
+  const [reviewNote, setReviewNote] = useState("");
+  const [savingReview, setSavingReview] = useState(false);
   const [form, setForm] = useState<Record<string, string>>(blankForm("unit"));
 
   const load = useCallback(async () => {
@@ -227,21 +230,33 @@ export default function LearnContentStudioPage() {
     await load();
   };
 
-  const submitReview = async (type: ContentType, row: ContentRow, decision: "approved" | "needs_revision" | "rejected") => {
+  const openReviewDecision = (type: ContentType, row: ContentRow, decision: "approved" | "needs_revision" | "rejected") => {
     if (!isTeacher || row.created_by === user?.id) {
       toast.error("A different teacher must review this content.");
       return;
     }
+    setReviewNote("");
+    setReviewDecision({ type, row, decision });
+  };
+
+  const submitReview = async () => {
+    if (!reviewDecision || !user?.id || !isTeacher || reviewDecision.row.created_by === user.id) return;
+    const { type, row, decision } = reviewDecision;
+    if (decision !== "approved" && !reviewNote.trim()) {
+      toast.error("A review note is required for requested changes or rejection.");
+      return;
+    }
+    setSavingReview(true);
     const db = supabase as any;
-    const note = window.prompt(decision === "approved" ? "Optional review note:" : "Explain what needs to change:");
-    if (note === null) return;
-    if (decision !== "approved" && !note.trim()) { toast.error("A review note is required for requested changes or rejection."); return; }
     const { error: reviewError } = await db.from("learn_content_reviews").insert({
       entity_type: type, entity_id: row.id, reviewed_version: row.version,
-      decision, review_note: note.trim(), reviewer_id: user.id,
+      decision, review_note: reviewNote.trim(), reviewer_id: user.id,
     });
+    setSavingReview(false);
     if (reviewError) { toast.error(reviewError.message); return; }
     toast.success("Review decision recorded for version " + row.version + ".");
+    setReviewDecision(null);
+    setReviewNote("");
     await load();
   };
 
@@ -258,9 +273,9 @@ export default function LearnContentStudioPage() {
     return <div className="flex flex-wrap gap-2">
       {row.status === "in_review" && (isAdmin || (isTeacher && row.created_by !== user?.id)) && <Button size="sm" variant="outline" onClick={() => setReviewPreview({ type, row })}><BookOpen className="mr-1 h-4 w-4"/>Preview content</Button>}
       {isTeacher && row.status === "in_review" && row.created_by !== user?.id && <>
-        <Button size="sm" onClick={() => void submitReview(type, row, "approved")}><CheckCircle2 className="mr-1 h-4 w-4"/>Approve review</Button>
-        <Button size="sm" variant="outline" onClick={() => void submitReview(type, row, "needs_revision")}><RefreshCw className="mr-1 h-4 w-4"/>Request revision</Button>
-        <Button size="sm" variant="destructive" onClick={() => void submitReview(type, row, "rejected")}><XCircle className="mr-1 h-4 w-4"/>Reject</Button>
+        <Button size="sm" onClick={() => openReviewDecision(type, row, "approved")}><CheckCircle2 className="mr-1 h-4 w-4"/>Approve review</Button>
+        <Button size="sm" variant="outline" onClick={() => openReviewDecision(type, row, "needs_revision")}><RefreshCw className="mr-1 h-4 w-4"/>Request revision</Button>
+        <Button size="sm" variant="destructive" onClick={() => openReviewDecision(type, row, "rejected")}><XCircle className="mr-1 h-4 w-4"/>Reject</Button>
       </>}
       {isAdmin && row.status === "draft" && <Button size="sm" variant="outline" onClick={() => void setStatus(type, row, "in_review")}>Submit for review</Button>}
       {isTeacher && row.status === "draft" && row.created_by === user?.id && <Button size="sm" variant="outline" onClick={() => void setStatus(type, row, "in_review")}>Submit for review</Button>}
@@ -375,6 +390,28 @@ export default function LearnContentStudioPage() {
     <Dialog open={Boolean(reviewPreview)} onOpenChange={(open) => { if (!open) setReviewPreview(null); }}>
       <DialogContent className="max-w-3xl">
         {reviewPreview && <ReviewPreview type={reviewPreview.type} row={reviewPreview.row} curricula={curricula} units={units} topics={topics}/>}
+      </DialogContent>
+    </Dialog>
+    <Dialog open={Boolean(reviewDecision)} onOpenChange={(open) => { if (!open && !savingReview) setReviewDecision(null); }}>
+      <DialogContent className="max-w-lg">
+        {reviewDecision && <>
+          <DialogHeader>
+            <DialogTitle>{reviewDecision.decision === "approved" ? "Approve this review" : reviewDecision.decision === "needs_revision" ? "Request a revision" : "Reject this submission"}</DialogTitle>
+            <DialogDescription>{LABELS[reviewDecision.type]} · {reviewDecision.row.title || reviewDecision.row.name || reviewDecision.row.code} · Version {reviewDecision.row.version}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="learn-review-note">{reviewDecision.decision === "approved" ? "Review note (optional)" : "Explain what needs attention (required)"}</Label>
+            <Textarea id="learn-review-note" value={reviewNote} onChange={(event) => setReviewNote(event.target.value)} rows={5} placeholder={reviewDecision.decision === "approved" ? "Add feedback for the author…" : "Describe the specific corrections needed…"}/>
+            {reviewDecision.decision !== "approved" && <p className="text-xs text-muted-foreground">A clear note helps the author understand what to correct.</p>}
+          </div>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="outline" disabled={savingReview} onClick={() => setReviewDecision(null)}>Cancel</Button>
+            <Button variant={reviewDecision.decision === "rejected" ? "destructive" : "default"} disabled={savingReview || (reviewDecision.decision !== "approved" && !reviewNote.trim())} onClick={() => void submitReview()}>
+              {savingReview && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+              {reviewDecision.decision === "approved" ? "Confirm approval" : reviewDecision.decision === "needs_revision" ? "Send revision request" : "Confirm rejection"}
+            </Button>
+          </div>
+        </>}
       </DialogContent>
     </Dialog>
   </div>;
