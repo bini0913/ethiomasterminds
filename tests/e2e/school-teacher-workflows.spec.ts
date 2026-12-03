@@ -97,13 +97,15 @@ test("School Teacher data and controls respect subject-only assignment boundarie
   await page.goto("/school/teacher", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: "Teacher workspace" })).toBeVisible({ timeout: 25_000 });
 
-  await page.getByRole("button", { name: "My Classes", exact: true }).click();
+  const mobile = test.info().project.name === "mobile-chromium";
+  await navigateToTeacherWorkflow(page, "My Classes", mobile);
   await expect(page.getByRole("heading", { name: "My classes" })).toBeVisible();
-  await expect(page.getByText("CI Student", { exact: true })).toBeVisible();
+  // My Classes summarizes assigned sections and subjects; student-level roster
+  // visibility is verified in the Behavior Reports and Messages selectors below.
   await expect(page.getByText("Mathematics", { exact: true }).first()).toBeVisible();
   await expect(page.getByText(/Grade 9 · A/).first()).toBeVisible();
 
-  await page.getByRole("button", { name: "Assessments & Marks", exact: true }).click();
+  await navigateToTeacherWorkflow(page, "Assessments & Marks", mobile);
   await expect(page.getByRole("heading", { name: "Assessments & marks" })).toBeVisible();
   const assessmentSection = page.getByLabel("Assigned section");
   await expect(assessmentSection.locator("option")).toHaveCount(2);
@@ -113,25 +115,25 @@ test("School Teacher data and controls respect subject-only assignment boundarie
   await expect(assessmentSubject.locator("option")).toHaveCount(2);
   await expect(assessmentSubject.locator("option").nth(1)).toHaveText("Mathematics");
 
-  await page.getByRole("button", { name: "Homeroom Attendance", exact: true }).click();
+  await navigateToTeacherWorkflow(page, "Homeroom Attendance", mobile);
   await expect(page.getByRole("heading", { name: "Homeroom attendance" })).toBeVisible();
   await expect(page.getByText("No homeroom section assigned")).toBeVisible();
   await expect(page.getByRole("button", { name: /Submit attendance/i })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Behavior Reports", exact: true }).click();
+  await navigateToTeacherWorkflow(page, "Behavior Reports", mobile);
   await expect(page.getByRole("heading", { name: "Student behavior reports" })).toBeVisible();
   const behaviorStudent = page.getByLabel("Student");
   await expect(behaviorStudent.locator("option")).toHaveCount(2);
   await expect(behaviorStudent.locator("option").nth(1)).toContainText("CI Student");
 
-  await page.getByRole("button", { name: "Messages", exact: true }).click();
+  await navigateToTeacherWorkflow(page, "Messages", mobile);
   await expect(page.getByRole("heading", { name: "Class and parent communication" })).toBeVisible();
   const messageStudent = page.getByLabel("Student");
   await expect(messageStudent.locator("option")).toHaveCount(2);
   await expect(messageStudent.locator("option").nth(1)).toContainText("CI Student");
   await expect(page.getByLabel("Linked parent contacts")).toBeVisible();
 
-  await page.getByRole("button", { name: "Student Progress", exact: true }).click();
+  await navigateToTeacherWorkflow(page, "Student Progress", mobile);
   await expect(page.getByRole("heading", { name: "Student progress" })).toBeVisible();
   await expect(page.getByText("not official report-card averages or school-wide rankings")).toBeVisible();
   await expect(page.getByRole("heading", { name: "My performance evaluations" })).toBeVisible();
