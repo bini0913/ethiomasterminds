@@ -125,7 +125,7 @@ Attendance history could select a submitted/locked session and the same lock sta
 7. **Part 7 — Behavior:** scoped reporting, homeroom review, private follow-ups, rejection reasons and audit history implemented; clean-reset, signed-in negative-scope and device verification remain.
 8. **Part 8 — Resources:** upload/preview/download, secure storage, metadata integrity, approval and student access; teacher-side workflow implemented, with release verification tracked below.
 9. **Part 9 — Communication:** teacher/student/linked-parent messaging, participant scope, delivery, unread state, realtime and failure/retry.
-10. **Part 10 — Tasks, progress and evaluation:** teacher tasks, student progress signals, evaluation visibility and leave integration.
+10. **Part 10 — Tasks, progress and evaluations:** guarded teacher task completion, immutable task history, assignment-scoped progress signals and read-only evaluation visibility.
 11. **Part 11 — Integration and release QA:** cross-workflow validation, RLS negative tests, desktop/mobile, Android, Windows and full reliability checks.
 
 ## Part 7 — behavior reporting and student support follow-up
@@ -221,3 +221,26 @@ Part 1 is a foundation audit/repair; it does **not** claim the whole Teacher Por
 - Unread counts are limited to accessible conversations and messages from other participants.
 - Direct teacher conversations remain restricted to students in assigned sections and parents linked to that student.
 - CI validates the new migration, pgTAP privilege/function contracts, static portal contracts, signed-in desktop/mobile workflows, and application builds.
+
+
+## Part 10 — tasks, student progress and evaluations
+
+### Delivered
+- Teacher task updates now use the guarded `school_teacher_update_assigned_task` RPC rather than direct browser table updates.
+- The RPC requires the caller's own active School Teacher membership and the exact task assignment, permits only the supported `open/in_progress/returned` to `in_progress/submitted` transitions, and rejects submissions without a meaningful response.
+- Task responses are bounded to 4,000 characters on the server and in the teacher composer. Duplicate submissions are prevented while a task update is in flight.
+- Added append-only task lifecycle events for assignment, progress start, submission, verification, return and cancellation. Teachers can read history only for tasks visible to their membership; clients cannot insert, edit or delete event records.
+- Expanded the task workspace with open, awaiting-review, verified and overdue counts, submission timestamps, task history and a clear read-only boundary for assignment details.
+- Expanded student progress with approved assessment averages and graded homework averages, while explicitly identifying these as teacher-scoped signals rather than official report-card results or school-wide rankings.
+- Kept staff evaluations read-only for the evaluated teacher membership; Manager staff-performance evaluations and Admin academic-work reviews remain protected by the existing evaluation RLS and immutable-table grants.
+- Reused the existing school staff task and evaluation tables. No new backend, mock data or replacement workflow was introduced.
+- Added Part 10 pgTAP coverage and a static contract checker to signed-in portal reliability CI.
+
+### Verification still required
+- Clean database reset and execution of the Part 10 pgTAP assertions.
+- Signed-in tests for an assigned teacher, another teacher in the same school, an inactive teacher and a user from another school attempting task updates or task-history reads.
+- Verify returned-task correction and resubmission, response bounds, duplicate/concurrent submission handling, and task-history event ordering.
+- Confirm the task assigner can verify or return submitted work through the existing School Manager/Admin workflow and that those decisions appear in the teacher's task history.
+- Verify progress values against approved assessment marks and graded homework for realistic multi-section fixtures, including students without records and teachers with subject-only versus homeroom assignments.
+- Verify evaluation visibility for the evaluated teacher and authorized leadership, and confirm unrelated teachers cannot read evaluation notes.
+- Desktop, tablet and Android signed-in review of task, progress and evaluation screens.
