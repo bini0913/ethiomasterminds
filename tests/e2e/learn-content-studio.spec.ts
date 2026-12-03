@@ -51,7 +51,8 @@ async function reviewAsTeacher(page: Page, title: string) {
   await expect(card).toBeVisible();
   await card.getByRole("button", { name: "Preview content", exact: true }).click();
   await expect(page.getByRole("heading", { name: `Review preview: ${title}` })).toBeVisible();
-  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").getByRole("button", { name: "Close dialog", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await card.getByRole("button", { name: "Approve review", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Approve this review" })).toBeVisible();
   await page.getByRole("button", { name: "Confirm approval", exact: true }).click();
@@ -68,7 +69,8 @@ async function requestRevisionAsTeacher(page: Page, title: string) {
   await expect(card).toBeVisible();
   await card.getByRole("button", { name: "Preview content", exact: true }).click();
   await expect(page.getByRole("heading", { name: `Review preview: ${title}` })).toBeVisible();
-  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").getByRole("button", { name: "Close dialog", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await card.getByRole("button", { name: "Request revision", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Request a revision" })).toBeVisible();
   await page.getByLabel("Explain what needs attention (required)").fill("Please clarify the main explanation and make the worked reasoning easier to follow.");
