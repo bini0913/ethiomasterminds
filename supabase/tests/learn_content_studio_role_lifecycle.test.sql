@@ -175,12 +175,12 @@ INSERT INTO public.learn_lessons (
 UPDATE public.learn_lessons SET status = 'in_review' WHERE id = 'b4000000-0000-4000-8000-000000000001';
 
 SELECT throws_ok(
-  $UPDATE public.learn_lessons SET status = 'approved' WHERE id = 'b4000000-0000-4000-8000-000000000001'$,
+  $$UPDATE public.learn_lessons SET status = 'approved' WHERE id = 'b4000000-0000-4000-8000-000000000001'$$,
   '42501', 'new row violates row-level security policy for table "learn_lessons"',
   'author teacher cannot directly approve their own lesson'
 );
 SELECT throws_ok(
-  $UPDATE public.learn_lessons SET status = 'published' WHERE id = 'b4000000-0000-4000-8000-000000000001'$,
+  $$UPDATE public.learn_lessons SET status = 'published' WHERE id = 'b4000000-0000-4000-8000-000000000001'$$,
   '42501', 'new row violates row-level security policy for table "learn_lessons"',
   'author teacher cannot directly publish their own lesson'
 );
