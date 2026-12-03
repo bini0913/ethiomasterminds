@@ -125,6 +125,16 @@ begin
   perform set_config('request.jwt.claim.role', 'service_role', true);
   perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000004', true);
 
+  -- Learn Content Studio browser tests use a Grade 9 student whose selected
+  -- curriculum and subject match the test curriculum created through the UI.
+  insert into public.academic_profiles (user_id, grade, study_goal, curriculum, subjects)
+  values ('00000000-0000-4000-8000-000000000001', 9, 'class', 'oromia', array['Mathematics'])
+  on conflict (user_id) do update
+    set grade = excluded.grade,
+        study_goal = excluded.study_goal,
+        curriculum = excluded.curriculum,
+        subjects = excluded.subjects;
+
   select id into v_network_id
     from public.school_networks
    where network_key = true
