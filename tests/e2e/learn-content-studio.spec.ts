@@ -1,6 +1,8 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
+expect.setDefaultTimeout(10_000);
+
 const supabaseUrl = process.env.VITE_SUPABASE_URL;
 const supabaseKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 const testPassword = process.env.CI_TEST_PASSWORD ?? "Local-Only-Test-Password-2026!";
@@ -14,6 +16,7 @@ type SignedInPage = { page: Page; client: SupabaseClient; close: () => Promise<v
 async function signedInPage(browser: Browser, email: string): Promise<SignedInPage> {
   const context = await browser.newContext({ baseURL: "http://127.0.0.1:4173" });
   const page = await context.newPage();
+  page.setDefaultTimeout(10_000);
   const client = createClient(supabaseUrl!, supabaseKey!, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
@@ -115,6 +118,7 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
       account.page.on("pageerror", (error) => pageErrors.push(error.message));
     }
 
+    console.log("LEARN_STUDIO_QA: role entry");
     // Role entry: administrators can govern curricula; teachers cannot create them.
     await admin.page.goto("/learn/studio", { waitUntil: "domcontentloaded" });
     await expect(admin.page.getByRole("heading", { name: "Content Studio" })).toBeVisible();
@@ -124,6 +128,7 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     await expect(author.page.getByRole("heading", { name: "Content Studio" })).toBeVisible();
     await expect(author.page.getByRole("button", { name: "Curricula", exact: true })).toHaveCount(0);
 
+    console.log("LEARN_STUDIO_QA: curriculum workflow");
     // Administrator creates a curriculum; an independent teacher reviews it.
     await admin.page.getByRole("button", { name: "Curricula", exact: true }).click();
     await admin.page.getByLabel("Curriculum code").fill("oromia");
@@ -136,6 +141,7 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     await reviewAsTeacher(reviewer.page, "Learn QA Curriculum");
     await publishAsAdmin(admin.page, "Curricula", "Learn QA Curriculum");
 
+    console.log("LEARN_STUDIO_QA: unit workflow");
     // A source-grounded unit must be verified before it can be approved and published.
     await admin.page.getByRole("button", { name: "Units", exact: true }).click();
     await admin.page.getByLabel("Curriculum").selectOption({ label: "Learn QA Curriculum" });
@@ -154,6 +160,7 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     await reviewAsTeacher(reviewer.page, "Learn QA Unit");
     await publishAsAdmin(admin.page, "Units", "Learn QA Unit");
 
+    console.log("LEARN_STUDIO_QA: topic workflow");
     // Topic publication is also reviewed independently.
     await admin.page.getByRole("button", { name: "Topics", exact: true }).click();
     await admin.page.getByLabel("Parent unit").selectOption({ label: "Learn QA Unit · Grade 9" });
@@ -165,6 +172,7 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     await reviewAsTeacher(reviewer.page, "Learn QA Topic");
     await publishAsAdmin(admin.page, "Topics", "Learn QA Topic");
 
+    console.log("LEARN_STUDIO_QA: lesson authoring");
     // A teacher authors a real structured lesson. The author cannot review their own submission.
     await author.page.getByRole("button", { name: "Refresh", exact: true }).click();
     await expect(author.page.getByRole("heading", { name: "Content Studio" })).toBeVisible();
@@ -188,8 +196,10 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     await expect(authorReviewCard.getByRole("button", { name: "Approve review", exact: true })).toHaveCount(0);
     await expect(authorReviewCard.getByRole("button", { name: "Preview content", exact: true })).toHaveCount(0);
 
+    console.log("LEARN_STUDIO_QA: request lesson revision");
     await requestRevisionAsTeacher(reviewer.page, "Learn QA Lesson");
 
+    console.log("LEARN_STUDIO_QA: author revision");
     // The author sees actionable feedback, revises the draft and resubmits it.
     await author.page.getByRole("button", { name: "Refresh", exact: true }).click();
     await expect(author.page.getByRole("heading", { name: "Content Studio" })).toBeVisible();
@@ -202,6 +212,7 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     await reviewAsTeacher(reviewer.page, "Learn QA Lesson");
     await publishAsAdmin(admin.page, "Lessons", "Learn QA Lesson");
 
+    console.log("LEARN_STUDIO_QA: first publication");
     // Students receive only the published snapshot, not the new draft version.
     const firstPublished = await student.client
       .from("learn_published_lessons")
@@ -210,6 +221,7 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     expect(firstPublished.error).toBeNull();
     expect(firstPublished.data).toHaveLength(1);
 
+    console.log("LEARN_STUDIO_QA: second version workflow");
     // Admin revision dialog preserves the live snapshot until the new version is reviewed.
     let lessonCard = contentCard(admin.page, "Learn QA Lesson");
     await lessonCard.getByRole("button", { name: "Create new version", exact: true }).click();
@@ -247,6 +259,7 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     await admin.page.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(lessonCard).toContainText("published");
 
+    console.log("LEARN_STUDIO_QA: student visibility");
     // Students cannot enter the Content Studio and receive the new version only after publication.
     await student.page.goto("/learn/studio", { waitUntil: "domcontentloaded" });
     await student.page.waitForURL((url) => url.pathname === "/", { timeout: 25_000 });
@@ -258,6 +271,7 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     expect(publishedLessons).toHaveLength(1);
     expect(publishedLessons?.[0].title).toBe("Learn QA Lesson v2");
 
+    console.log("LEARN_STUDIO_QA: responsive widths");
     // Check the actual teacher authoring workspace at the six agreed responsive widths.
     for (const viewport of [
       { name: "small phone", width: 360, height: 800 },
