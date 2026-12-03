@@ -99,6 +99,12 @@ INSERT INTO public.user_roles (user_id, role) VALUES
   ('a1000000-0000-4000-8000-000000000003', 'teacher'),
   ('a1000000-0000-4000-8000-000000000004', 'student');
 
+-- The student-facing lesson view is scoped to the student's real academic setup.
+-- Give the disposable student fixture Grade 9 / Oromia context so the test exercises
+-- the same grade-and-curriculum filter as the production Learn reader.
+INSERT INTO public.academic_profiles (user_id, grade, study_goal, curriculum, subjects)
+VALUES ('a1000000-0000-4000-8000-000000000004', 9, 'class', 'oromia', ARRAY['Mathematics']);
+
 SELECT plan(19);
 
 -- Administrator creates and publishes a curriculum only after independent teacher approval.
@@ -108,7 +114,7 @@ SELECT set_config('request.jwt.claim.role', 'authenticated', true);
 SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
 
 INSERT INTO public.learn_curricula (id, code, name, grade_levels, status)
-VALUES ('b1000000-0000-4000-8000-000000000001', 'qa-curriculum', 'QA Curriculum', ARRAY[9], 'draft');
+VALUES ('b1000000-0000-4000-8000-000000000001', 'oromia', 'QA Curriculum', ARRAY[9], 'draft');
 UPDATE public.learn_curricula SET status = 'in_review' WHERE id = 'b1000000-0000-4000-8000-000000000001';
 
 SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000003', true);
