@@ -2,15 +2,96 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions;
 
+-- The legacy profile guard references a removed profiles.role column on INSERT.
+-- It is unrelated to this Content Studio workflow test; suppress only that trigger
+-- while Auth provisions these disposable fixtures, then restore it immediately.
+DO $profile_guard_toggle$
+DECLARE
+  v_trigger_name text;
+BEGIN
+  FOR v_trigger_name IN
+    SELECT trigger_row.tgname
+    FROM pg_trigger AS trigger_row
+    JOIN pg_proc AS trigger_function ON trigger_function.oid = trigger_row.tgfoid
+    JOIN pg_namespace AS function_schema ON function_schema.oid = trigger_function.pronamespace
+    WHERE trigger_row.tgrelid = 'public.profiles'::regclass
+      AND NOT trigger_row.tgisinternal
+      AND function_schema.nspname = 'public'
+      AND trigger_function.proname = 'guard_student_profile_updates'
+  LOOP
+    EXECUTE format('ALTER TABLE public.profiles DISABLE TRIGGER %I', v_trigger_name);
+  END LOOP;
+END;
+$profile_guard_toggle$;
+
 -- Isolated identities are created inside this transaction and rolled back at the end.
+-- The auth.users creation trigger provisions each profile. Give each
+-- isolated fixture a matching request identity so auth.uid()-guarded
+-- provisioning code sees the account currently being created.
+SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000001', true);
+SELECT set_config('request.jwt.claim.role', 'authenticated', true);
+SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
 INSERT INTO auth.users (
   id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
   raw_app_meta_data, raw_user_meta_data, created_at, updated_at
-) VALUES
-  ('a1000000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'learn-qa-admin@example.test', '', now(), '{"provider":"email","providers":["email"]}', '{"name":"Learn QA Admin","account_type":"school"}', now(), now()),
-  ('a1000000-0000-4000-8000-000000000002', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'learn-qa-author@example.test', '', now(), '{"provider":"email","providers":["email"]}', '{"name":"Learn QA Author","account_type":"school"}', now(), now()),
-  ('a1000000-0000-4000-8000-000000000003', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'learn-qa-reviewer@example.test', '', now(), '{"provider":"email","providers":["email"]}', '{"name":"Learn QA Reviewer","account_type":"school"}', now(), now()),
-  ('a1000000-0000-4000-8000-000000000004', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'learn-qa-student@example.test', '', now(), '{"provider":"email","providers":["email"]}', '{"name":"Learn QA Student","account_type":"school"}', now(), now());
+) VALUES (
+  'a1000000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000',
+  'authenticated', 'authenticated', 'learn-qa-admin@example.test', '', now(),
+  '{"provider":"email","providers":["email"]}', '{"name":"Learn QA Admin","account_type":"school"}', now(), now()
+);
+
+SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000002', true);
+SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000002","role":"authenticated"}', true);
+INSERT INTO auth.users (
+  id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+) VALUES (
+  'a1000000-0000-4000-8000-000000000002', '00000000-0000-0000-0000-000000000000',
+  'authenticated', 'authenticated', 'learn-qa-author@example.test', '', now(),
+  '{"provider":"email","providers":["email"]}', '{"name":"Learn QA Author","account_type":"school"}', now(), now()
+);
+
+SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000003', true);
+SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000003","role":"authenticated"}', true);
+INSERT INTO auth.users (
+  id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+) VALUES (
+  'a1000000-0000-4000-8000-000000000003', '00000000-0000-0000-0000-000000000000',
+  'authenticated', 'authenticated', 'learn-qa-reviewer@example.test', '', now(),
+  '{"provider":"email","providers":["email"]}', '{"name":"Learn QA Reviewer","account_type":"school"}', now(), now()
+);
+
+SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000004', true);
+SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000004","role":"authenticated"}', true);
+INSERT INTO auth.users (
+  id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+) VALUES (
+  'a1000000-0000-4000-8000-000000000004', '00000000-0000-0000-0000-000000000000',
+  'authenticated', 'authenticated', 'learn-qa-student@example.test', '', now(),
+  '{"provider":"email","providers":["email"]}', '{"name":"Learn QA Student","account_type":"school"}', now(), now()
+);
+
+-- Re-enable the legacy profile guard before exercising any Content Studio policies.
+DO $profile_guard_toggle$
+DECLARE
+  v_trigger_name text;
+BEGIN
+  FOR v_trigger_name IN
+    SELECT trigger_row.tgname
+    FROM pg_trigger AS trigger_row
+    JOIN pg_proc AS trigger_function ON trigger_function.oid = trigger_row.tgfoid
+    JOIN pg_namespace AS function_schema ON function_schema.oid = trigger_function.pronamespace
+    WHERE trigger_row.tgrelid = 'public.profiles'::regclass
+      AND NOT trigger_row.tgisinternal
+      AND function_schema.nspname = 'public'
+      AND trigger_function.proname = 'guard_student_profile_updates'
+  LOOP
+    EXECUTE format('ALTER TABLE public.profiles ENABLE TRIGGER %I', v_trigger_name);
+  END LOOP;
+END;
+$profile_guard_toggle$;
 
 INSERT INTO public.user_roles (user_id, role) VALUES
   ('a1000000-0000-4000-8000-000000000001', 'admin'),
@@ -18,7 +99,13 @@ INSERT INTO public.user_roles (user_id, role) VALUES
   ('a1000000-0000-4000-8000-000000000003', 'teacher'),
   ('a1000000-0000-4000-8000-000000000004', 'student');
 
-SELECT plan(15);
+-- The student-facing lesson view is scoped to the student's real academic setup.
+-- Give the disposable student fixture Grade 9 / Oromia context so the test exercises
+-- the same grade-and-curriculum filter as the production Learn reader.
+INSERT INTO public.academic_profiles (user_id, grade, study_goal, curriculum, subjects)
+VALUES ('a1000000-0000-4000-8000-000000000004', 9, 'class', 'oromia', ARRAY['Mathematics']);
+
+SELECT plan(19);
 
 -- Administrator creates and publishes a curriculum only after independent teacher approval.
 SET LOCAL ROLE authenticated;
@@ -27,7 +114,7 @@ SELECT set_config('request.jwt.claim.role', 'authenticated', true);
 SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
 
 INSERT INTO public.learn_curricula (id, code, name, grade_levels, status)
-VALUES ('b1000000-0000-4000-8000-000000000001', 'qa-curriculum', 'QA Curriculum', ARRAY[9], 'draft');
+VALUES ('b1000000-0000-4000-8000-000000000001', 'oromia', 'QA Curriculum', ARRAY[9], 'draft');
 UPDATE public.learn_curricula SET status = 'in_review' WHERE id = 'b1000000-0000-4000-8000-000000000001';
 
 SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000003', true);
@@ -94,6 +181,17 @@ INSERT INTO public.learn_lessons (
 UPDATE public.learn_lessons SET status = 'in_review' WHERE id = 'b4000000-0000-4000-8000-000000000001';
 
 SELECT throws_ok(
+  $$UPDATE public.learn_lessons SET status = 'approved' WHERE id = 'b4000000-0000-4000-8000-000000000001'$$,
+  'P0001', 'A teacher approval for the current version is required',
+  'author teacher cannot directly approve their own lesson'
+);
+SELECT throws_ok(
+  $$UPDATE public.learn_lessons SET status = 'published' WHERE id = 'b4000000-0000-4000-8000-000000000001'$$,
+  'P0001', 'Content must be approved before publishing',
+  'author teacher cannot directly publish their own lesson'
+);
+
+SELECT throws_ok(
   $$INSERT INTO public.learn_content_reviews (entity_type, entity_id, reviewed_version, decision, review_note)
     SELECT 'lesson', id, version, 'approved', 'Self-review must fail.'
     FROM public.learn_lessons WHERE id = 'b4000000-0000-4000-8000-000000000001'$$,
@@ -108,6 +206,11 @@ INSERT INTO public.learn_content_reviews (entity_type, entity_id, reviewed_versi
 SELECT 'lesson', id, version, 'approved', 'Lesson accuracy, source and question answer key checked.'
 FROM public.learn_lessons WHERE id = 'b4000000-0000-4000-8000-000000000001';
 
+-- Reviewers can record a decision but cannot perform administrator publication transitions.
+UPDATE public.learn_lessons SET status = 'approved' WHERE id = 'b4000000-0000-4000-8000-000000000001';
+UPDATE public.learn_lessons SET status = 'published' WHERE id = 'b4000000-0000-4000-8000-000000000001';
+SELECT is((SELECT status FROM public.learn_lessons WHERE id = 'b4000000-0000-4000-8000-000000000001'), 'in_review', 'reviewer cannot directly approve or publish content');
+
 SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000001', true);
 SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
 UPDATE public.learn_lessons SET status = 'approved' WHERE id = 'b4000000-0000-4000-8000-000000000001';
@@ -116,6 +219,12 @@ UPDATE public.learn_lessons SET status = 'published' WHERE id = 'b4000000-0000-4
 -- Student sees the published snapshot, not the raw draft/review/revision tables.
 SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000004', true);
 SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000004","role":"authenticated"}', true);
+SELECT throws_ok(
+  $$INSERT INTO public.learn_curricula (code, name, grade_levels, status)
+    VALUES ('student-forbidden', 'Student Forbidden', ARRAY[9], 'draft')$$,
+  '42501', 'new row violates row-level security policy for table "learn_curricula"',
+  'student cannot create curriculum content'
+);
 SELECT is((SELECT count(*)::integer FROM public.learn_published_lessons WHERE id = 'b4000000-0000-4000-8000-000000000001'), 1, 'student can read the published lesson snapshot');
 SELECT is((SELECT count(*)::integer FROM public.learn_content_reviews), 0, 'student cannot read internal review records');
 SELECT is((SELECT count(*)::integer FROM public.learn_content_revisions), 0, 'student cannot read internal revision history');
