@@ -5,7 +5,7 @@ SET LOCAL search_path = public, extensions;
 -- The legacy profile guard references a removed profiles.role column on INSERT.
 -- It is unrelated to this Content Studio workflow test; suppress only that trigger
 -- while Auth provisions these disposable fixtures, then restore it immediately.
-DO $
+DO $profile_guard_toggle$
 DECLARE
   v_trigger_name text;
 BEGIN
@@ -22,7 +22,7 @@ BEGIN
     EXECUTE format('ALTER TABLE public.profiles DISABLE TRIGGER %I', v_trigger_name);
   END LOOP;
 END;
-$;
+$profile_guard_toggle$;
 
 -- Isolated identities are created inside this transaction and rolled back at the end.
 -- The auth.users creation trigger provisions each profile. Give each
@@ -74,7 +74,7 @@ INSERT INTO auth.users (
 );
 
 -- Re-enable the legacy profile guard before exercising any Content Studio policies.
-DO $
+DO $profile_guard_toggle$
 DECLARE
   v_trigger_name text;
 BEGIN
@@ -91,7 +91,7 @@ BEGIN
     EXECUTE format('ALTER TABLE public.profiles ENABLE TRIGGER %I', v_trigger_name);
   END LOOP;
 END;
-$;
+$profile_guard_toggle$;
 
 INSERT INTO public.user_roles (user_id, role) VALUES
   ('a1000000-0000-4000-8000-000000000001', 'admin'),
