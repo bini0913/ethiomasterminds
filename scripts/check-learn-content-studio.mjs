@@ -45,6 +45,10 @@ assert.ok(page.includes('.eq("version", editingVersion)'), "Draft updates must u
 assert.ok((page.match(/\.eq\("version", row\.version\)/g) || []).length >= 3, "Status, revision and source-verification writes must reject stale versions");
 assert.ok(page.includes("This content changed or is no longer editable"), "A zero-row draft update must not report false success");
 assert.ok(page.includes("This item changed in another session"), "Concurrent workflow changes must ask the user to refresh");
+assert.ok(page.includes("Preview content") && page.includes("<ReviewPreview"), "Independent reviewers and administrators must be able to open a read-only review preview");
+assert.ok(page.includes("function ReviewPreview") && page.includes("function ReviewBlock"), "Review preview must render metadata, objectives, source references and structured lesson blocks");
+assert.ok(page.includes("Correct answer") && page.includes("Explanation:"), "Review preview must expose answer keys and explanations to authorized reviewers");
+assert.ok(page.includes("This preview does not change the submitted content"), "Review preview must be read-only and preserve workflow state");
 assert.ok(lifecycleTest.includes("learn-qa-admin@example.test") && lifecycleTest.includes("learn-qa-author@example.test") && lifecycleTest.includes("learn-qa-reviewer@example.test") && lifecycleTest.includes("learn-qa-student@example.test"), "Database lifecycle test must use isolated admin, author, reviewer and student identities");
 assert.ok(lifecycleTest.includes("Authors cannot review their own content") && lifecycleTest.includes("needs_revision") && lifecycleTest.includes("archived"), "Database lifecycle test must cover self-review rejection, revision requests and archival");
 assert.ok(lifecycleTest.includes("learn_published_lessons") && lifecycleTest.includes("immutable history"), "Database lifecycle test must verify student publication snapshots and retained history");
