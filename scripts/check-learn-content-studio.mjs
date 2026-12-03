@@ -23,6 +23,9 @@ assert.ok(page.includes('source_verification: "verified"'), "Only the admin work
 assert.ok(page.includes('status: "draft"'), "New content must begin as a draft");
 assert.ok(page.includes('schemaVersion: 2, format: "blocks", blocks:'), "Lesson authoring must use the structured V2 content contract");
 assert.ok(builder.includes("next.findIndex((option) => option.id === block.answerKey)") && builder.includes("const relabelled = next.map((option, i) => ({ ...option, id: LETTERS[i] }))"), "Removing or reordering answer options must preserve the selected correct option");
+assert.ok(builder.includes("function isBlock(value: unknown): value is Block") && builder.includes("blocks.every(isBlock)"), "The visual editor must reject malformed or unsupported block objects before rendering");
+assert.ok(builder.includes("candidate.options.every((option) =>") && builder.includes("candidate.options.some((option) =>"), "Question blocks must have well-formed options and a matching answer key before entering visual mode");
+assert.ok(builder.includes('<Label htmlFor={fieldId}') && builder.includes('<Input id={fieldId}') && builder.includes('<Textarea id={fieldId}'), "Every visual block text field must have a programmatically associated label");
 assert.ok(migration.includes("Authors cannot review their own content"), "Database must enforce independent review");
 assert.ok(migration.includes("A teacher approval for the current version is required"), "Database must enforce approval before publishing");
 assert.ok(migration.includes("Only an administrator can verify a curriculum source"), "Database must enforce source verification permissions");
