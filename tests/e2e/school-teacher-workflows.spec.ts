@@ -26,6 +26,17 @@ async function authenticateAsSchoolTeacher(page: Page) {
   );
 }
 
+async function authenticateTeacherClient(email: string) {
+  const client = createClient(supabaseUrl!, supabaseKey!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data, error } = await client.auth.signInWithPassword({ email, password: testPassword });
+  if (error || !data.session) {
+    throw new Error(`CI teacher identity sign-in failed for ${email}: ${error?.message ?? "No session returned"}`);
+  }
+  return client;
+}
+
 const teacherWorkflows = [
   { label: "Overview", heading: /Teacher workspace/i },
   { label: "My Classes", heading: /My classes/i },
@@ -129,4 +140,58 @@ test("School Teacher data and controls respect subject-only assignment boundarie
   await expect(page.getByRole("button", { name: "School Structure", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Results & Publication", exact: true })).toHaveCount(0);
   expect(pageErrors, "Unexpected browser errors in School Teacher assignment-scope checks").toEqual([]);
+});
+
+
+test("School Teacher authorization is enforced for assigned, unassigned, suspended and cross-school identities", async ({}, testInfo) => {
+  test.setTimeout(60_000);
+  const schoolId = "20000000-0000-4000-8000-000000000001";
+  const sectionId = "40000000-0000-4000-8000-000000000001";
+  const studentMembershipId = "70000000-0000-4000-8000-000000000001";
+  const actors = [
+    { label: "assigned teacher", email: "ci-teacher@masterminds.test", shouldCreate: true, expectedAssignmentRows: 1 },
+    { label: "unassigned teacher", email: "ci-unassigned-teacher@masterminds.test", shouldCreate: false, expectedAssignmentRows: 0 },
+    { label: "suspended teacher", email: "ci-suspended-teacher@masterminds.test", shouldCreate: false, expectedAssignmentRows: 0 },
+    { label: "teacher from another school", email: "ci-cross-school-teacher@masterminds.test", shouldCreate: false, expectedAssignmentRows: 0 },
+  ] as const;
+
+  for (const actor of actors) {
+    const client = await authenticateTeacherClient(actor.email);
+    const { data: assignments, error: assignmentError } = await client
+      .from("school_teacher_assignments")
+      .select("id")
+      .eq("school_id", schoolId);
+    expect(assignmentError, `${actor.label}: assignment query should be authorized`).toBeNull();
+    expect(assignments?.length ?? 0, `${actor.label}: only visible assignments in the target school`).toBe(actor.expectedAssignmentRows);
+
+    const { data: students, error: studentError } = await client
+      .from("school_memberships")
+      .select("id")
+      .eq("id", studentMembershipId);
+    expect(studentError, `${actor.label}: student roster query should be authorized`).toBeNull();
+    expect(students?.length ?? 0, `${actor.label}: target student roster visibility`).toBe(actor.shouldCreate ? 1 : 0);
+
+    const { data, error } = await client.rpc("school_teacher_create_and_submit_quiz", {
+      p_title: `CI identity authorization ${testInfo.project.name}`,
+      p_description: "Isolated authorization matrix test",
+      p_section_id: sectionId,
+      p_subject_name: "Mathematics",
+      p_difficulty: "easy",
+      p_time_limit: 15,
+      p_questions: [{
+        question_text: "Which value is an even number?",
+        options: ["2", "3"],
+        correct_answer: "2",
+        points: 10,
+      }],
+    });
+
+    if (actor.shouldCreate) {
+      expect(error, `${actor.label}: assigned teacher may create a quiz`).toBeNull();
+      expect(data, `${actor.label}: successful quiz creation returns an id`).toBeTruthy();
+    } else {
+      expect(error, `${actor.label}: must not create a quiz for another teacher's section`).not.toBeNull();
+      expect(data, `${actor.label}: denied creation must not return a quiz id`).toBeNull();
+    }
+  }
 });
