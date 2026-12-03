@@ -23,7 +23,7 @@ const checks = [
   ["Responsive School Teacher suite is explicitly executed in CI", workflow.includes("npx playwright test tests/e2e/school-teacher-workflows.spec.ts --project=desktop-chromium --project=mobile-chromium")],
   ["Part 12 checker is registered in package scripts", packageJson.scripts["check:school-teacher-part12"] === "node scripts/check-school-teacher-part12.mjs"],
   ["Part 12 checker runs in signed-in portal CI", workflow.includes("check:school-teacher-part12")],
-  ["Documentation states the identity-matrix scope and remaining gaps", docs.includes("Part 12 — identity-level authorization verification") && docs.includes("not been exhaustively tested")],
+  ["Documentation states the identity-matrix scope and remaining gaps", docs.includes("Part 12 — identity-level authorization verification") && docs.includes("not a claim that every School Teacher mutation")],
 ];
 
 const failures = checks.filter(([, ok]) => !ok).map(([name]) => name);
