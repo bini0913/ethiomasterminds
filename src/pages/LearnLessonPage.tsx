@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { CheckCircle2, Lightbulb, Loader2, Sigma, X, XCircle, Trophy, Target, Flame, ArrowLeft, BookOpen } from "lucide-react";
+import { CheckCircle2, Lightbulb, Loader2, Sigma, X, XCircle, Trophy, Target, Flame, ArrowLeft, BookOpen, Swords, Layers, ListChecks } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,7 @@ export default function LearnLessonPage() {
   const [saving, setSaving] = useState(false);
   const [exitOpen, setExitOpen] = useState(false);
   const [hintOpen, setHintOpen] = useState(false);
+  const [challengeStarted, setChallengeStarted] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [returnPath, setReturnPath] = useState("/learn");
   const contentRef = useRef<HTMLDivElement>(null);
@@ -56,6 +57,7 @@ export default function LearnLessonPage() {
     setResults({});
     setDone(false);
     setHintOpen(false);
+    setChallengeStarted(false);
     try {
     const client = db as any;
     const profile = await getAcademicProfile(user.id);
@@ -198,11 +200,11 @@ export default function LearnLessonPage() {
   const renderBlock=({block,index,key}:{block:Block;index:number;key:string})=>{
     if(block.type==="markdown")return <div className="prose prose-slate dark:prose-invert max-w-none text-lg"><ReactMarkdown remarkPlugins={[remarkGfm]}>{String(block.body||"")}</ReactMarkdown></div>;
     if(block.type==="heading")return <h2 className="text-3xl font-extrabold tracking-tight">{block.text}</h2>;
-    if(block.type==="paragraph")return <p className="text-lg leading-8">{block.text}</p>;
-    if(block.type==="example")return <div className="rounded-3xl border-2 border-primary/25 bg-primary/5 p-6"><p className="mb-2 text-xs font-extrabold uppercase tracking-wider text-primary">{block.title||"Worked example"}</p><div className="prose prose-slate dark:prose-invert max-w-none"><ReactMarkdown remarkPlugins={[remarkGfm]}>{String(block.text||"")}</ReactMarkdown></div></div>;
+    if(block.type==="paragraph")return <p className="max-w-[68ch] text-lg leading-8">{block.text}</p>;
+    if(block.type==="example")return <div className="rounded-2xl border border-primary/25 bg-primary/5 p-5 sm:p-6"><p className="mb-3 flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-primary"><ListChecks className="h-4 w-4"/>{block.title||"Worked example"}</p><div className="prose prose-slate dark:prose-invert max-w-none"><ReactMarkdown remarkPlugins={[remarkGfm]}>{String(block.text||"")}</ReactMarkdown></div></div>;
     if(block.type==="image")return <figure className="space-y-2"><img src={String(block.url||"")} alt={String(block.alt||"")} className="mx-auto max-h-96 max-w-full rounded-2xl border object-contain"/>{block.caption&&<figcaption className="text-center text-sm text-muted-foreground">{block.caption}</figcaption>}</figure>;
-    if(block.type==="formula")return <div className="rounded-3xl border-2 border-border bg-muted/60 p-6"><div className="flex items-center gap-2 text-sm font-bold"><Sigma className="h-4 w-4"/>Formula</div><p className="mt-3 overflow-x-auto font-mono text-2xl">{block.text}</p>{block.description&&<p className="mt-3 text-sm text-muted-foreground">{block.description}</p>}</div>;
-    if(block.type==="callout")return <aside className="flex gap-3 rounded-3xl border-2 border-primary/25 bg-primary/5 p-5 text-base"><Lightbulb className="mt-0.5 h-5 w-5 shrink-0 text-primary"/><span>{block.text}</span></aside>;
+    if(block.type==="formula")return <figure className="learn-formula rounded-2xl border border-border bg-muted/50 p-5 sm:p-6"><figcaption className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-muted-foreground"><Sigma className="h-4 w-4"/>Formula</figcaption><p className="mt-4 overflow-x-auto py-2 text-center font-serif text-2xl tracking-wide sm:text-3xl">{block.text}</p>{block.description&&<p className="mt-3 border-t border-border pt-3 text-center text-sm text-muted-foreground">{block.description}</p>}</figure>;
+    if(block.type==="callout")return <aside className="flex gap-3 rounded-2xl border-l-4 border-warning bg-warning/10 p-5 text-base leading-7"><Lightbulb className="mt-1 h-5 w-5 shrink-0 text-warning"/><div><p className="text-xs font-extrabold uppercase tracking-wider">Key idea</p><p className="mt-1">{block.text}</p></div></aside>;
     if(block.type==="divider")return <hr className="border-border"/>;
     if(block.type==="question"){
       const r=results[key];
@@ -226,19 +228,39 @@ export default function LearnLessonPage() {
     return <p className="text-sm text-muted-foreground">This lesson block is not supported yet.</p>;
   };
 
+  if(challengeMode&&!challengeStarted&&!done){
+    const lessonsCovered=new Set(visible.map(v=>v.lessonId)).size;
+    return <div className="learn-boss-intro mx-auto flex min-h-[80vh] max-w-lg flex-col justify-center gap-6 px-4 py-10">
+      <Button variant="ghost" className="self-start" onClick={()=>navigate(returnPath)}><ArrowLeft />Back to road</Button>
+      <motion.div initial={reduceMotion?false:{scale:0.6,opacity:0}} animate={{scale:1,opacity:1}} transition={reduceMotion?{duration:0}:{type:"spring",stiffness:200,damping:16}} className="mx-auto grid h-24 w-24 place-items-center rounded-3xl bg-accent text-accent-foreground shadow-[0_8px_0_hsl(var(--accent)/0.45)]"><Swords className="h-12 w-12"/></motion.div>
+      <div className="text-center"><p className="text-xs font-extrabold uppercase tracking-[.18em] text-accent">Boss Challenge</p><h1 className="mt-2 text-3xl font-extrabold tracking-tight">{topicTitle||"Topic challenge"}</h1>{unitTitle&&<p className="mt-1 text-sm text-muted-foreground">{unitTitle}</p>}</div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="rounded-2xl border border-border bg-card p-4 text-center"><ListChecks className="mx-auto h-5 w-5 text-primary"/><p className="mt-1 text-2xl font-extrabold tabular-nums">{visible.length}</p><p className="text-xs font-semibold text-muted-foreground">Questions</p></div>
+        <div className="rounded-2xl border border-border bg-card p-4 text-center"><Layers className="mx-auto h-5 w-5 text-primary"/><p className="mt-1 text-2xl font-extrabold tabular-nums">{lessonsCovered}</p><p className="text-xs font-semibold text-muted-foreground">Lessons covered</p></div>
+      </div>
+      <ul className="space-y-2 rounded-2xl bg-muted/50 p-4 text-sm leading-6 text-muted-foreground">
+        <li>• Each question is checked once — there is no retry inside the challenge.</li>
+        <li>• Your answers count toward this topic's Boss Challenge and mastery evidence.</li>
+        <li>• You can leave at any time; answers already checked stay recorded.</li>
+      </ul>
+      <Button size="lg" className="w-full font-extrabold uppercase tracking-wide" disabled={!visible.length} onClick={()=>setChallengeStarted(true)}><Swords />Start challenge</Button>
+    </div>;
+  }
+
   if(done){
     const total=questionResults.length;
     const acc=total?Math.round((correctCount/total)*100):null;
     return <div className="learn-lesson-completion mx-auto flex min-h-[75vh] max-w-md flex-col items-center justify-center gap-6 px-4 py-8 text-center">
       <motion.div initial={reduceMotion ? false : {scale:0.4,rotate:-12,opacity:0}} animate={{scale:1,rotate:0,opacity:1}} transition={reduceMotion ? {duration:0} : {type:"spring",stiffness:220,damping:14}} className="flex h-28 w-28 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_8px_0_hsl(var(--primary)/0.5)]"><Trophy className="h-14 w-14"/></motion.div>
       <motion.div initial={reduceMotion ? false : {y:12,opacity:0}} animate={{y:0,opacity:1}} transition={reduceMotion ? {duration:0} : {delay:0.2}}>
-        <h1 className="text-3xl font-extrabold">{challengeMode?"Topic practice complete":"Lesson complete!"}</h1>
+        <h1 className="text-3xl font-extrabold">{challengeMode?"Boss Challenge finished":"Lesson complete!"}</h1>
         <p className="mt-2 leading-6 text-muted-foreground">{challengeMode?"Your topic status is calculated from completed lessons and evidence across the published topic questions.":`${lesson.title} is complete. Your learning road has been updated.`}</p>
       </motion.div>
       <motion.div initial={reduceMotion ? false : {y:12,opacity:0}} animate={{y:0,opacity:1}} transition={reduceMotion ? {duration:0} : {delay:0.35}} className="grid w-full grid-cols-2 gap-3">
         <div className="rounded-2xl border-2 border-primary/30 p-4"><Target className="mx-auto h-5 w-5 text-primary"/><p className="mt-1 text-2xl font-extrabold tabular-nums">{acc===null?"—":`${acc}%`}</p><p className="text-xs font-semibold uppercase text-muted-foreground">Accuracy</p></div>
         <div className="rounded-2xl border-2 border-accent/40 p-4"><Flame className="mx-auto h-5 w-5 text-accent"/><p className="mt-1 text-2xl font-extrabold tabular-nums">{correctCount}/{total}</p><p className="text-xs font-semibold uppercase text-muted-foreground">Correct</p></div>
       </motion.div>
+      <p className="rounded-2xl bg-muted/50 p-4 text-left text-sm leading-6 text-muted-foreground">{challengeMode?"Topic mastery is shown on your learning road. It needs every lesson complete and strong accuracy across the topic's questions.":"Completing a lesson is not the same as mastering the topic. Mastery appears on your road once every lesson is complete and your answers across the topic are strong."}</p>
       <Button size="lg" className="w-full font-extrabold uppercase tracking-wide" onClick={()=>navigate(returnPath)}>Back to learning road</Button>
     </div>;
   }
@@ -251,7 +273,7 @@ export default function LearnLessonPage() {
       </div>
       <span className="w-10 text-right text-xs font-bold tabular-nums text-muted-foreground">{step+1}/{visible.length||1}</span>
     </header>
-    <div className="mt-2 text-xs font-semibold text-muted-foreground">{challengeMode?`${topicTitle} · Topic challenge`:`${unitTitle?unitTitle+" · ":""}${lesson.title}`}</div>
+    <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold text-muted-foreground">{challengeMode?<><span className="inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-1 font-extrabold uppercase tracking-wide text-accent-foreground"><Swords className="h-3.5 w-3.5"/>Boss Challenge</span><span>{topicTitle}</span></>:<span>{`${unitTitle?unitTitle+" · ":""}${lesson.title}`}</span>}</div>
     {step===0&&!challengeMode&&lesson.learning_objectives?.length>0&&<div className="mt-4 rounded-2xl bg-muted/50 p-4 text-sm"><p className="font-bold">What you will learn</p><ul className="mt-2 list-disc space-y-1 pl-5">{lesson.learning_objectives.map((item,i)=><li key={i}>{item}</li>)}</ul></div>}
     <div ref={contentRef} tabIndex={-1} className="learn-lesson-content mt-6 flex-1 py-6 outline-none sm:mt-8 sm:py-8">
       <AnimatePresence mode="wait">

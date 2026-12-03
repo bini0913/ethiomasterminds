@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import LessonBlockBuilder from "@/components/learn/LessonBlockBuilder";
 
 type ContentType = "curriculum" | "unit" | "topic" | "lesson";
 type StudioTab = "overview" | "curricula" | "units" | "topics" | "lessons" | "reviews" | "history";
@@ -310,7 +311,7 @@ export default function LearnContentStudioPage() {
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(340px,0.85fr)]">
         <Card><CardHeader><CardTitle>{LABELS[TYPE_BY_TAB[tab as keyof typeof TYPE_BY_TAB]]} library</CardTitle><CardDescription>Only content allowed by your account permissions appears here.</CardDescription></CardHeader><CardContent className="space-y-3">
           {itemsFor(TYPE_BY_TAB[tab as keyof typeof TYPE_BY_TAB]).map((row) => <div key={row.id} className="rounded-xl border p-3">
-            <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-semibold">{row.title || row.name || row.code}</p><p className="mt-1 text-xs text-muted-foreground">Version {row.version} · {row.status.replace("_", " ")}</p>{row.source_verification && <p className="mt-1 text-xs text-muted-foreground">Source: {row.source_verification}</p>}{latestReviewNoteFor(TYPE_BY_TAB[tab as keyof typeof TYPE_BY_TAB], row) && <p className="mt-2 max-w-2xl rounded-lg bg-muted/60 p-2 text-xs text-muted-foreground">Latest review: {latestReviewNoteFor(TYPE_BY_TAB[tab as keyof typeof TYPE_BY_TAB], row)}</p>}</div><Badge variant={STATUS_STYLES[row.status] as any}>{row.status.replace("_", " ")}</Badge></div>
+            <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-semibold">{row.title || row.name || row.code}</p><p className="mt-1 text-xs text-muted-foreground">Version {row.version} · {row.status.replace("_", " ")}</p>{row.source_verification && <p className="mt-1 text-xs text-muted-foreground">Source: {row.source_verification}</p>}{latestReviewNoteFor(TYPE_BY_TAB[tab as keyof typeof TYPE_BY_TAB], row) && <p className="mt-2 max-w-2xl rounded-lg bg-muted/60 p-2 text-xs text-muted-foreground">Latest review: {latestReviewNoteFor(TYPE_BY_TAB[tab as keyof typeof TYPE_BY_TAB], row)}</p>}</div><StatusPill status={row.status} /></div>
             <div className="mt-3 flex flex-wrap gap-2">
               {renderStatusActions(TYPE_BY_TAB[tab as keyof typeof TYPE_BY_TAB], row)}
             </div>
@@ -351,7 +352,7 @@ export default function LearnContentStudioPage() {
               <div className="grid grid-cols-2 gap-3"><Field label="Sequence"><Input type="number" min="1" required value={form.sequence_number} onChange={(e) => setForm({ ...form, sequence_number: e.target.value })}/></Field><Field label="Estimated minutes"><Input type="number" min="1" max="240" value={form.estimated_minutes} onChange={(e) => setForm({ ...form, estimated_minutes: e.target.value })}/></Field></div>
               <Field label="Learning objectives (one per line)"><Textarea value={form.learning_objectives} onChange={(e) => setForm({ ...form, learning_objectives: e.target.value })}/></Field>
               <Field label="Textbook / source reference"><Input required value={form.source_reference} onChange={(e) => setForm({ ...form, source_reference: e.target.value })}/></Field>
-              <Field label="Structured lesson blocks (JSON)"><Textarea required className="min-h-80 font-mono text-xs" value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} placeholder={"{\n  \"blocks\": [\n    { \"type\": \"heading\", \"text\": \"Introduction\" },\n    { \"type\": \"paragraph\", \"text\": \"Explain the key idea.\" },\n    { \"type\": \"question\", \"prompt\": \"Check your understanding\", \"options\": [{ \"id\": \"A\", \"text\": \"Option A\" }, { \"id\": \"B\", \"text\": \"Option B\" }], \"answerKey\": \"A\", \"explanation\": \"Explain the answer.\" }\n  ]\n}"}/></Field>
+              <LessonBlockBuilder value={form.body} onChange={(body) => setForm({ ...form, body })} />
               <p className="text-xs text-muted-foreground">Use heading, paragraph, markdown, example, formula, image, callout, divider and question blocks. Answer keys and explanations are withheld from students until an answer is submitted. Existing Markdown lessons remain readable.</p>
             </>}
             <div className="flex flex-wrap gap-2 pt-2"><Button type="submit" disabled={saving}>{saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Plus className="mr-2 h-4 w-4"/>}{editingId ? "Save draft" : "Create draft"}</Button><Button type="button" variant="outline" onClick={() => resetEditor(editorType)}>Clear</Button></div>
@@ -375,4 +376,16 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
     ? cloneElement(children as ReactElement<{ id?: string }>, { id })
     : children;
   return <div className="space-y-1.5"><Label htmlFor={id}>{label}</Label>{control}</div>;
+}
+
+const STATUS_TONE: Record<string, string> = {
+  draft: "border-border bg-muted text-muted-foreground",
+  in_review: "border-warning/40 bg-warning/10 text-foreground",
+  approved: "border-primary/40 bg-primary/10 text-primary",
+  published: "border-success/40 bg-success/10 text-success",
+  archived: "border-border bg-background text-muted-foreground",
+};
+const STATUS_DOT: Record<string, string> = { draft: "bg-muted-foreground", in_review: "bg-warning", approved: "bg-primary", published: "bg-success", archived: "bg-border" };
+function StatusPill({ status }: { status: string }) {
+  return <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold capitalize ${STATUS_TONE[status] || STATUS_TONE.draft}`}><span className={`h-1.5 w-1.5 rounded-full ${STATUS_DOT[status] || STATUS_DOT.draft}`} aria-hidden="true" />{status.replace("_", " ")}</span>;
 }
