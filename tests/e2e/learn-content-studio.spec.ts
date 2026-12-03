@@ -282,7 +282,6 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
       { name: "wide desktop", width: 1440, height: 1000 },
     ]) {
       await author.page.setViewportSize({ width: viewport.width, height: viewport.height });
-      await author.page.goto("/learn/studio", { waitUntil: "domcontentloaded" });
       await expect(author.page.getByRole("heading", { name: "Content Studio" })).toBeVisible();
       await expect.poll(
         () => author.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
