@@ -117,6 +117,9 @@ jobs:
       - name: Verify School Teacher Part 9 communication and messaging contracts
         run: npm run check:school-teacher-part9
 
+      - name: Verify School Teacher Part 10 tasks, progress and evaluation contracts
+        run: npm run check:school-teacher-part10
+
       - name: Verify Vice Director Part 1 coordination workspace contracts
         run: npm run check:vice-director-part1
 
