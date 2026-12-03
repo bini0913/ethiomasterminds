@@ -50,7 +50,8 @@ function parse(value: string): Block[] | null {
     const parsed: unknown = JSON.parse(value || "{}");
     if (!parsed || typeof parsed !== "object" || !Array.isArray((parsed as { blocks?: unknown }).blocks)) return null;
     const blocks = (parsed as { blocks: unknown[] }).blocks;
-    return blocks.every(isBlock) ? blocks : null;
+    if (!blocks.every(isBlock)) return null;
+    return blocks as Block[];
   } catch { return null; }
 }
 
