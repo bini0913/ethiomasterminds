@@ -97,8 +97,8 @@ function BlockFields({ block, onPatch }: { block: Block; onPatch: (patch: Partia
       const options: Array<{ id: string; text: string }> = Array.isArray(block.options) ? block.options : [];
       const setOptions = (next: Array<{ id: string; text: string }>) => {
         const relabelled = next.map((option, i) => ({ ...option, id: LETTERS[i] }));
-        const keyIndex = options.findIndex((option) => option.id === block.answerKey);
-        onPatch({ options: relabelled, answerKey: relabelled[Math.min(Math.max(keyIndex, 0), relabelled.length - 1)]?.id || "A" });
+        const selectedIndex = next.findIndex((option) => option.id === block.answerKey);
+        onPatch({ options: relabelled, answerKey: relabelled[Math.min(Math.max(selectedIndex, 0), relabelled.length - 1)]?.id || "A" });
       };
       return <div className="space-y-2">
         {text("prompt", "Question", true)}

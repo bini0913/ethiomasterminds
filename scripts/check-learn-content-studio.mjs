@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const app = read("../src/App.tsx");
 const page = read("../src/pages/LearnContentStudioPage.tsx");
+const builder = read("../src/components/learn/LessonBlockBuilder.tsx");
 const migration = read("../supabase/migrations/20261130110000_learn_curriculum_foundation.sql");
 const publicationMigration = read("../supabase/migrations/20261130120000_learn_published_content_snapshots.sql");
 const publicationAccessMigration = read("../supabase/migrations/20261130130000_learn_publication_access_hardening.sql");
@@ -21,6 +22,7 @@ assert.ok(page.includes("row.created_by === user?.id"), "Authors must not review
 assert.ok(page.includes('source_verification: "verified"'), "Only the admin workflow should verify unit sources");
 assert.ok(page.includes('status: "draft"'), "New content must begin as a draft");
 assert.ok(page.includes('schemaVersion: 2, format: "blocks", blocks:'), "Lesson authoring must use the structured V2 content contract");
+assert.ok(builder.includes("next.findIndex((option) => option.id === block.answerKey)") && builder.includes("const relabelled = next.map((option, i) => ({ ...option, id: LETTERS[i] }))"), "Removing or reordering answer options must preserve the selected correct option");
 assert.ok(migration.includes("Authors cannot review their own content"), "Database must enforce independent review");
 assert.ok(migration.includes("A teacher approval for the current version is required"), "Database must enforce approval before publishing");
 assert.ok(migration.includes("Only an administrator can verify a curriculum source"), "Database must enforce source verification permissions");
