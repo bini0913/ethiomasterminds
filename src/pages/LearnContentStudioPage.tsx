@@ -82,6 +82,8 @@ export default function LearnContentStudioPage() {
   const [reviewDecision, setReviewDecision] = useState<{ type: ContentType; row: ContentRow; decision: "approved" | "needs_revision" | "rejected" } | null>(null);
   const [reviewNote, setReviewNote] = useState("");
   const [savingReview, setSavingReview] = useState(false);
+  const [pendingAction, setPendingAction] = useState<{ kind: "revision" | "archive"; type: ContentType; row: ContentRow } | null>(null);
+  const [savingPendingAction, setSavingPendingAction] = useState(false);
   const [form, setForm] = useState<Record<string, string>>(blankForm("unit"));
 
   const load = useCallback(async () => {
@@ -197,28 +199,36 @@ export default function LearnContentStudioPage() {
     await load();
   };
 
-  const setStatus = async (type: ContentType, row: ContentRow, status: string) => {
+  const setStatus = async (type: ContentType, row: ContentRow, status: string): Promise<boolean> => {
     const db = supabase as any;
     const { data: updated, error: updateError } = await db.from(TABLES[type]).update({ status }).eq("id", row.id).eq("version", row.version).select("id").maybeSingle();
-    if (updateError) { toast.error(updateError.message); return; }
-    if (!updated) { toast.error("This item changed in another session. Refresh the Studio before changing its status."); return; }
+    if (updateError) { toast.error(updateError.message); return false; }
+    if (!updated) { toast.error("This item changed in another session. Refresh the Studio before changing its status."); return false; }
     toast.success(LABELS[type] + " moved to " + status.replace("_", " ") + ".");
     await load();
+    return true;
   };
 
-  const createRevision = async (type: ContentType, row: ContentRow) => {
-    if (!isAdmin) return;
-    const confirmed = window.confirm(
-      "Create a new draft version? Students will continue seeing the last published snapshot until this revision is reviewed and published."
-    );
-    if (!confirmed) return;
+  const createRevision = async (type: ContentType, row: ContentRow): Promise<boolean> => {
+    if (!isAdmin) return false;
     const db = supabase as any;
     const { data: revised, error: revisionError } = await db.from(TABLES[type]).update({ status: "draft" }).eq("id", row.id).eq("version", row.version).select("id").maybeSingle();
-    if (revisionError) { toast.error(revisionError.message); return; }
-    if (!revised) { toast.error("This item changed in another session. Refresh the Studio before creating a revision."); return; }
+    if (revisionError) { toast.error(revisionError.message); return false; }
+    if (!revised) { toast.error("This item changed in another session. Refresh the Studio before creating a revision."); return false; }
     toast.success("A new draft version is ready. The currently published version remains available to students.");
     await load();
     editItem(type, { ...row, status: "draft", version: row.version + 1 });
+    return true;
+  };
+
+  const confirmPendingAction = async () => {
+    if (!pendingAction || savingPendingAction) return;
+    setSavingPendingAction(true);
+    const succeeded = pendingAction.kind === "revision"
+      ? await createRevision(pendingAction.type, pendingAction.row)
+      : await setStatus(pendingAction.type, pendingAction.row, "archived");
+    setSavingPendingAction(false);
+    if (succeeded) setPendingAction(null);
   };
 
   const verifyUnitSource = async (row: ContentRow) => {
@@ -284,8 +294,8 @@ export default function LearnContentStudioPage() {
       {isAdmin && type === "unit" && row.status === "in_review" && currentApproval && row.source_verification !== "verified" && <p className="w-full text-xs text-amber-700">Verify the textbook source first. The teacher must then review the updated version.</p>}
       {isAdmin && row.status === "approved" && <Button size="sm" onClick={() => void setStatus(type, row, "published")}>Publish</Button>}
       {(row.status === "draft" || row.status === "in_review") && (isAdmin || row.created_by === user?.id) && <Button size="sm" variant="ghost" onClick={() => editItem(type, row)}>Edit draft</Button>}
-      {isAdmin && (row.status === "published" || row.status === "approved") && <Button size="sm" variant="outline" onClick={() => void createRevision(type, row)}>Create new version</Button>}
-      {isAdmin && row.status !== "archived" && <Button size="sm" variant="ghost" onClick={() => { if (window.confirm("Archive this item? It will no longer appear in the student-facing published curriculum, and its history will be retained.")) void setStatus(type, row, "archived"); }}>Archive</Button>}
+      {isAdmin && (row.status === "published" || row.status === "approved") && <Button size="sm" variant="outline" onClick={() => setPendingAction({ kind: "revision", type, row })}>Create new version</Button>}
+      {isAdmin && row.status !== "archived" && <Button size="sm" variant="ghost" onClick={() => setPendingAction({ kind: "archive", type, row })}>Archive</Button>}
     </div>;
   };
 
@@ -409,6 +419,28 @@ export default function LearnContentStudioPage() {
             <Button variant={reviewDecision.decision === "rejected" ? "destructive" : "default"} disabled={savingReview || (reviewDecision.decision !== "approved" && !reviewNote.trim())} onClick={() => void submitReview()}>
               {savingReview && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
               {reviewDecision.decision === "approved" ? "Confirm approval" : reviewDecision.decision === "needs_revision" ? "Send revision request" : "Confirm rejection"}
+            </Button>
+          </div>
+        </>}
+      </DialogContent>
+    </Dialog>
+    <Dialog open={Boolean(pendingAction)} onOpenChange={(open) => { if (!open && !savingPendingAction) setPendingAction(null); }}>
+      <DialogContent className="max-w-lg">
+        {pendingAction && <>
+          <DialogHeader>
+            <DialogTitle>{pendingAction.kind === "revision" ? "Create a new draft version?" : "Archive this content?"}</DialogTitle>
+            <DialogDescription>
+              {pendingAction.kind === "revision"
+                ? "A new draft will be created. Students will continue seeing the last published snapshot until this revision is reviewed and published."
+                : "This item will leave the current student-facing curriculum. Its existing publication and version history will be retained."}
+            </DialogDescription>
+          </DialogHeader>
+          <p className="text-sm font-medium">{LABELS[pendingAction.type]} · {pendingAction.row.title || pendingAction.row.name || pendingAction.row.code} · Version {pendingAction.row.version}</p>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="outline" disabled={savingPendingAction} onClick={() => setPendingAction(null)}>Cancel</Button>
+            <Button variant={pendingAction.kind === "archive" ? "destructive" : "default"} disabled={savingPendingAction} onClick={() => void confirmPendingAction()}>
+              {savingPendingAction && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+              {pendingAction.kind === "revision" ? "Create draft version" : "Archive content"}
             </Button>
           </div>
         </>}
