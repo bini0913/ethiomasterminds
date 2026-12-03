@@ -176,12 +176,12 @@ UPDATE public.learn_lessons SET status = 'in_review' WHERE id = 'b4000000-0000-4
 
 SELECT throws_ok(
   $$UPDATE public.learn_lessons SET status = 'approved' WHERE id = 'b4000000-0000-4000-8000-000000000001'$$,
-  '42501', 'new row violates row-level security policy for table "learn_lessons"',
+  'P0001', 'A teacher approval for the current version is required',
   'author teacher cannot directly approve their own lesson'
 );
 SELECT throws_ok(
   $$UPDATE public.learn_lessons SET status = 'published' WHERE id = 'b4000000-0000-4000-8000-000000000001'$$,
-  '42501', 'new row violates row-level security policy for table "learn_lessons"',
+  'P0001', 'Content must be approved before publishing',
   'author teacher cannot directly publish their own lesson'
 );
 
@@ -214,8 +214,8 @@ UPDATE public.learn_lessons SET status = 'published' WHERE id = 'b4000000-0000-4
 SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000004', true);
 SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000004","role":"authenticated"}', true);
 SELECT throws_ok(
-  $INSERT INTO public.learn_curricula (code, name, grade_levels, status)
-    VALUES ('student-forbidden', 'Student Forbidden', ARRAY[9], 'draft')$,
+  $$INSERT INTO public.learn_curricula (code, name, grade_levels, status)
+    VALUES ('student-forbidden', 'Student Forbidden', ARRAY[9], 'draft')$$,
   '42501', 'new row violates row-level security policy for table "learn_curricula"',
   'student cannot create curriculum content'
 );
