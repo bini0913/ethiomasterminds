@@ -6,6 +6,8 @@ const supabaseKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 const testPassword = process.env.CI_TEST_PASSWORD ?? "Local-Only-Test-Password-2026!";
 
 test.skip(!supabaseUrl || !supabaseKey, "Learn Content Studio browser tests require the isolated local Supabase CI environment.");
+// This workflow mutates shared CI fixtures; do not retry against partially-created content.
+test.describe.configure({ retries: 0 });
 
 type SignedInPage = { page: Page; client: SupabaseClient; close: () => Promise<void> };
 
@@ -83,7 +85,8 @@ async function publishAsAdmin(page: Page, tab: string, title: string) {
   await expect(card).toContainText("published");
 }
 
-test("Learn Content Studio completes the author-review-publish lifecycle with role and responsive checks", async ({ browser }) => {
+test("Learn Content Studio completes the author-review-publish lifecycle with role and responsive checks", async ({ browser }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "Run the shared-database content lifecycle once; responsive widths are tested inside this scenario.");
   test.setTimeout(240_000);
   const pageErrors: string[] = [];
   const admin = await signedInPage(browser, "ci-admin@masterminds.test");
