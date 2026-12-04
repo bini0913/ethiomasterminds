@@ -334,7 +334,7 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     // The student account is grade 9 with the Oromia curriculum and Mathematics selected.
     await student.page.setViewportSize({ width: 1440, height: 900 });
     await student.page.goto("/learn", { waitUntil: "domcontentloaded" });
-    await expect(student.page.getByRole("heading", { name: "Your subjects" })).toBeVisible();
+    await expect(student.page.locator("h1").filter({ hasText: "Your subjects" })).toBeVisible();
     await student.page.locator(".learn-subject-card").filter({ hasText: "Mathematics" }).click();
     await expect(student.page.getByRole("heading", { name: "Mathematics", exact: true })).toBeVisible();
     await student.page.locator(".learn-unit-card").filter({ hasText: "Learn QA Unit" }).click();
