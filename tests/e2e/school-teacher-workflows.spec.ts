@@ -94,6 +94,9 @@ test("School Teacher data and controls respect subject-only assignment boundarie
   test.setTimeout(120_000);
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") console.log("School Teacher browser console error", message.text());
+  });
   const { client, userId } = await authenticateAsSchoolTeacher(page);
   const { data: ownMemberships, error: ownMembershipError } = await client
     .from("school_memberships")
