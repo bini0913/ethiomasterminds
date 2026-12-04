@@ -218,7 +218,7 @@ export default function LearnPage() {
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex items-start gap-3">
           {(activeSubject || selectedUnit) && <Button variant="ghost" size="icon" onClick={selectedUnit ? () => setSearchParams({ subject: activeSubject || "" }) : backToSubjects} aria-label={selectedUnit ? "Back to units" : "Back to subjects"}><ArrowLeft className="h-5 w-5"/></Button>}
-          <div>
+          <div className="min-w-0">
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Master Minds · Learn</p>
             <h1 className="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">{selectedUnit ? selectedUnit.title : activeSubject ? formatSubject(activeSubject) : "Your subjects"}</h1>
             <p className="mt-1 text-sm text-muted-foreground">Grade {grade}{curriculum ? ` · ${curriculum === "oromia" ? "Oromia" : curriculum === "addis_ababa" ? "Addis Ababa" : curriculum}` : ""} curriculum</p>
@@ -277,7 +277,7 @@ export default function LearnPage() {
         </>
       ) : selectedUnit ? (
         <section className="space-y-5">
-          <div className="rounded-3xl border border-primary/15 bg-gradient-to-br from-primary/10 via-card to-card p-5 shadow-sm sm:p-7">
+          <div className="border-b border-border py-5 sm:py-7">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -295,7 +295,7 @@ export default function LearnPage() {
           </div>
 
           {selectedUnit.learning_objectives?.length > 0 && (
-            <section className="rounded-2xl border border-border bg-card p-5" aria-labelledby="learn-unit-objectives">
+            <section className="border-b border-border py-5" aria-labelledby="learn-unit-objectives">
               <h3 id="learn-unit-objectives" className="font-bold">What you will learn</h3>
               <ul className="mt-3 grid gap-3 sm:grid-cols-2">
                 {selectedUnit.learning_objectives.map((objective, index) => (
@@ -308,7 +308,7 @@ export default function LearnPage() {
             </section>
           )}
 
-          <div className="rounded-2xl border border-border bg-muted/40 p-5">
+          <div className="border-l-2 border-primary pl-4">
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Textbook / source reference</p>
             <p className="mt-1 text-sm font-semibold">{selectedUnit.source_title}</p>
             {selectedUnit.source_reference && <p className="mt-1 text-sm text-muted-foreground">{selectedUnit.source_reference}</p>}

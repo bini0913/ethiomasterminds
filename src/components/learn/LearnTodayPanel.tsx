@@ -60,7 +60,7 @@ export default function LearnTodayPanel() {
 
   const pct = Math.min(100, Math.round((today / dailyGoal) * 100));
 
-  return <section className="learn-today-panel grid gap-3 sm:grid-cols-[.9fr_1.2fr_1.5fr]" aria-label="Your daily learning progress">
+  return <section className="learn-today-panel grid gap-3 md:grid-cols-2 xl:grid-cols-[.9fr_1.2fr_1.5fr]" aria-label="Your daily learning progress">
     <div className="flex min-h-[104px] items-center gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
       <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full ${streak ? "bg-accent text-accent-foreground" : "bg-muted text-muted-foreground"}`}><Flame className="h-6 w-6" /></span>
       <div><p className="text-2xl font-extrabold tabular-nums">{streak}</p><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Day streak</p></div>
@@ -77,15 +77,15 @@ export default function LearnTodayPanel() {
       <div className="mt-3 flex items-center justify-between gap-2">
         <p className="text-xs leading-5 text-muted-foreground">{today >= dailyGoal ? "Daily goal reached — well done." : `${dailyGoal - today} more lesson${dailyGoal - today === 1 ? "" : "s"} to reach your goal`}</p>
         <div className="flex shrink-0 items-center gap-1">
-          <Button variant="ghost" size="icon" aria-label="Decrease daily lesson goal" disabled={dailyGoal <= MIN_DAILY_LESSON_GOAL} onClick={() => updateDailyGoal(dailyGoal - 1)} className="grid h-8 w-8 place-items-center rounded-full border border-border bg-background text-muted-foreground transition hover:border-primary hover:text-primary disabled:opacity-35"><Minus className="h-3.5 w-3.5" /></Button>
-          <Button variant="ghost" size="icon" aria-label="Increase daily lesson goal" disabled={dailyGoal >= MAX_DAILY_LESSON_GOAL} onClick={() => updateDailyGoal(dailyGoal + 1)} className="grid h-8 w-8 place-items-center rounded-full border border-border bg-background text-muted-foreground transition hover:border-primary hover:text-primary disabled:opacity-35"><Plus className="h-3.5 w-3.5" /></Button>
+          <Button variant="ghost" size="icon" aria-label="Decrease daily lesson goal" disabled={dailyGoal <= MIN_DAILY_LESSON_GOAL} onClick={() => updateDailyGoal(dailyGoal - 1)} className="grid h-11 w-11 place-items-center rounded-full border border-border bg-background text-muted-foreground transition hover:border-primary hover:text-primary disabled:opacity-35"><Minus className="h-3.5 w-3.5" /></Button>
+          <Button variant="ghost" size="icon" aria-label="Increase daily lesson goal" disabled={dailyGoal >= MAX_DAILY_LESSON_GOAL} onClick={() => updateDailyGoal(dailyGoal + 1)} className="grid h-11 w-11 place-items-center rounded-full border border-border bg-background text-muted-foreground transition hover:border-primary hover:text-primary disabled:opacity-35"><Plus className="h-3.5 w-3.5" /></Button>
         </div>
       </div>
       <p className="mt-1 text-[10px] text-muted-foreground">Personal goal · 1–10 lessons · saved on this device</p>
     </div>
 
-    <div className="flex min-h-[104px] items-center justify-between gap-3 rounded-2xl bg-primary p-4 text-primary-foreground shadow-sm">
-      <div className="min-w-0"><p className="text-xs font-bold uppercase tracking-wide opacity-80">{resume ? "Continue learning" : "Start learning"}</p><p className="truncate font-extrabold">{resume ? resume.title : "Pick a subject below"}</p></div>
+    <div className="md:col-span-2 xl:col-span-1 flex min-h-[104px] items-center justify-between gap-3 rounded-2xl bg-primary p-4 text-primary-foreground shadow-sm">
+      <div className="min-w-0"><p className="text-xs font-bold uppercase tracking-wide opacity-80">{resume ? "Continue learning" : "Start learning"}</p><p className="break-words font-extrabold leading-snug">{resume ? resume.title : "Pick a subject below"}</p></div>
       {resume && <Button variant="secondary" size="icon" className="h-12 w-12 shrink-0 rounded-full" aria-label="Continue lesson" onClick={() => navigate(`/learn/lesson/${resume.lessonId}`)}><Play className="h-5 w-5" /></Button>}
     </div>
   </section>;

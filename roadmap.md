@@ -9,6 +9,11 @@
 - [ ] Improve lesson selection, hints, feedback, exit/resume, and completion interactions using existing operations only.
 - [ ] Run Learn checks and verify available student screens; leave database and textbook content untouched.
 
+# Learn design-first phone and tablet polish
+- [ ] Refine Learn home, path previews, guidebooks and lesson action tray for narrow screens.
+- [ ] Improve Content Studio touch controls and add a live phone/tablet/desktop lesson preview.
+- [ ] Run existing Learn checks and verify layouts and preview interactions across device sizes.
+
 # Grades 9–12 workspace redesign
 - [ ] Inventory all secondary routes and reusable real-data features.
 - [ ] Implement scoped academic tokens and one responsive secondary application shell.

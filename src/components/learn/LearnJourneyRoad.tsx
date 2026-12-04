@@ -5,6 +5,8 @@ import { BookOpen, Check, ChevronDown, ChevronUp, Clock3, Crown, Loader2, LockKe
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetTrigger } from "@/components/ui/sheet";
 import { useUser } from "@/context/UserContext";
 import { db } from "@/integrations/untypedClient";
 
@@ -45,6 +47,7 @@ function NodeIcon({ node }: { node: RoadNode }) {
 }
 
 export default function LearnJourneyRoad({ topics }: { topics: Topic[] }) {
+  const mobile = useIsMobile();
   const { user } = useUser(); const navigate = useNavigate(); const reduceMotion = useReducedMotion();
   const [lessons, setLessons] = useState<Lesson[]>([]); const [progressRows, setProgressRows] = useState<LessonProgress[]>([]); const [attemptRows, setAttemptRows] = useState<QuestionAttempt[]>([]);
   const [loading, setLoading] = useState(true); const [loadError, setLoadError] = useState(false); const [reloadKey, setReloadKey] = useState(0); const [openKey, setOpenKey] = useState<string | null>(null); const [openTopic, setOpenTopic] = useState<string | null>(topics[0]?.id || null);
@@ -147,7 +150,7 @@ export default function LearnJourneyRoad({ topics }: { topics: Topic[] }) {
         <motion.div className="h-full rounded-full bg-primary" initial={false} animate={{ width: `${percent}%` }} transition={{ duration: reduceMotion ? 0 : .4 }} />
       </div>
     </header>
-    {nextNode && <section className="rounded-2xl border border-primary/20 bg-primary/5 p-4 shadow-sm xl:hidden" aria-label="Recommended next lesson">
+    {nextNode && <section className="border-b border-border py-4 xl:hidden" aria-label="Recommended next lesson">
       <div className="flex items-start gap-3">
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground"><BookOpen className="h-5 w-5" /></span>
         <div className="min-w-0 flex-1">
@@ -192,24 +195,31 @@ export default function LearnJourneyRoad({ topics }: { topics: Topic[] }) {
                     {section.nodes.map((node, index) => {
                       const isOpen = openKey === node.key;
                       return <li key={node.key} className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: `${nodeX(index) / ROAD_WIDTH * 100}%`, top: 72 + index * NODE_STEP }}>
-                        <Popover open={isOpen} onOpenChange={(open) => setOpenKey(open ? node.key : null)}>
-                          <PopoverTrigger asChild>
-                            <Button variant="ghost" aria-label={`${node.kind === "challenge" ? "Topic challenge" : node.lesson.title} — ${stateLabel[node.state]}`} className={`learn-path-node relative grid ${node.kind === "challenge" ? "h-[84px] w-[84px]" : "h-[72px] w-[72px]"} place-items-center rounded-full border-4 p-0 ${stateStyle[node.state]} ${node.state === "active" && !reduceMotion ? "learn-node-active" : ""}`}>
+                        {mobile ? <Sheet open={isOpen} onOpenChange={(open) => setOpenKey(open ? node.key : null)}><SheetTrigger asChild>
+                          <Button variant="ghost" aria-label={`${node.kind === "challenge" ? "Topic challenge" : node.lesson.title} — ${stateLabel[node.state]}`} className={`learn-path-node relative grid ${node.kind === "challenge" ? "h-[84px] w-[84px]" : "h-[72px] w-[72px]"} place-items-center rounded-full border-4 p-0 ${stateStyle[node.state]} ${node.state === "active" && !reduceMotion ? "learn-node-active" : ""}`}>
                               <NodeIcon node={node} />
                               {node.state === "active" && <span className="absolute -top-10 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md border border-primary/30 bg-card px-2 py-1 text-[10px] font-extrabold uppercase text-primary">Start here</span>}
                             </Button>
-                          </PopoverTrigger>
-                          <PopoverContent role="group" aria-label={`${node.lesson.title} details`} side="bottom" sideOffset={14} collisionPadding={16} className="w-[min(17rem,calc(100vw-5rem))] rounded-lg border-2 p-4">
-                            <div className="flex items-start justify-between gap-2">
+                        </SheetTrigger><SheetContent side="bottom" className="learn-node-sheet">
+                          <SheetHeader className="pr-12 text-left"><SheetTitle>{node.kind === "challenge" ? `${section.topic.title} · Topic challenge` : node.lesson.title}</SheetTitle><SheetDescription>{stateLabel[node.state]}</SheetDescription></SheetHeader>
+                          <p className="flex items-center gap-2 text-sm text-muted-foreground"><Clock3 />{node.kind === "challenge" ? `${node.questionCount} questions across this topic` : `${node.lesson.estimated_minutes || "Short"} ${node.lesson.estimated_minutes ? "min" : "lesson"} · ${node.questionCount} questions`}</p>
+                          {section.topic.source_reference && <p className="text-xs text-muted-foreground">{section.topic.source_reference}</p>}
+                          {node.state === "locked" ? <p className="flex gap-2 text-sm text-muted-foreground"><LockKeyhole className="h-4 w-4 shrink-0" />Complete this topic's lessons to unlock the challenge.</p> : <Button className="w-full font-bold" onClick={() => openNode(node)}>{node.kind === "challenge" ? "Start challenge" : ["completed", "mastered", "review"].includes(node.state) ? "Review lesson" : "Start lesson"}</Button>}
+                        </SheetContent></Sheet> : <Popover open={isOpen} onOpenChange={(open) => setOpenKey(open ? node.key : null)}><PopoverTrigger asChild>
+                          <Button variant="ghost" aria-label={`${node.kind === "challenge" ? "Topic challenge" : node.lesson.title} — ${stateLabel[node.state]}`} className={`learn-path-node relative grid ${node.kind === "challenge" ? "h-[84px] w-[84px]" : "h-[72px] w-[72px]"} place-items-center rounded-full border-4 p-0 ${stateStyle[node.state]} ${node.state === "active" && !reduceMotion ? "learn-node-active" : ""}`}>
+                              <NodeIcon node={node} />
+                              {node.state === "active" && <span className="absolute -top-10 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md border border-primary/30 bg-card px-2 py-1 text-[10px] font-extrabold uppercase text-primary">Start here</span>}
+                            </Button>
+                        </PopoverTrigger><PopoverContent role="group" aria-label={`${node.lesson.title} details`} side="bottom" sideOffset={14} collisionPadding={16} className="w-[min(17rem,calc(100vw-5rem))] rounded-lg border-2 p-4">
+                          <div className="flex items-start justify-between gap-2">
                               <div><p className="text-xs font-bold text-primary">{stateLabel[node.state]}</p><h4 className="mt-1 font-extrabold leading-snug">{node.kind === "challenge" ? `${section.topic.title} · Topic challenge` : node.lesson.title}</h4></div>
-                              <Button variant="ghost" size="icon" className="h-8 min-h-8 w-8 shrink-0" aria-label="Close details" onClick={() => setOpenKey(null)}><X /></Button>
+                              <Button variant="ghost" size="icon" className="h-11 min-h-11 w-11 shrink-0" aria-label="Close details" onClick={() => setOpenKey(null)}><X /></Button>
                             </div>
                             <p className="mt-3 flex items-center gap-2 text-xs text-muted-foreground"><Clock3 />{node.kind === "challenge" ? `${node.questionCount} questions across this topic` : `${node.lesson.estimated_minutes || "Short"} ${node.lesson.estimated_minutes ? "min" : "lesson"} · ${node.questionCount} questions`}</p>
                             {section.topic.source_reference && <p className="mt-2 text-xs text-muted-foreground">{section.topic.source_reference}</p>}
                             {node.state === "locked" ? <p className="mt-4 flex gap-2 text-sm text-muted-foreground"><LockKeyhole className="h-4 w-4 shrink-0" />Complete this topic's lessons to unlock the challenge.</p> : <Button className="mt-4 w-full font-bold" onClick={() => openNode(node)}>{node.kind === "challenge" ? "Start challenge" : ["completed", "mastered", "review"].includes(node.state) ? "Review lesson" : "Start lesson"}</Button>}
-                          </PopoverContent>
-                        </Popover>
-                        <span title={node.kind === "challenge" ? "Topic challenge" : node.lesson.title} className="pointer-events-none absolute left-1/2 top-full mt-3 w-40 max-w-[calc(100vw-3rem)] -translate-x-1/2 text-center text-xs font-semibold leading-4 text-muted-foreground line-clamp-2">{node.kind === "challenge" ? "Topic challenge" : node.lesson.title}</span>
+                        </PopoverContent></Popover>}
+                        <span title={node.kind === "challenge" ? "Topic challenge" : node.lesson.title} className="pointer-events-none absolute left-1/2 top-full mt-3 w-[min(10rem,42vw)] -translate-x-1/2 text-center text-xs font-semibold leading-4 text-muted-foreground line-clamp-2">{node.kind === "challenge" ? "Topic challenge" : node.lesson.title}</span>
                       </li>;
                     })}
                   </ol>
@@ -226,7 +236,7 @@ export default function LearnJourneyRoad({ topics }: { topics: Topic[] }) {
           <p className="text-sm text-muted-foreground">{nextNode.topic.title}</p>
           <Button className="w-full" onClick={() => openNode(nextNode)}>{nextNode.state === "review" ? <RotateCcw /> : <BookOpen />}{nextNode.state === "review" ? "Review topic" : "Continue learning"}</Button>
         </section>}
-        <section className="rounded-2xl border border-border bg-card p-4">
+        <section className="border-t border-border pt-5">
           <h3 className="text-xs font-extrabold uppercase tracking-wide text-muted-foreground">Road guide</h3>
           <ul className="mt-3 space-y-3 text-sm">
             <li className="flex items-center gap-3"><span className="grid h-8 w-8 place-items-center rounded-full border-2 border-primary bg-primary text-primary-foreground"><BookOpen className="h-4 w-4" /></span><span><strong>Up next</strong><span className="block text-xs text-muted-foreground">Your recommended lesson</span></span></li>

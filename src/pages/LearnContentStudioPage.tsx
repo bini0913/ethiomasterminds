@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import LessonBlockBuilder from "@/components/learn/LessonBlockBuilder";
+import LessonStudentPreview from "@/components/learn/LessonStudentPreview";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 type ContentType = "curriculum" | "unit" | "topic" | "lesson";
@@ -291,7 +292,7 @@ export default function LearnContentStudioPage() {
       {isTeacher && row.status === "draft" && row.created_by === user?.id && <Button size="sm" variant="outline" onClick={() => void setStatus(type, row, "in_review")}>Submit for review</Button>}
       {isAdmin && type === "unit" && (row.status === "draft" || row.status === "in_review") && row.source_verification !== "verified" && row.source_title && row.source_reference && <Button size="sm" variant="outline" onClick={() => void verifyUnitSource(row)}><ShieldCheck className="mr-1 h-4 w-4"/>Verify source</Button>}
       {isAdmin && row.status === "in_review" && currentApproval && (type !== "unit" || row.source_verification === "verified") && <Button size="sm" onClick={() => void setStatus(type, row, "approved")}>Mark approved</Button>}
-      {isAdmin && type === "unit" && row.status === "in_review" && currentApproval && row.source_verification !== "verified" && <p className="w-full text-xs text-amber-700">Verify the textbook source first. The teacher must then review the updated version.</p>}
+      {isAdmin && type === "unit" && row.status === "in_review" && currentApproval && row.source_verification !== "verified" && <p className="w-full text-xs text-warning">Verify the textbook source first. The teacher must then review the updated version.</p>}
       {isAdmin && row.status === "approved" && <Button size="sm" onClick={() => void setStatus(type, row, "published")}>Publish</Button>}
       {(row.status === "draft" || row.status === "in_review") && (isAdmin || row.created_by === user?.id) && <Button size="sm" variant="ghost" onClick={() => editItem(type, row)}>Edit draft</Button>}
       {isAdmin && (row.status === "published" || row.status === "approved") && <Button size="sm" variant="outline" onClick={() => setPendingAction({ kind: "revision", type, row })}>Create new version</Button>}
@@ -309,13 +310,13 @@ export default function LearnContentStudioPage() {
 
   if (loading) return <div className="flex min-h-[55vh] items-center justify-center gap-3 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin"/>Loading Content Studio…</div>;
 
-  return <div className="mx-auto max-w-7xl space-y-6 pb-10">
+  return <div className="learn-content-studio mx-auto min-w-0 max-w-7xl space-y-6 pb-10">
     <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-      <div><p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Master Minds · Learn</p><h1 className="mt-1 text-3xl font-extrabold tracking-tight">Content Studio</h1><p className="mt-2 max-w-2xl text-sm text-muted-foreground">Create curriculum content, review it carefully and publish only approved, source-grounded learning material.</p></div>
+      <div><p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Master Minds · Learn</p><h1 className="mt-1 text-2xl font-extrabold sm:text-3xl">Content Studio</h1><p className="mt-2 max-w-2xl text-sm text-muted-foreground">Create curriculum content, review it carefully and publish only approved, source-grounded learning material.</p></div>
       <div className="flex items-center gap-2"><Badge variant="outline">{isAdmin ? "Administrator" : "Teacher workspace"}</Badge><Button variant="outline" onClick={() => void load()}><RefreshCw className="mr-2 h-4 w-4"/>Refresh</Button></div>
     </header>
     {error && <Card className="border-destructive/40"><CardContent className="p-4 text-sm text-destructive">{error}</CardContent></Card>}
-    <nav className="flex gap-2 overflow-x-auto pb-1" aria-label="Content Studio sections">
+    <nav className="learn-studio-tabs flex gap-2 overflow-x-auto pb-2" aria-label="Content Studio sections">
       {tabs.filter((item) => item.id !== "curricula" || isAdmin).filter((item) => item.id !== "history" || isAdmin || revisions.length > 0).map((item) => <Button key={item.id} size="sm" variant={tab === item.id ? "default" : "outline"} onClick={() => { setTab(item.id); if (item.id in TYPE_BY_TAB) resetEditor(TYPE_BY_TAB[item.id as keyof typeof TYPE_BY_TAB]); }}>{item.label}</Button>)}
     </nav>
 
@@ -338,7 +339,7 @@ export default function LearnContentStudioPage() {
     </>}
 
     {(["curricula", "units", "topics", "lessons"] as const).includes(tab as any) && <>
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(340px,0.85fr)]">
+      <div className="learn-studio-workspace grid items-start gap-5 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
         <Card><CardHeader><CardTitle>{LABELS[TYPE_BY_TAB[tab as keyof typeof TYPE_BY_TAB]]} library</CardTitle><CardDescription>Only content allowed by your account permissions appears here.</CardDescription></CardHeader><CardContent className="space-y-3">
           {itemsFor(TYPE_BY_TAB[tab as keyof typeof TYPE_BY_TAB]).map((row) => <div key={row.id} className="rounded-xl border p-3">
             <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-semibold">{row.title || row.name || row.code}</p><p className="mt-1 text-xs text-muted-foreground">Version {row.version} · {row.status.replace("_", " ")}</p>{row.source_verification && <p className="mt-1 text-xs text-muted-foreground">Source: {row.source_verification}</p>}{latestReviewNoteFor(TYPE_BY_TAB[tab as keyof typeof TYPE_BY_TAB], row) && <p className="mt-2 max-w-2xl rounded-lg bg-muted/60 p-2 text-xs text-muted-foreground">Latest review: {latestReviewNoteFor(TYPE_BY_TAB[tab as keyof typeof TYPE_BY_TAB], row)}</p>}</div><StatusPill status={row.status} /></div>
@@ -348,8 +349,8 @@ export default function LearnContentStudioPage() {
           </div>)}
           {itemsFor(TYPE_BY_TAB[tab as keyof typeof TYPE_BY_TAB]).length === 0 && <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">No {tab} are available yet.</p>}
         </CardContent></Card>
-        <Card><CardHeader><CardTitle>{editingId ? "Edit draft" : "Create " + LABELS[editorType].toLowerCase()}</CardTitle><CardDescription>{editorType === "curriculum" ? "Curricula are created and governed by administrators." : "Save as a draft first. You can submit it for independent review when it is ready."}</CardDescription></CardHeader><CardContent>
-          {editorType === "curriculum" && !isAdmin ? <p className="text-sm text-muted-foreground">Only administrators can create or edit curriculum records.</p> : <form className="space-y-3" onSubmit={save}>
+        <Card className="learn-studio-editor order-first min-w-0 xl:order-last"><CardHeader><CardTitle>{editingId ? "Edit draft" : "Create " + LABELS[editorType].toLowerCase()}</CardTitle><CardDescription>{editorType === "curriculum" ? "Curricula are created and governed by administrators." : "Save as a draft first. You can submit it for independent review when it is ready."}</CardDescription></CardHeader><CardContent>
+          {editorType === "curriculum" && !isAdmin ? <p className="text-sm text-muted-foreground">Only administrators can create or edit curriculum records.</p> : <form className="space-y-5" onSubmit={save}>
             {editorType === "curriculum" && <>
               <Field label="Curriculum code"><Input required value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="ethiopia_national"/></Field>
               <Field label="Curriculum name"><Input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Ethiopian National Curriculum"/></Field>
@@ -382,10 +383,11 @@ export default function LearnContentStudioPage() {
               <div className="grid grid-cols-2 gap-3"><Field label="Sequence"><Input type="number" min="1" required value={form.sequence_number} onChange={(e) => setForm({ ...form, sequence_number: e.target.value })}/></Field><Field label="Estimated minutes"><Input type="number" min="1" max="240" value={form.estimated_minutes} onChange={(e) => setForm({ ...form, estimated_minutes: e.target.value })}/></Field></div>
               <Field label="Learning objectives (one per line)"><Textarea value={form.learning_objectives} onChange={(e) => setForm({ ...form, learning_objectives: e.target.value })}/></Field>
               <Field label="Textbook / source reference"><Input required value={form.source_reference} onChange={(e) => setForm({ ...form, source_reference: e.target.value })}/></Field>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-y border-border py-3"><p className="text-sm font-bold">Lesson workspace</p><LessonStudentPreview value={form.body} title={form.title} sourceReference={form.source_reference} /></div>
               <LessonBlockBuilder value={form.body} onChange={(body) => setForm({ ...form, body })} />
               <p className="text-xs text-muted-foreground">Use heading, paragraph, markdown, example, formula, image, callout, divider and question blocks. Answer keys and explanations are withheld from students until an answer is submitted. Existing Markdown lessons remain readable.</p>
             </>}
-            <div className="flex flex-wrap gap-2 pt-2"><Button type="submit" disabled={saving}>{saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Plus className="mr-2 h-4 w-4"/>}{editingId ? "Save draft" : "Create draft"}</Button><Button type="button" variant="outline" onClick={() => resetEditor(editorType)}>Clear</Button></div>
+            <div className="learn-studio-save flex flex-wrap gap-2 border-t border-border bg-card pt-4"><Button type="submit" disabled={saving}>{saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Plus className="mr-2 h-4 w-4"/>}{editingId ? "Save draft" : "Create draft"}</Button><Button type="button" variant="outline" onClick={() => resetEditor(editorType)}>Clear</Button></div>
           </form>}
         </CardContent></Card>
       </div>

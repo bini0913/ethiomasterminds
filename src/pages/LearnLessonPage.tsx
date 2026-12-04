@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-import { CheckCircle2, Lightbulb, Loader2, Sigma, X, XCircle, Trophy, Target, Flame, ArrowLeft, BookOpen, Swords, Layers, ListChecks } from "lucide-react";
+import { CheckCircle2, Lightbulb, Loader2, X, XCircle, Trophy, Target, Flame, ArrowLeft, BookOpen, Swords, Layers, ListChecks } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -11,6 +9,7 @@ import { useUser } from "@/context/UserContext";
 import { db } from "@/integrations/untypedClient";
 import { getUserTier } from "@/lib/getUserTier";
 import { getAcademicProfile, resolveAcademicGrade } from "@/lib/academicProfile";
+import LessonReadingBlock from "@/components/learn/LessonReadingBlock";
 
 type Lesson = { id: string; topic_id: string; title: string; sequence_number: number; learning_objectives: string[]; estimated_minutes: number | null; content: Record<string, any>; source_reference: string; version: number };
 type Block = Record<string, any> & { type: string };
@@ -38,6 +37,17 @@ export default function LearnLessonPage() {
   const [returnPath, setReturnPath] = useState("/learn");
   const contentRef = useRef<HTMLDivElement>(null);
   const busyRef = useRef(false);
+  const feedbackRef = useRef<HTMLDivElement>(null);
+  const [feedbackHeight, setFeedbackHeight] = useState(100);
+  useEffect(() => {
+    const tray = feedbackRef.current;
+    if (!tray) return;
+    const update = () => setFeedbackHeight(tray.getBoundingClientRect().height);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(tray);
+    return () => observer.disconnect();
+  });
   const [step, setStep] = useState(0);
   const [choices, setChoices] = useState<Record<string,string>>({});
   const [done, setDone] = useState(false);
@@ -198,14 +208,6 @@ export default function LearnLessonPage() {
   const goNext=()=>{ if(saving || busyRef.current) return; if(step<visible.length-1) void move(step+1); else if(challengeMode) setDone(true); else void finish(); };
 
   const renderBlock=({block,index,key}:{block:Block;index:number;key:string})=>{
-    if(block.type==="markdown")return <div className="prose prose-slate dark:prose-invert max-w-none text-lg"><ReactMarkdown remarkPlugins={[remarkGfm]}>{String(block.body||"")}</ReactMarkdown></div>;
-    if(block.type==="heading")return <h2 className="text-3xl font-extrabold tracking-tight">{block.text}</h2>;
-    if(block.type==="paragraph")return <p className="max-w-[68ch] text-lg leading-8">{block.text}</p>;
-    if(block.type==="example")return <div className="rounded-2xl border border-primary/25 bg-primary/5 p-5 sm:p-6"><p className="mb-3 flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-primary"><ListChecks className="h-4 w-4"/>{block.title||"Worked example"}</p><div className="prose prose-slate dark:prose-invert max-w-none"><ReactMarkdown remarkPlugins={[remarkGfm]}>{String(block.text||"")}</ReactMarkdown></div></div>;
-    if(block.type==="image")return <figure className="space-y-2"><img src={String(block.url||"")} alt={String(block.alt||"")} className="mx-auto max-h-96 max-w-full rounded-2xl border object-contain"/>{block.caption&&<figcaption className="text-center text-sm text-muted-foreground">{block.caption}</figcaption>}</figure>;
-    if(block.type==="formula")return <figure className="learn-formula rounded-2xl border border-border bg-muted/50 p-5 sm:p-6"><figcaption className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-muted-foreground"><Sigma className="h-4 w-4"/>Formula</figcaption><p className="mt-4 overflow-x-auto py-2 text-center font-serif text-2xl tracking-wide sm:text-3xl">{block.text}</p>{block.description&&<p className="mt-3 border-t border-border pt-3 text-center text-sm text-muted-foreground">{block.description}</p>}</figure>;
-    if(block.type==="callout")return <aside className="flex gap-3 rounded-2xl border-l-4 border-warning bg-warning/10 p-5 text-base leading-7"><Lightbulb className="mt-1 h-5 w-5 shrink-0 text-warning"/><div><p className="text-xs font-extrabold uppercase tracking-wider">Key idea</p><p className="mt-1">{block.text}</p></div></aside>;
-    if(block.type==="divider")return <hr className="border-border"/>;
     if(block.type==="question"){
       const r=results[key];
       return <div className="space-y-5">
@@ -225,7 +227,7 @@ export default function LearnLessonPage() {
         {block.hint&&!r&&<div><Button variant="ghost" onClick={()=>setHintOpen(!hintOpen)} aria-expanded={hintOpen}><Lightbulb />{hintOpen?"Hide hint":"Show hint"}</Button>{hintOpen&&<p className="mt-2 border-l-2 border-primary pl-4 text-sm leading-6 text-muted-foreground">{block.hint}</p>}</div>}
       </div>;
     }
-    return <p className="text-sm text-muted-foreground">This lesson block is not supported yet.</p>;
+    return <LessonReadingBlock block={block} />;
   };
 
   if(challengeMode&&!challengeStarted&&!done){
@@ -265,7 +267,7 @@ export default function LearnLessonPage() {
     </div>;
   }
 
-  return <div className="learn-lesson-shell mx-auto flex min-h-screen max-w-3xl flex-col px-4 pb-80 sm:px-6">
+  return <div className="learn-lesson-shell mx-auto flex min-h-[100svh] max-w-3xl flex-col px-4 sm:px-6" style={{ paddingBottom: feedbackHeight + 24 }}>
     <header className="learn-lesson-header sticky top-0 z-20 -mx-3 flex items-center gap-3 border-b border-border/70 bg-background/90 px-3 py-3 backdrop-blur-xl sm:-mx-4 sm:px-4">
       <Button variant="ghost" size="icon" aria-label="Close lesson" onClick={()=>setExitOpen(true)}><X /></Button>
       <div className="h-4 flex-1 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Lesson progress" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
@@ -283,7 +285,7 @@ export default function LearnLessonPage() {
       {active?.sourceReference&&<p className="mt-10 border-t border-border pt-4 text-xs text-muted-foreground">Source: {active.sourceReference}</p>}
     </div>
 
-    <div className={`learn-lesson-feedback fixed inset-x-0 bottom-0 z-30 border-t border-border/80 shadow-[0_-12px_32px_hsl(var(--foreground)/.08)] transition-colors ${result?(result.is_correct?"border-success/30 bg-background":"border-destructive/30 bg-background"):"border-border bg-background"} backdrop-blur`}>
+    <div ref={feedbackRef} className={`learn-lesson-feedback fixed inset-x-0 bottom-0 z-30 border-t border-border/80 shadow-[0_-12px_32px_hsl(var(--foreground)/.08)] transition-colors ${result?(result.is_correct?"border-success/30 bg-background":"border-destructive/30 bg-background"):"border-border bg-background"} backdrop-blur`}>
       <div className="mx-auto max-w-2xl px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <AnimatePresence>
           {result&&<motion.div initial={reduceMotion ? false : {y:30,opacity:0}} animate={{y:0,opacity:1}} exit={reduceMotion ? undefined : {y:30,opacity:0}} role="status" aria-live="polite" className="mb-3 flex max-h-[30dvh] gap-3 overflow-y-auto">
@@ -293,7 +295,7 @@ export default function LearnLessonPage() {
               {result.explanation&&<p className="mt-1 text-sm leading-6">{result.explanation}</p>}</div>
           </motion.div>}
         </AnimatePresence>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           {result&&!result.is_correct&&!challengeMode&&<Button variant="outline" size="lg" className="flex-1 font-extrabold uppercase" onClick={()=>resetQuestion(active?.key || "")}>Try again</Button>}
           {step>0&&!result&&<Button variant="ghost" size="icon" aria-label="Previous card" disabled={saving} onClick={()=>void move(step-1)}><ArrowLeft /></Button>}
           {isQuestion&&!result

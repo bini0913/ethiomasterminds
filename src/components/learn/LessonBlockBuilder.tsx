@@ -76,7 +76,7 @@ export default function LessonBlockBuilder({ value, onChange }: Props) {
     </div>;
   }
 
-  return <div className="learn-block-builder space-y-3">
+  return <div className="learn-block-builder min-w-0 space-y-4">
     <div className="flex items-center justify-between gap-2">
       <div><Label>Lesson content</Label><p className="text-xs text-muted-foreground">{blocks.length} block{blocks.length === 1 ? "" : "s"} · {blocks.filter((b) => b.type === "question").length} question{blocks.filter((b) => b.type === "question").length === 1 ? "" : "s"}</p></div>
       <Button type="button" size="sm" variant="ghost" onClick={() => setRawMode(true)}><Braces />JSON</Button>
@@ -85,13 +85,13 @@ export default function LessonBlockBuilder({ value, onChange }: Props) {
     <ol className="space-y-3">
       {blocks.map((block, index) => {
         const info = meta(block.type); const Icon = info?.icon || FileCode2;
-        return <li key={index} className="rounded-xl border border-border bg-card p-3">
-          <div className="mb-2 flex items-center gap-2">
+        return <li key={index} className="rounded-lg border border-border bg-card p-3 sm:p-4">
+          <div className="learn-block-toolbar mb-3 flex flex-wrap items-center gap-2 border-b border-border pb-3">
             <span className="grid h-7 w-7 place-items-center rounded-lg bg-primary/10 text-primary"><Icon className="h-4 w-4" aria-hidden="true" /></span>
-            <p className="flex-1 text-sm font-semibold">{index + 1}. {info?.label || block.type}</p>
-            <Button type="button" size="icon" variant="ghost" className="h-8 w-8" aria-label="Move block up" disabled={index === 0} onClick={() => move(index, -1)}><ArrowUp /></Button>
-            <Button type="button" size="icon" variant="ghost" className="h-8 w-8" aria-label="Move block down" disabled={index === blocks.length - 1} onClick={() => move(index, 1)}><ArrowDown /></Button>
-            <Button type="button" size="icon" variant="ghost" className="h-8 w-8 text-destructive" aria-label="Delete block" onClick={() => remove(index)}><Trash2 /></Button>
+            <p className="min-w-0 flex-1 text-sm font-semibold">{index + 1}. {info?.label || block.type}</p>
+            <Button type="button" size="icon" variant="ghost" className="h-11 w-11 shrink-0" title="Move block up" aria-label="Move block up" disabled={index === 0} onClick={() => move(index, -1)}><ArrowUp /></Button>
+            <Button type="button" size="icon" variant="ghost" className="h-11 w-11 shrink-0" title="Move block down" aria-label="Move block down" disabled={index === blocks.length - 1} onClick={() => move(index, 1)}><ArrowDown /></Button>
+            <Button type="button" size="icon" variant="ghost" className="h-11 w-11 shrink-0 text-destructive" title="Delete block" aria-label="Delete block" onClick={() => remove(index)}><Trash2 /></Button>
           </div>
           <BlockFields block={block} onPatch={(patch) => update(index, patch)} />
         </li>;
@@ -99,7 +99,7 @@ export default function LessonBlockBuilder({ value, onChange }: Props) {
     </ol>
     <div className="rounded-xl border border-dashed border-border p-3">
       <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><Plus className="h-3.5 w-3.5" />Add a block</p>
-      <div className="flex flex-wrap gap-2">{BLOCK_TYPES.map((item) => <Button key={item.type} type="button" size="sm" variant="outline" onClick={() => add(item.type)}><item.icon />{item.label}</Button>)}</div>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{BLOCK_TYPES.map((item) => <Button key={item.type} type="button" size="sm" variant="outline" className="h-auto min-h-11 justify-start whitespace-normal py-2 text-left" onClick={() => add(item.type)}><item.icon />{item.label}</Button>)}</div>
     </div>
   </div>;
 }
@@ -134,10 +134,10 @@ function BlockFields({ block, onPatch }: { block: Block; onPatch: (patch: Partia
         <fieldset className="space-y-2">
           <legend className="text-xs text-muted-foreground">Answer options — select the correct one</legend>
           {options.map((option, i) => <div key={i} className="flex items-center gap-2">
-            <input type="radio" className="h-4 w-4 accent-primary" name={`answer-${groupId}`} aria-label={`Mark option ${LETTERS[i]} correct`} checked={block.answerKey === option.id} onChange={() => onPatch({ answerKey: option.id })} />
-            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-border text-xs font-bold">{LETTERS[i]}</span>
+            <label className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-border"><input type="radio" className="h-5 w-5 accent-primary" name={`answer-${groupId}`} aria-label={`Mark option ${LETTERS[i]} correct`} checked={block.answerKey === option.id} onChange={() => onPatch({ answerKey: option.id })} /><span className="sr-only">Correct answer {LETTERS[i]}</span></label>
+            <span className="hidden h-7 w-7 shrink-0 sm:grid place-items-center rounded-full border border-border text-xs font-bold">{LETTERS[i]}</span>
             <Input value={option.text} onChange={(e) => setOptions(options.map((o, j) => (j === i ? { ...o, text: e.target.value } : o)))} aria-label={`Option ${LETTERS[i]}`} />
-            <Button type="button" size="icon" variant="ghost" className="h-8 w-8" aria-label={`Remove option ${LETTERS[i]}`} disabled={options.length <= 2} onClick={() => setOptions(options.filter((_, j) => j !== i))}><Trash2 /></Button>
+            <Button type="button" size="icon" variant="ghost" className="h-11 w-11 shrink-0" aria-label={`Remove option ${LETTERS[i]}`} disabled={options.length <= 2} onClick={() => setOptions(options.filter((_, j) => j !== i))}><Trash2 /></Button>
           </div>)}
           {options.length < 4 && <Button type="button" size="sm" variant="ghost" onClick={() => setOptions([...options, { id: LETTERS[options.length], text: "" }])}><Plus />Add option</Button>}
         </fieldset>
