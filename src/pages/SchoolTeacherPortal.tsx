@@ -189,8 +189,35 @@ export default function SchoolTeacherPortal() {
       db.from("book_uploads").select("book_id,moderation_note,status,school_review_status,updated_at").eq("uploader_id", user?.id || "").eq("school_id", schoolId),
         db.from("school_staff_evaluations").select("id,evaluation_type,rating,period_start,period_end,notes,created_at").eq("school_id", schoolId).eq("target_membership_id", activeMembership.id).order("created_at", { ascending: false }).limit(50),
       ]);
-      const error = [assignmentsRes, sectionsRes, subjectsRes, termsRes, categoriesRes, membersRes, assessmentsRes, marksRes, homeworkRes, sessionsRes, behaviorRes, behaviorFollowupsRes, quizzesRes, booksRes, tasksRes, conversationsRes, bookUploadsRes].find((result) => result.error)?.error;
+      const requiredResults = [
+        ["teacher assignments", assignmentsRes],
+        ["sections", sectionsRes],
+        ["subjects", subjectsRes],
+        ["terms", termsRes],
+        ["assessment categories", categoriesRes],
+        ["student memberships", membersRes],
+        ["assessments", assessmentsRes],
+        ["student marks", marksRes],
+        ["homework", homeworkRes],
+        ["attendance sessions", sessionsRes],
+        ["behavior reports", behaviorRes],
+        ["behavior follow-ups", behaviorFollowupsRes],
+        ["quizzes", quizzesRes],
+        ["library books", booksRes],
+        ["staff tasks", tasksRes],
+        ["conversations", conversationsRes],
+        ["book uploads", bookUploadsRes],
+      ] as const;
+      const failedResults = requiredResults.filter(([, result]) => result.error);
+      const error = failedResults[0]?.[1].error;
       if (error) {
+        console.error("[SchoolTeacherPortal] Required workspace queries failed:", failedResults.map(([name, result]) => ({
+          query: name,
+          code: result.error?.code ?? null,
+          message: result.error?.message ?? "Unknown query error",
+          details: result.error?.details ?? null,
+          hint: result.error?.hint ?? null,
+        })));
         toast.error(error.message || "Teacher workspace could not be loaded.");
         setLoadError("Some school records could not be loaded. Try again.");
         return;
