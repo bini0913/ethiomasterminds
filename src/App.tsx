@@ -348,7 +348,6 @@ const App = () => (
             <CurrencyProvider>
               <AchievementsProvider>
                 <QuizProvider>
-                  <RoomProvider>
                     <AIHelperProvider>
                       <FriendsProvider>
                         <ChatProvider>
@@ -357,6 +356,7 @@ const App = () => (
                           <Sonner />
                           <TactileFeedback />
                           <BrowserRouter>
+                            <RoomProvider>
                             <AppChrome>
                             <Suspense fallback={
                               <div className="min-h-screen flex items-center justify-center bg-background">
@@ -501,12 +501,12 @@ const App = () => (
                             <NotificationRouteHandler />
                             <SocialRealtimeNotifications />
                             <AIHelper />
+                            </RoomProvider>
                           </BrowserRouter>
                           </TooltipProvider>
                         </ChatProvider>
                       </FriendsProvider>
                     </AIHelperProvider>
-                  </RoomProvider>
                 </QuizProvider>
               </AchievementsProvider>
             </CurrencyProvider>
