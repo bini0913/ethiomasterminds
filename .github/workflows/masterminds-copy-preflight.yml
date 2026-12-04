@@ -57,12 +57,26 @@ jobs:
               SELECT count(*) FROM information_schema.tables
               WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
             ),
-            'applied_migrations', (
-              SELECT count(*) FROM supabase_migrations.schema_migrations
-            ),
-            'auth_users', (SELECT count(*) FROM auth.users),
-            'storage_buckets', (SELECT count(*) FROM storage.buckets),
-            'storage_objects', (SELECT count(*) FROM storage.objects)
+            'migration_ledger_present', to_regclass('supabase_migrations.schema_migrations') IS NOT NULL,
+            'applied_migrations', CASE
+              WHEN to_regclass('supabase_migrations.schema_migrations') IS NULL THEN NULL
+              ELSE (SELECT count(*) FROM supabase_migrations.schema_migrations)
+            END,
+            'auth_users_table_present', to_regclass('auth.users') IS NOT NULL,
+            'auth_users', CASE
+              WHEN to_regclass('auth.users') IS NULL THEN NULL
+              ELSE (SELECT count(*) FROM auth.users)
+            END,
+            'storage_buckets_table_present', to_regclass('storage.buckets') IS NOT NULL,
+            'storage_buckets', CASE
+              WHEN to_regclass('storage.buckets') IS NULL THEN NULL
+              ELSE (SELECT count(*) FROM storage.buckets)
+            END,
+            'storage_objects_table_present', to_regclass('storage.objects') IS NOT NULL,
+            'storage_objects', CASE
+              WHEN to_regclass('storage.objects') IS NULL THEN NULL
+              ELSE (SELECT count(*) FROM storage.objects)
+            END
           );
           SQL
 
