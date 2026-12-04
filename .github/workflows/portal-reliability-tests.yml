@@ -234,19 +234,25 @@ jobs:
         shell: bash
         run: |
           python3 - <<'PY'
-          import os
+          import socket
           from pathlib import Path
+
+          def available_host_port():
+              with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+                  sock.bind(("0.0.0.0", 0))
+                  return sock.getsockname()[1]
 
           config = Path("supabase/config.toml")
           contents = config.read_text()
           if "[db]" in contents:
               raise SystemExit("Unexpected existing [db] section; refusing to overwrite database configuration.")
-          run_id = int(os.environ["GITHUB_RUN_ID"])
-          db_port = 40000 + (run_id % 10000)
-          shadow_port = 50000 + (run_id % 10000)
+          db_port = available_host_port()
+          shadow_port = available_host_port()
+          while shadow_port == db_port:
+              shadow_port = available_host_port()
           contents += f"\n[db]\nport = {db_port}\nshadow_port = {shadow_port}\n"
           config.write_text(contents)
-          print(f"Using isolated Supabase database ports {db_port} and {shadow_port}.")
+          print(f"Using available Supabase database ports {db_port} and {shadow_port}.")
           PY
 
       - name: Start isolated local Supabase
