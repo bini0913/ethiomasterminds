@@ -1,0 +1,102 @@
+name: Masterminds copy migration preflight
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_read_only:
+        description: "Confirm this run is read-only and will not change either project"
+        required: true
+        type: choice
+        options:
+          - "yes"
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    if: ${{ inputs.confirm_read_only == 'yes' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SOURCE_DB_URL: ${{ secrets.MASTERMINDS_SOURCE_DB_URL }}
+      DESTINATION_DB_URL: ${{ secrets.MASTERMINDS_COPY_DB_URL }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Validate private connection secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$SOURCE_DB_URL" || {
+            echo "::error::Missing MASTERMINDS_SOURCE_DB_URL repository secret."
+            exit 1
+          }
+          test -n "$DESTINATION_DB_URL" || {
+            echo "::error::Missing MASTERMINDS_COPY_DB_URL repository secret."
+            exit 1
+          }
+          echo "Both database connection secrets are present. Values are not printed."
+
+      - name: Read-only source and destination inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p migration-preflight
+          cat > migration-preflight/inventory.sql <<'SQL'
+          SELECT jsonb_build_object(
+            'database', current_database(),
+            'server_version', current_setting('server_version'),
+            'public_tables', (
+              SELECT count(*) FROM information_schema.tables
+              WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
+            ),
+            'applied_migrations', (
+              SELECT count(*) FROM supabase_migrations.schema_migrations
+            ),
+            'auth_users', (SELECT count(*) FROM auth.users),
+            'storage_buckets', (SELECT count(*) FROM storage.buckets),
+            'storage_objects', (SELECT count(*) FROM storage.objects)
+          );
+          SQL
+
+          psql "$SOURCE_DB_URL" -X -v ON_ERROR_STOP=1 -At \
+            -f migration-preflight/inventory.sql \
+            > migration-preflight/source-inventory.json
+          psql "$DESTINATION_DB_URL" -X -v ON_ERROR_STOP=1 -At \
+            -f migration-preflight/inventory.sql \
+            > migration-preflight/destination-inventory.json
+
+          echo "Source inventory:"
+          cat migration-preflight/source-inventory.json
+          echo "Destination inventory:"
+          cat migration-preflight/destination-inventory.json
+
+      - name: Capture source schema snapshot (no data, no restore)
+        shell: bash
+        run: |
+          set -euo pipefail
+          pg_dump "$SOURCE_DB_URL" \
+            --schema-only \
+            --no-owner \
+            --no-privileges \
+            --schema=public \
+            --schema=storage \
+            --file=migration-preflight/source-schema.sql
+          sha256sum migration-preflight/source-schema.sql \
+            > migration-preflight/source-schema.sha256
+          echo "Captured a schema-only snapshot. No SQL was applied to either project."
+
+      - name: Upload private migration-preflight artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: masterminds-copy-readonly-preflight
+          path: migration-preflight/
+          if-no-files-found: error
+          retention-days: 3
