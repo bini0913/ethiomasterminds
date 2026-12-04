@@ -211,13 +211,13 @@ export default function SchoolTeacherPortal() {
       const failedResults = requiredResults.filter(([, result]) => result.error);
       const error = failedResults[0]?.[1].error;
       if (error) {
-        console.error("[SchoolTeacherPortal] Required workspace queries failed:", failedResults.map(([name, result]) => ({
+        console.error("[SchoolTeacherPortal] Required workspace queries failed:", JSON.stringify(failedResults.map(([name, result]) => ({
           query: name,
           code: result.error?.code ?? null,
           message: result.error?.message ?? "Unknown query error",
           details: result.error?.details ?? null,
           hint: result.error?.hint ?? null,
-        })));
+        }))));
         toast.error(error.message || "Teacher workspace could not be loaded.");
         setLoadError("Some school records could not be loaded. Try again.");
         return;
