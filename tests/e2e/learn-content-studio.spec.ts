@@ -78,6 +78,19 @@ async function requestRevisionAsTeacher(page: Page, title: string) {
   await expect(page.getByText("The review queue is clear.")).toBeVisible();
 }
 
+async function rejectAsTeacher(page: Page, title: string) {
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Content Studio" })).toBeVisible();
+  await page.getByRole("button", { name: "Review queue", exact: true }).click();
+  const card = page.locator("div.rounded-xl.border.p-4").filter({ hasText: title }).first();
+  await expect(card).toBeVisible();
+  await card.getByRole("button", { name: "Reject", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Reject this submission" })).toBeVisible();
+  await page.getByLabel("Explain what needs attention (required)").fill("The source alignment is insufficient. Rework this submission before it is reviewed again.");
+  await page.getByRole("button", { name: "Confirm rejection", exact: true }).click();
+  await expect(page.getByText("The review queue is clear.")).toBeVisible();
+}
+
 async function publishAsAdmin(page: Page, tab: string, title: string) {
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Content Studio" })).toBeVisible();
@@ -175,6 +188,27 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     await submitForReview(admin.page, "Learn QA Topic");
     await reviewAsTeacher(reviewer.page, "Learn QA Topic");
     await publishAsAdmin(admin.page, "Topics", "Learn QA Topic");
+
+    console.log("LEARN_STUDIO_QA: rejection and resubmission");
+    // A rejected submission returns to an editable draft and must pass independent review again.
+    await admin.page.getByRole("button", { name: "Topics", exact: true }).click();
+    await admin.page.getByLabel("Parent unit").selectOption({ label: "Learn QA Unit · Grade 9" });
+    await admin.page.getByLabel("Topic title").fill("Learn QA Rejection Topic");
+    await admin.page.getByLabel("Sequence").fill("2");
+    await admin.page.getByLabel("Textbook / source reference").fill("Pages 4–5");
+    await admin.page.getByRole("button", { name: "Create draft", exact: true }).click();
+    await submitForReview(admin.page, "Learn QA Rejection Topic");
+    await rejectAsTeacher(reviewer.page, "Learn QA Rejection Topic");
+    await admin.page.getByRole("button", { name: "Refresh", exact: true }).click();
+    const rejectedDraft = contentCard(admin.page, "Learn QA Rejection Topic");
+    await expect(rejectedDraft).toContainText("draft");
+    await expect(rejectedDraft).toContainText("The source alignment is insufficient");
+    await rejectedDraft.getByRole("button", { name: "Edit draft", exact: true }).click();
+    await admin.page.getByLabel("Topic title").fill("Learn QA Resubmitted Topic");
+    await admin.page.getByRole("button", { name: "Save draft", exact: true }).click();
+    await submitForReview(admin.page, "Learn QA Resubmitted Topic");
+    await reviewAsTeacher(reviewer.page, "Learn QA Resubmitted Topic");
+    await publishAsAdmin(admin.page, "Topics", "Learn QA Resubmitted Topic");
 
     console.log("LEARN_STUDIO_QA: lesson authoring");
     // A teacher authors a real structured lesson. The author cannot review their own submission.
