@@ -328,6 +328,104 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
       ).toBe(true);
     }
 
+
+    console.log("LEARN_STUDENT_QA: published student journey");
+    // Exercise the real student route using only the curriculum and lesson published above.
+    // The student account is grade 9 with the Oromia curriculum and Mathematics selected.
+    await student.page.setViewportSize({ width: 1440, height: 900 });
+    await student.page.goto("/learn", { waitUntil: "domcontentloaded" });
+    await expect(student.page.getByRole("heading", { name: "Your subjects" })).toBeVisible();
+    await student.page.locator(".learn-subject-card").filter({ hasText: "Mathematics" }).click();
+    await expect(student.page.getByRole("heading", { name: "Mathematics", exact: true })).toBeVisible();
+    await student.page.locator(".learn-unit-card").filter({ hasText: "Learn QA Unit" }).click();
+    await expect(student.page.getByRole("heading", { name: "Learn QA Unit", exact: true })).toBeVisible();
+    await expect(student.page.getByRole("button", { name: /Learn QA Topic/ })).toBeVisible();
+
+    // Verify the challenge is locked until the lesson is completed.
+    const challengeNode = student.page.getByRole("button", { name: /Topic challenge — Locked/ });
+    await expect(challengeNode).toBeVisible();
+
+    // Check the learning road at phone, tablet and desktop widths before entering the lesson.
+    for (const viewport of [
+      { name: "phone", width: 390, height: 844 },
+      { name: "tablet", width: 768, height: 1024 },
+      { name: "desktop", width: 1440, height: 900 },
+    ]) {
+      await student.page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await expect(student.page.getByRole("button", { name: /Learn QA Lesson v2 —/ })).toBeVisible();
+      await expect.poll(
+        () => student.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+        { message: `${viewport.name} student learning road should not overflow the viewport` },
+      ).toBe(true);
+    }
+
+    // Open the lesson, advance once, leave, and confirm that the next visit resumes at the saved block.
+    await student.page.getByRole("button", { name: /Learn QA Lesson v2 —/ }).click();
+    const lessonStart = student.page.getByRole("button", { name: "Start lesson", exact: true });
+    await expect(lessonStart).toBeVisible();
+    await lessonStart.click();
+    await expect(student.page.getByText("Revised main idea", { exact: true })).toBeVisible();
+    await student.page.getByRole("button", { name: "Continue", exact: true }).click();
+    await expect(student.page.getByRole("heading", { name: "Which answer is correct?" })).toBeVisible();
+    await student.page.getByRole("button", { name: "Close lesson" }).click();
+    await expect(student.page.getByRole("heading", { name: "Leave this lesson?" })).toBeVisible();
+    await student.page.getByRole("button", { name: "Leave lesson", exact: true }).click();
+    await expect(student.page.getByRole("heading", { name: "Learn QA Unit", exact: true })).toBeVisible();
+
+    // Reopen the same node: saved progress should resume at the unanswered question, not the first block.
+    await student.page.getByRole("button", { name: /Learn QA Lesson v2 —/ }).click();
+    await student.page.getByRole("button", { name: "Start lesson", exact: true }).click();
+    await expect(student.page.getByRole("heading", { name: "Which answer is correct?" })).toBeVisible();
+    await student.page.getByRole("radio", { name: /Correct answer/ }).click();
+    await student.page.getByRole("button", { name: "Check", exact: true }).click();
+    await expect(student.page.getByText("Excellent!", { exact: true })).toBeVisible();
+    await student.page.getByRole("button", { name: "Finish lesson", exact: true }).click();
+    await expect(student.page.getByRole("heading", { name: "Lesson complete!", exact: true })).toBeVisible();
+    await student.page.getByRole("button", { name: "Back to learning road", exact: true }).click();
+    await expect(student.page.getByRole("heading", { name: "Learn QA Unit", exact: true })).toBeVisible();
+
+    // The challenge becomes available only after every lesson in this topic is complete.
+    await student.page.getByRole("button", { name: /Topic challenge — Available/ }).click();
+    await student.page.getByRole("button", { name: "Start challenge", exact: true }).click();
+    await expect(student.page.getByRole("heading", { name: "Which answer is correct?" })).toBeVisible();
+    await student.page.getByRole("radio", { name: /Correct answer/ }).click();
+    await student.page.getByRole("button", { name: "Check", exact: true }).click();
+    await expect(student.page.getByText("Excellent!", { exact: true })).toBeVisible();
+    await student.page.getByRole("button", { name: "See results", exact: true }).click();
+    await expect(student.page.getByRole("heading", { name: "Boss Challenge finished", exact: true })).toBeVisible();
+
+    // Confirm the server persisted completion and kept challenge evidence separate from lesson evidence.
+    const savedProgress = await student.client
+      .from("learn_student_lesson_progress")
+      .select("completed,current_block,lesson_version")
+      .eq("lesson_id", (await student.client.from("learn_published_lessons").select("id").eq("title", "Learn QA Lesson v2").single()).data!.id)
+      .eq("completed", true);
+    expect(savedProgress.error).toBeNull();
+    expect(savedProgress.data?.length).toBeGreaterThan(0);
+    const challengeAttempts = await student.client
+      .from("learn_student_lesson_attempts")
+      .select("attempt_context,is_correct")
+      .eq("attempt_context", "challenge");
+    expect(challengeAttempts.error).toBeNull();
+    expect(challengeAttempts.data?.length).toBeGreaterThan(0);
+
+    console.log("LEARN_STUDENT_QA: student responsive widths");
+    for (const viewport of [
+      { name: "small phone", width: 360, height: 800 },
+      { name: "phone", width: 390, height: 844 },
+      { name: "tablet", width: 768, height: 1024 },
+      { name: "small desktop", width: 1024, height: 900 },
+      { name: "desktop", width: 1280, height: 900 },
+      { name: "wide desktop", width: 1440, height: 1000 },
+    ]) {
+      await student.page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await expect(student.page.getByRole("heading", { name: "Boss Challenge finished", exact: true })).toBeVisible();
+      await expect.poll(
+        () => student.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+        { message: `${viewport.name} student completion screen should not overflow the viewport` },
+      ).toBe(true);
+    }
+
     expect(pageErrors, "Content Studio must not produce browser runtime errors across its role workflows").toEqual([]);
   } finally {
     await Promise.all([admin.close(), author.close(), reviewer.close(), student.close()]);
