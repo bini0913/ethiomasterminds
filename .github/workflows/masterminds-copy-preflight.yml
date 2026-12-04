@@ -49,32 +49,28 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p migration-preflight
+          cat > migration-preflight/inventory.sql <<'SQL'
+          SELECT jsonb_build_object(
+            'database', current_database(),
+            'server_version', current_setting('server_version'),
+            'public_tables', (
+              SELECT count(*) FROM information_schema.tables
+              WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
+            ),
+            'applied_migrations', (
+              SELECT count(*) FROM supabase_migrations.schema_migrations
+            ),
+            'auth_users', (SELECT count(*) FROM auth.users),
+            'storage_buckets', (SELECT count(*) FROM storage.buckets),
+            'storage_objects', (SELECT count(*) FROM storage.objects)
+          );
+          SQL
 
-          inventory_sql='
-            SELECT jsonb_build_object(
-              ''database'', current_database(),
-              ''server_version'', current_setting(''server_version''),
-              ''public_tables'', (
-                SELECT count(*) FROM information_schema.tables
-                WHERE table_schema = ''public'' AND table_type = ''BASE TABLE''
-              ),
-              ''applied_migrations'', (
-                SELECT count(*) FROM supabase_migrations.schema_migrations
-              ),
-              ''auth_users'', (
-                SELECT count(*) FROM auth.users
-              ),
-              ''storage_buckets'', (
-                SELECT count(*) FROM storage.buckets
-              ),
-              ''storage_objects'', (
-                SELECT count(*) FROM storage.objects
-              )
-            );'
-
-          psql "$SOURCE_DB_URL" -X -v ON_ERROR_STOP=1 -Atc "$inventory_sql" \
+          psql "$SOURCE_DB_URL" -X -v ON_ERROR_STOP=1 -At \
+            -f migration-preflight/inventory.sql \
             > migration-preflight/source-inventory.json
-          psql "$DESTINATION_DB_URL" -X -v ON_ERROR_STOP=1 -Atc "$inventory_sql" \
+          psql "$DESTINATION_DB_URL" -X -v ON_ERROR_STOP=1 -At \
+            -f migration-preflight/inventory.sql \
             > migration-preflight/destination-inventory.json
 
           echo "Source inventory:"
