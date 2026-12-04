@@ -744,7 +744,7 @@ for (const email of divisionDirectorNotificationRoles) {
     await page.goto('/school/admin', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading').first()).toBeVisible({ timeout: 25_000 });
     if ((page.viewportSize()?.width ?? 1440) < 1024) {
-      await page.getByRole('button', { name: 'Open navigation' }).click();
+      await page.getByRole('button', { name: /Open (?:administration )?navigation/ }).click();
     }
     await page.getByRole('button', { name: 'Notifications', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Send division notification' })).toBeVisible();
