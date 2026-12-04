@@ -4,8 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useUser } from './UserContext';
 import { toast } from 'sonner';
 import { useCommunityTerms } from '@/context/CommunityTermsContext';
-
-let cleanupUnavailable = false;
+import { useLocation } from 'react-router-dom';
 
 export interface Room {
   id: string;
@@ -43,25 +42,14 @@ const RoomContext = createContext<RoomContextType | undefined>(undefined);
 export const RoomProvider = ({ children }: { children: ReactNode }) => {
   const { user } = useUser();
   const { runWithCommunityTerms } = useCommunityTerms();
+  const location = useLocation();
+  const isRoomRoute = location.pathname === '/multiplayer' || location.pathname === '/lobby';
   const [rooms, setRooms] = useState<Room[]>([]);
   const [currentRoom, setCurrentRoom] = useState<Room | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const cleanupExpiredRooms = useCallback(async () => {
-    if (cleanupUnavailable) return;
-    try {
-      const { error } = await db.rpc('cleanup_expired_multiplayer_rooms' as any);
-      // The cleanup function is optional maintenance; stop calling it once the backend reports it missing.
-      if (error) cleanupUnavailable = true;
-    } catch (error) {
-      // Expiry cleanup is maintenance-only and must never interrupt room discovery.
-      console.warn('Room cleanup request failed:', error);
-    }
-  }, []);
-
   const fetchRooms = useCallback(async () => {
     try {
-      await cleanupExpiredRooms();
       const { data, error } = await db
         .from('multiplayer_rooms')
         .select('id, name, host_id, max_players, subject, difficulty, question_count, game_mode, status, created_at, current_question, started_at, finished_at, has_password')
@@ -110,23 +98,45 @@ export const RoomProvider = ({ children }: { children: ReactNode }) => {
     } finally {
       setLoading(false);
     }
-  }, [cleanupExpiredRooms]);
+  }, []);
 
   useEffect(() => {
+    // The room directory is only needed on multiplayer and lobby screens.
+    // Keep its database reads and Realtime subscriptions off every other app route.
+    if (!user?.id || !isRoomRoute) {
+      setRooms([]);
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
     void fetchRooms();
-    const cleanupInterval = window.setInterval(() => void cleanupExpiredRooms(), 60000);
+
+    // Coalesce bursts of room/player changes into one directory refresh.
+    let refreshTimer: number | undefined;
+    const scheduleRefresh = () => {
+      if (refreshTimer !== undefined) window.clearTimeout(refreshTimer);
+      refreshTimer = window.setTimeout(() => {
+        refreshTimer = undefined;
+        void fetchRooms();
+      }, 250);
+    };
+
     const channel = supabase
       .channel('rooms-realtime')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'multiplayer_rooms' }, () => void fetchRooms())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'room_players' }, () => void fetchRooms())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'multiplayer_rooms' }, scheduleRefresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'room_players' }, scheduleRefresh)
       .subscribe((status) => {
-        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') console.error('Rooms realtime:', status);
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          console.error('Rooms realtime:', status);
+        }
       });
+
     return () => {
-      window.clearInterval(cleanupInterval);
-      supabase.removeChannel(channel);
+      if (refreshTimer !== undefined) window.clearTimeout(refreshTimer);
+      void supabase.removeChannel(channel);
     };
-  }, [fetchRooms, cleanupExpiredRooms]);
+  }, [fetchRooms, isRoomRoute, user?.id]);
 
   const createRoom = async (name: string, settings: Room['gameSettings'], maxPlayers: number, password?: string): Promise<Room | null> => {
     if (!user?.id) return null;
