@@ -123,6 +123,9 @@ jobs:
       - name: Verify School Teacher Part 11 integration and responsive QA contracts
         run: npm run check:school-teacher-part11
 
+      - name: Verify School Teacher Part 12 identity security contracts
+        run: npm run check:school-teacher-part12
+
       - name: Verify Vice Director Part 1 coordination workspace contracts
         run: npm run check:vice-director-part1
 
@@ -301,6 +304,9 @@ jobs:
 
       - name: Test Learn Content Studio lifecycle in isolation
         run: npx playwright test tests/e2e/learn-content-studio.spec.ts --project=desktop-chromium --workers=1
+
+      - name: Test School Teacher responsive and identity-scoped workflows
+        run: npx playwright test tests/e2e/school-teacher-workflows.spec.ts --project=desktop-chromium --project=mobile-chromium
 
       - name: Diagnose Supabase Auth failure
         if: failure() && env.DB_URL != ''

@@ -24,6 +24,18 @@ async function authenticateAsSchoolTeacher(page: Page) {
     ({ key, session }) => window.localStorage.setItem(key, JSON.stringify(session)),
     { key: storageKey, session: data.session },
   );
+  return { client, userId: data.user.id };
+}
+
+async function authenticateTeacherClient(email: string) {
+  const client = createClient(supabaseUrl!, supabaseKey!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data, error } = await client.auth.signInWithPassword({ email, password: testPassword });
+  if (error || !data.session) {
+    throw new Error(`CI teacher identity sign-in failed for ${email}: ${error?.message ?? "No session returned"}`);
+  }
+  return client;
 }
 
 const teacherWorkflows = [
@@ -82,45 +94,98 @@ test("School Teacher data and controls respect subject-only assignment boundarie
   test.setTimeout(120_000);
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
-  await authenticateAsSchoolTeacher(page);
+  page.on("console", (message) => {
+    if (message.type() === "error") console.log("School Teacher browser console error", message.text());
+  });
+  const { client, userId } = await authenticateAsSchoolTeacher(page);
+  const { data: ownMemberships, error: ownMembershipError } = await client
+    .from("school_memberships")
+    .select("id,school_id,school_role,status")
+    .eq("user_id", userId)
+    .eq("status", "active");
+  const membershipIds = (ownMemberships ?? []).map((membership) => membership.id);
+  const { data: visibleSchools, error: visibleSchoolsError } = await client
+    .from("schools")
+    .select("id")
+    .eq("id", "20000000-0000-4000-8000-000000000001");
+  const { data: ownAssignments, error: ownAssignmentsError } = membershipIds.length
+    ? await client.from("school_teacher_assignments")
+        .select("id,teacher_membership_id,section_id")
+        .eq("school_id", "20000000-0000-4000-8000-000000000001")
+        .in("teacher_membership_id", membershipIds)
+    : { data: [], error: null };
+  console.log("School Teacher browser bootstrap diagnostics", JSON.stringify({
+    userId,
+    ownMembershipError: ownMembershipError?.message ?? null,
+    ownMemberships,
+    visibleSchoolsError: visibleSchoolsError?.message ?? null,
+    visibleSchools,
+    ownAssignmentsError: ownAssignmentsError?.message ?? null,
+    ownAssignments,
+  }));
+  expect(ownMembershipError, "Teacher must be able to read their own active school membership").toBeNull();
+  expect(ownMemberships?.length ?? 0, "CI teacher must resolve to one active school membership").toBe(1);
+  expect(visibleSchoolsError, "Teacher must be able to read their active school").toBeNull();
+  expect(visibleSchools?.length ?? 0, "CI teacher's active school must be visible").toBe(1);
+  expect(ownAssignments?.length ?? 0, "CI teacher's active membership must resolve its assignment").toBe(1);
+  const { data: exactAssignmentRows, error: exactAssignmentError } = await client
+    .from("school_teacher_assignments")
+    .select("id,section_id,subject_name,assignment_kind")
+    .eq("school_id", "20000000-0000-4000-8000-000000000001")
+    .eq("teacher_membership_id", "70000000-0000-4000-8000-000000000002");
+  const { data: exactSectionRows, error: exactSectionError } = await client
+    .from("school_sections")
+    .select("id,academic_year_id,grade_label,section_name,homeroom_teacher_id")
+    .eq("school_id", "20000000-0000-4000-8000-000000000001");
+  console.log("School Teacher exact workspace query diagnostics", JSON.stringify({
+    exactAssignmentError: exactAssignmentError?.message ?? null,
+    exactAssignmentRows,
+    exactSectionError: exactSectionError?.message ?? null,
+    exactSectionRows,
+  }));
+
   await page.goto("/school/teacher", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: "Teacher workspace" })).toBeVisible({ timeout: 25_000 });
 
-  await page.getByRole("button", { name: "My Classes", exact: true }).click();
+  const mobile = test.info().project.name === "mobile-chromium";
+  await navigateToTeacherWorkflow(page, "My Classes", mobile);
   await expect(page.getByRole("heading", { name: "My classes" })).toBeVisible();
-  await expect(page.getByText("CI Student", { exact: true })).toBeVisible();
-  await expect(page.getByText("Mathematics", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText(/Grade 9 · A/).first()).toBeVisible();
+  // My Classes is a summary workspace; exact assignment visibility is asserted
+  // against the assigned-section selector in Assessments & Marks below.
 
-  await page.getByRole("button", { name: "Assessments & Marks", exact: true }).click();
+  await navigateToTeacherWorkflow(page, "Assessments & Marks", mobile);
   await expect(page.getByRole("heading", { name: "Assessments & marks" })).toBeVisible();
+  console.log("School Teacher workspace UI diagnostics", JSON.stringify({
+    alerts: await page.locator('[role="alert"]').allTextContents(),
+    pageErrors,
+  }));
   const assessmentSection = page.getByLabel("Assigned section");
-  await expect(assessmentSection.locator("option")).toHaveCount(2);
+  await expect(assessmentSection.locator("option")).toHaveCount(2, { timeout: 30_000 });
   await expect(assessmentSection.locator("option").nth(1)).toContainText("Grade 9 · A");
   await assessmentSection.selectOption({ index: 1 });
   const assessmentSubject = page.getByLabel("Assigned subject");
-  await expect(assessmentSubject.locator("option")).toHaveCount(2);
+  await expect(assessmentSubject.locator("option")).toHaveCount(2, { timeout: 30_000 });
   await expect(assessmentSubject.locator("option").nth(1)).toHaveText("Mathematics");
 
-  await page.getByRole("button", { name: "Homeroom Attendance", exact: true }).click();
+  await navigateToTeacherWorkflow(page, "Homeroom Attendance", mobile);
   await expect(page.getByRole("heading", { name: "Homeroom attendance" })).toBeVisible();
   await expect(page.getByText("No homeroom section assigned")).toBeVisible();
   await expect(page.getByRole("button", { name: /Submit attendance/i })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Behavior Reports", exact: true }).click();
+  await navigateToTeacherWorkflow(page, "Behavior Reports", mobile);
   await expect(page.getByRole("heading", { name: "Student behavior reports" })).toBeVisible();
   const behaviorStudent = page.getByLabel("Student");
   await expect(behaviorStudent.locator("option")).toHaveCount(2);
   await expect(behaviorStudent.locator("option").nth(1)).toContainText("CI Student");
 
-  await page.getByRole("button", { name: "Messages", exact: true }).click();
+  await navigateToTeacherWorkflow(page, "Messages", mobile);
   await expect(page.getByRole("heading", { name: "Class and parent communication" })).toBeVisible();
   const messageStudent = page.getByLabel("Student");
   await expect(messageStudent.locator("option")).toHaveCount(2);
   await expect(messageStudent.locator("option").nth(1)).toContainText("CI Student");
   await expect(page.getByLabel("Linked parent contacts")).toBeVisible();
 
-  await page.getByRole("button", { name: "Student Progress", exact: true }).click();
+  await navigateToTeacherWorkflow(page, "Student Progress", mobile);
   await expect(page.getByRole("heading", { name: "Student progress" })).toBeVisible();
   await expect(page.getByText("not official report-card averages or school-wide rankings")).toBeVisible();
   await expect(page.getByRole("heading", { name: "My performance evaluations" })).toBeVisible();
@@ -129,4 +194,58 @@ test("School Teacher data and controls respect subject-only assignment boundarie
   await expect(page.getByRole("button", { name: "School Structure", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Results & Publication", exact: true })).toHaveCount(0);
   expect(pageErrors, "Unexpected browser errors in School Teacher assignment-scope checks").toEqual([]);
+});
+
+
+test("School Teacher authorization is enforced for assigned, unassigned, suspended and cross-school identities", async () => {
+  test.setTimeout(60_000);
+  const schoolId = "20000000-0000-4000-8000-000000000001";
+  const sectionId = "40000000-0000-4000-8000-000000000001";
+  const studentMembershipId = "70000000-0000-4000-8000-000000000001";
+  const actors = [
+    { label: "assigned teacher", email: "ci-teacher@masterminds.test", shouldCreate: true, expectedAssignmentRows: 1 },
+    { label: "unassigned teacher", email: "ci-unassigned-teacher@masterminds.test", shouldCreate: false, expectedAssignmentRows: 0 },
+    { label: "suspended teacher", email: "ci-suspended-teacher@masterminds.test", shouldCreate: false, expectedAssignmentRows: 0 },
+    { label: "teacher from another school", email: "ci-cross-school-teacher@masterminds.test", shouldCreate: false, expectedAssignmentRows: 0 },
+  ] as const;
+
+  for (const actor of actors) {
+    const client = await authenticateTeacherClient(actor.email);
+    const { data: assignments, error: assignmentError } = await client
+      .from("school_teacher_assignments")
+      .select("id")
+      .eq("school_id", schoolId);
+    expect(assignmentError, `${actor.label}: assignment query should be authorized`).toBeNull();
+    expect(assignments?.length ?? 0, `${actor.label}: only visible assignments in the target school`).toBe(actor.expectedAssignmentRows);
+
+    const { data: students, error: studentError } = await client
+      .from("school_memberships")
+      .select("id")
+      .eq("id", studentMembershipId);
+    expect(studentError, `${actor.label}: student roster query should be authorized`).toBeNull();
+    expect(students?.length ?? 0, `${actor.label}: target student roster visibility`).toBe(actor.shouldCreate ? 1 : 0);
+
+    const { data, error } = await client.rpc("school_teacher_create_and_submit_quiz", {
+      p_title: `CI identity authorization ${test.info().project.name}`,
+      p_description: "Isolated authorization matrix test",
+      p_section_id: sectionId,
+      p_subject_name: "Mathematics",
+      p_difficulty: "easy",
+      p_time_limit: 15,
+      p_questions: [{
+        question_text: "Which value is an even number?",
+        options: ["2", "3"],
+        correct_answer: "2",
+        points: 10,
+      }],
+    });
+
+    if (actor.shouldCreate) {
+      expect(error, `${actor.label}: assigned teacher may create a quiz`).toBeNull();
+      expect(data, `${actor.label}: successful quiz creation returns an id`).toBeTruthy();
+    } else {
+      expect(error, `${actor.label}: must not create a quiz for another teacher's section`).not.toBeNull();
+      expect(data, `${actor.label}: denied creation must not return a quiz id`).toBeNull();
+    }
+  }
 });

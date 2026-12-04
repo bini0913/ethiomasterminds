@@ -15,6 +15,9 @@ declare
   v_elementary_membership uuid := '70000000-0000-4000-8000-000000000011';
   v_middle_membership uuid := '70000000-0000-4000-8000-000000000012';
   v_high_membership uuid := '70000000-0000-4000-8000-000000000013';
+  v_unassigned_membership uuid := '70000000-0000-4000-8000-000000000014';
+  v_suspended_membership uuid := '70000000-0000-4000-8000-000000000015';
+  v_cross_school_membership uuid := '70000000-0000-4000-8000-000000000016';
   v_school_id uuid := '20000000-0000-4000-8000-000000000001';
   v_network_id uuid;
   v_year_id uuid := '30000000-0000-4000-8000-000000000001';
@@ -22,6 +25,9 @@ declare
   v_term_id uuid := '50000000-0000-4000-8000-000000000001';
   v_subject_id uuid := '60000000-0000-4000-8000-000000000001';
   v_fee_id uuid := '80000000-0000-4000-8000-000000000001';
+  v_other_school_id uuid := '20000000-0000-4000-8000-000000000002';
+  v_other_year_id uuid := '30000000-0000-4000-8000-000000000002';
+  v_other_section_id uuid := '40000000-0000-4000-8000-000000000002';
 begin
   for v_user in
     select *
@@ -38,7 +44,10 @@ begin
       ('00000000-0000-4000-8000-000000000010'::uuid, 'ci-kg-director@masterminds.test', 'ci_kg_director', 'CI KG Director', 30, null, null, 'teacher'::public.app_role),
       ('00000000-0000-4000-8000-000000000011'::uuid, 'ci-elementary-director@masterminds.test', 'ci_elementary_director', 'CI Elementary Director', 30, null, null, 'teacher'::public.app_role),
       ('00000000-0000-4000-8000-000000000012'::uuid, 'ci-middle-director@masterminds.test', 'ci_middle_director', 'CI Middle School Director', 30, null, null, 'teacher'::public.app_role),
-      ('00000000-0000-4000-8000-000000000013'::uuid, 'ci-high-school-director@masterminds.test', 'ci_high_school_director', 'CI High School Director', 30, null, null, 'teacher'::public.app_role)
+      ('00000000-0000-4000-8000-000000000013'::uuid, 'ci-high-school-director@masterminds.test', 'ci_high_school_director', 'CI High School Director', 30, null, null, 'teacher'::public.app_role),
+      ('00000000-0000-4000-8000-000000000014'::uuid, 'ci-unassigned-teacher@masterminds.test', 'ci_unassigned_teacher', 'CI Unassigned Teacher', 25, null, null, 'teacher'::public.app_role),
+      ('00000000-0000-4000-8000-000000000015'::uuid, 'ci-suspended-teacher@masterminds.test', 'ci_suspended_teacher', 'CI Suspended Teacher', 25, null, null, 'teacher'::public.app_role),
+      ('00000000-0000-4000-8000-000000000016'::uuid, 'ci-cross-school-teacher@masterminds.test', 'ci_cross_school_teacher', 'CI Cross School Teacher', 25, null, null, 'teacher'::public.app_role)
     ) as users(id,email,username,display_name,age,grade,guardian_email,role)
   loop
     perform set_config('request.jwt.claim.role', 'service_role', true);
@@ -158,6 +167,10 @@ begin
   values (v_school_id, 'Master Minds CI Test School', 'CITEST01', 'active', '00000000-0000-4000-8000-000000000004', v_network_id)
   on conflict (id) do nothing;
 
+  insert into public.schools(id, name, school_code, status, created_by, network_id)
+  values (v_other_school_id, 'Master Minds CI Other School', 'CITEST02', 'active', '00000000-0000-4000-8000-000000000004', v_network_id)
+  on conflict (id) do nothing;
+
   insert into public.school_academic_years(id, school_id, name, starts_on, ends_on, is_current)
   values (v_year_id, v_school_id, '2026 CI Academic Year', date '2026-01-01', date '2026-12-31', true)
   on conflict (id) do nothing;
@@ -172,7 +185,10 @@ begin
     (v_kg_membership, v_school_id, '00000000-0000-4000-8000-000000000010', 'teacher', 'active', 30, 'ci_kg_director', '00000000-0000-4000-8000-000000000004'),
     (v_elementary_membership, v_school_id, '00000000-0000-4000-8000-000000000011', 'teacher', 'active', 30, 'ci_elementary_director', '00000000-0000-4000-8000-000000000004'),
     (v_middle_membership, v_school_id, '00000000-0000-4000-8000-000000000012', 'teacher', 'active', 30, 'ci_middle_director', '00000000-0000-4000-8000-000000000004'),
-    (v_high_membership, v_school_id, '00000000-0000-4000-8000-000000000013', 'teacher', 'active', 30, 'ci_high_school_director', '00000000-0000-4000-8000-000000000004')
+    (v_high_membership, v_school_id, '00000000-0000-4000-8000-000000000013', 'teacher', 'active', 30, 'ci_high_school_director', '00000000-0000-4000-8000-000000000004'),
+    (v_unassigned_membership, v_school_id, '00000000-0000-4000-8000-000000000014', 'teacher', 'active', 25, 'ci_unassigned_teacher', '00000000-0000-4000-8000-000000000004'),
+    (v_suspended_membership, v_school_id, '00000000-0000-4000-8000-000000000015', 'teacher', 'active', 25, 'ci_suspended_teacher', '00000000-0000-4000-8000-000000000004'),
+    (v_cross_school_membership, v_other_school_id, '00000000-0000-4000-8000-000000000016', 'teacher', 'active', 25, 'ci_cross_school_teacher', '00000000-0000-4000-8000-000000000004')
   on conflict (id) do nothing;
 
   insert into public.school_sections(id, school_id, academic_year_id, grade_label, section_name)
@@ -181,6 +197,18 @@ begin
 
   insert into public.school_memberships(id, school_id, user_id, school_role, status, grade_label, age_at_enrollment, section_id, student_number, school_username, created_by)
   values (v_student_membership, v_school_id, '00000000-0000-4000-8000-000000000001', 'student', 'active', 'Grade 9', 16, v_section_id, 9001, 'ci_student', '00000000-0000-4000-8000-000000000004')
+  on conflict (id) do nothing;
+
+  insert into public.school_academic_years(id, school_id, name, starts_on, ends_on, is_current)
+  values (v_other_year_id, v_other_school_id, '2026 CI Other Academic Year', date '2026-01-01', date '2026-12-31', true)
+  on conflict (id) do nothing;
+
+  insert into public.school_sections(id, school_id, academic_year_id, grade_label, section_name)
+  values (v_other_section_id, v_other_school_id, v_other_year_id, 'Grade 9', 'A')
+  on conflict (id) do nothing;
+
+  insert into public.school_subjects(id, school_id, academic_year_id, grade_label, subject_name, active, created_by)
+  values ('60000000-0000-4000-8000-000000000002', v_other_school_id, v_other_year_id, 'Grade 9', 'Mathematics', true, '00000000-0000-4000-8000-000000000004')
   on conflict (id) do nothing;
 
   insert into public.school_subjects(id, school_id, academic_year_id, grade_label, subject_name, active, created_by)
@@ -194,6 +222,16 @@ begin
   insert into public.school_teacher_assignments(school_id, teacher_membership_id, section_id, subject_name, assignment_kind, created_by)
   values (v_school_id, v_teacher_membership, v_section_id, 'Mathematics', 'subject', '00000000-0000-4000-8000-000000000004')
   on conflict do nothing;
+
+  insert into public.school_teacher_assignments(school_id, teacher_membership_id, section_id, subject_name, assignment_kind, created_by)
+  values
+    (v_school_id, v_suspended_membership, v_section_id, 'Mathematics', 'subject', '00000000-0000-4000-8000-000000000004'),
+    (v_other_school_id, v_cross_school_membership, v_other_section_id, 'Mathematics', 'subject', '00000000-0000-4000-8000-000000000004')
+  on conflict do nothing;
+
+  update public.school_memberships
+     set status = 'suspended'
+   where id = v_suspended_membership;
 
   insert into public.school_parent_student_links(school_id, parent_membership_id, student_membership_id, status, linked_by)
   values (v_school_id, v_parent_membership, v_student_membership, 'active', '00000000-0000-4000-8000-000000000004')
