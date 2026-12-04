@@ -57,6 +57,16 @@ jobs:
               SELECT count(*) FROM information_schema.tables
               WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
             ),
+            'private_schema_present', to_regnamespace('private') IS NOT NULL,
+            'private_tables', (
+              SELECT count(*) FROM information_schema.tables
+              WHERE table_schema = 'private' AND table_type = 'BASE TABLE'
+            ),
+            'deletion_private_schema_present', to_regnamespace('deletion_private') IS NOT NULL,
+            'deletion_private_tables', (
+              SELECT count(*) FROM information_schema.tables
+              WHERE table_schema = 'deletion_private' AND table_type = 'BASE TABLE'
+            ),
             'migration_ledger_present', to_regclass('supabase_migrations.schema_migrations') IS NOT NULL,
             'applied_migrations', CASE
               WHEN to_regclass('supabase_migrations.schema_migrations') IS NULL THEN NULL
@@ -101,6 +111,8 @@ jobs:
             --no-owner \
             --no-privileges \
             --schema=public \
+            --schema=private \
+            --schema=deletion_private \
             --schema=storage \
             --file=migration-preflight/source-schema.sql
           sha256sum migration-preflight/source-schema.sql \
