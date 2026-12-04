@@ -296,6 +296,13 @@ export default function SchoolTeacherPortal() {
       setAttendanceRecords([]);
     }
     } catch (error: any) {
+      console.error("[SchoolTeacherPortal] Workspace load threw:", {
+        message: error?.message ?? String(error),
+        code: error?.code ?? null,
+        details: error?.details ?? null,
+        hint: error?.hint ?? null,
+        stack: error?.stack ?? null,
+      });
       if (requestId === loadRequestRef.current) {
         toast.error(error?.message || "Teacher workspace could not be loaded.");
         setLoadError("Some school records could not be loaded. Try again.");
