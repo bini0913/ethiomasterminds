@@ -67,21 +67,21 @@ ON public.quiz_assignments
 FOR ALL TO authenticated
 USING (
   (
-    assigned_by = auth.uid()
-    AND (class_id IS NULL OR public.is_teacher_of_class(auth.uid(), class_id))
+    assigned_by = (SELECT auth.uid())
+    AND (class_id IS NULL OR public.is_teacher_of_class((SELECT auth.uid()), class_id))
     AND public.current_user_owns_quiz(quiz_id)
   )
-  OR public.has_role(auth.uid(), 'admin'::public.app_role)
-  OR public.has_role(auth.uid(), 'manager'::public.app_role)
+  OR public.has_role((SELECT auth.uid()), 'admin'::public.app_role)
+  OR public.has_role((SELECT auth.uid()), 'manager'::public.app_role)
   OR public._is_extreme_admin()
 )
 WITH CHECK (
   (
-    assigned_by = auth.uid()
-    AND (class_id IS NULL OR public.is_teacher_of_class(auth.uid(), class_id))
+    assigned_by = (SELECT auth.uid())
+    AND (class_id IS NULL OR public.is_teacher_of_class((SELECT auth.uid()), class_id))
     AND public.current_user_owns_quiz(quiz_id)
   )
-  OR public.has_role(auth.uid(), 'admin'::public.app_role)
-  OR public.has_role(auth.uid(), 'manager'::public.app_role)
+  OR public.has_role((SELECT auth.uid()), 'admin'::public.app_role)
+  OR public.has_role((SELECT auth.uid()), 'manager'::public.app_role)
   OR public._is_extreme_admin()
 );
