@@ -397,7 +397,7 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     await student.page.getByRole("button", { name: "Back to learning road", exact: true }).click();
     await expect(student.page.getByRole("heading", { name: "Learn QA Unit", exact: true })).toBeVisible();
 
-    // The challenge becomes available only after every lesson in this topic is complete.
+    // The challenge is labelled "Ready to learn" once every published lesson is complete.
     await student.page.getByRole("button", { name: /Topic challenge — Ready to learn/ }).click();
     await student.page.getByRole("button", { name: "Start challenge", exact: true }).click();
     await expect(student.page.getByRole("heading", { name: "Which answer is correct?" })).toBeVisible();
