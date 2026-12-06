@@ -74,6 +74,11 @@ export const FriendsProvider = ({ children }: { children: ReactNode }) => {
   const [onlineFriends, setOnlineFriends] = useState<UserProfile[]>([]);
   const [friendPresence, setFriendPresence] = useState<Record<string, FriendPresence>>({});
   const fetchFriendsSequence = useRef(0);
+  const friendsRef = useRef<UserProfile[]>([]);
+
+  useEffect(() => {
+    friendsRef.current = friends;
+  }, [friends]);
 
   const fetchFriends = useCallback(async () => {
     const sequence = ++fetchFriendsSequence.current;
@@ -255,7 +260,7 @@ export const FriendsProvider = ({ children }: { children: ReactNode }) => {
     void publishPresence("online");
     const heartbeat = window.setInterval(() => {
       if (document.visibilityState === "visible") void publishPresence("online");
-    }, 30000);
+    }, 60000);
     document.addEventListener("visibilitychange", onVisibility);
     const onPageHide = () => { void publishPresence("offline"); };
     window.addEventListener("pagehide", onPageHide);
@@ -323,8 +328,34 @@ export const FriendsProvider = ({ children }: { children: ReactNode }) => {
           event: '*',
           schema: 'public',
           table: 'user_presence'
-        }, () => {
-          scheduleRefresh();
+        }, (payload) => {
+          // Presence changes update only the lightweight presence state.
+          // Refetching friends, profiles, and the full message history for
+          // every heartbeat caused a request fan-out across all active users.
+          const row = (payload.eventType === 'DELETE' ? payload.old : payload.new) as any;
+          const presenceUserId = row?.user_id as string | undefined;
+          if (!presenceUserId) return;
+
+          const nextPresence: FriendPresence = payload.eventType === 'DELETE'
+            ? { status: 'offline', lastSeen: null }
+            : { status: row.status || 'offline', lastSeen: row.last_seen || null };
+
+          setFriendPresence((current) => ({
+            ...current,
+            [presenceUserId]: nextPresence,
+          }));
+
+          const friend = friendsRef.current.find((item) => item.id === presenceUserId);
+          if (!friend) return;
+
+          const isOnline = nextPresence.status === 'online'
+            && Boolean(nextPresence.lastSeen)
+            && Date.now() - new Date(nextPresence.lastSeen as string).getTime() < 5 * 60 * 1000;
+
+          setOnlineFriends((current) => {
+            const withoutUpdatedFriend = current.filter((item) => item.id !== presenceUserId);
+            return isOnline ? [...withoutUpdatedFriend, friend] : withoutUpdatedFriend;
+          });
         })
         .subscribe((status) => {
           if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
