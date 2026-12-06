@@ -8,6 +8,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { sendRemoteNotifications } from '@/lib/staffNotifications';
 import BackButton from '@/components/ui/BackButton';
+import AdminLayout from '@/components/layout/AdminLayout';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -1122,6 +1123,7 @@ const AdminPortal: React.FC = () => {
   ].filter((x) => x.value > 0);
 
   return (
+    <AdminLayout activeTab={activeTab} onTabChange={setActiveTab}>
     <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <div className="relative z-10">
         <header className="sticky top-0 z-50 border-b border-slate-800 bg-[#0A1526] text-white shadow-sm">
@@ -1207,7 +1209,7 @@ const AdminPortal: React.FC = () => {
               </div>
             </section>
 
-            <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:hidden">
               <TabsTrigger className="min-h-11 shrink-0 rounded-xl px-3 py-2.5 data-[state=active]:bg-blue-600 data-[state=active]:text-white" value="dashboard"><BarChart3 className="w-4 h-4 mr-1" />Dashboard</TabsTrigger>
               <TabsTrigger className="min-h-12 py-3" value="users"><Users className="w-4 h-4 mr-1" />Users</TabsTrigger>
               <TabsTrigger className="min-h-12 py-3" value="control"><Shield className="w-4 h-4 mr-1" />Control</TabsTrigger>
@@ -1624,6 +1626,7 @@ const AdminPortal: React.FC = () => {
         </main>
       </div>
     </div>
+    </AdminLayout>
   );
 };
 
