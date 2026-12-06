@@ -234,8 +234,11 @@ jobs:
     timeout-minutes: 20
     env:
       CI: "true"
-      VITE_SUPABASE_URL: https://mytbjkchvfybhyqcynnl.supabase.co
-      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_GtWjzcVR3XxRddFfyxqeaA_5xZ33-lM' }}
+      # These anonymous route tests must never contact the production project.
+      # The tested routes only need a valid client configuration; protected
+      # routes are expected to redirect before making authenticated requests.
+      VITE_SUPABASE_URL: http://127.0.0.1:54321
+      VITE_SUPABASE_PUBLISHABLE_KEY: local-playwright-only
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
