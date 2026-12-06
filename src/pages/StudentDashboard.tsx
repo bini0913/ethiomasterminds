@@ -82,6 +82,28 @@ const StudentDashboard: React.FC = () => {
   const [onlineFriends, setOnlineFriends] = useState<OnlineFriend[]>([]);
   const [loading, setLoading] = useState(true);
   const [assignedLearning, setAssignedLearning] = useState<any[]>([]);
+  const [parentLinkCode, setParentLinkCode] = useState<string | null>(null);
+  const [parentLinkExpiresAt, setParentLinkExpiresAt] = useState<string | null>(null);
+  const [creatingParentLinkCode, setCreatingParentLinkCode] = useState(false);
+
+  const generateParentLinkCode = async () => {
+    if (!user?.id || user.role !== "student") return;
+    setCreatingParentLinkCode(true);
+    const { data, error } = await db.rpc("create_parent_link_code");
+    setCreatingParentLinkCode(false);
+    if (error) {
+      toast.error(error.message || "Could not create a parent link code.");
+      return;
+    }
+    const issued = Array.isArray(data) ? data[0] : data;
+    if (!issued?.code) {
+      toast.error("The server did not return a parent link code. Please try again.");
+      return;
+    }
+    setParentLinkCode(issued.code);
+    setParentLinkExpiresAt(issued.expires_at ?? null);
+    toast.success("Parent link code created. Share it with your parent.");
+  };
 
   useEffect(() => {
     if (user) {
@@ -387,6 +409,35 @@ const StudentDashboard: React.FC = () => {
                     <Button size="sm" onClick={() => navigate(item.quizzes?.subject ? `/quiz?subject=${encodeURIComponent(item.quizzes.subject)}` : "/quiz")}>Open Quiz Center</Button>
                   </div>
                 ))}
+              </CardContent>
+            </Card>
+          </motion.div>
+
+          {/* Parent connection: code is generated server-side and expires automatically. */}
+          <motion.div variants={itemVariants}>
+            <Card className="glass border-primary/20">
+              <CardHeader className="pb-3">
+                <CardTitle className="font-display text-lg flex items-center gap-2">
+                  <Users className="h-5 w-5 text-primary" /> Connect a parent
+                </CardTitle>
+                <p className="text-sm text-muted-foreground">Generate a one-time code and share it with your parent so they can connect to your school progress.</p>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {parentLinkCode ? (
+                  <div className="rounded-xl border bg-muted/40 p-4">
+                    <p className="text-xs text-muted-foreground">Your one-time parent link code</p>
+                    <p className="my-2 font-mono text-2xl font-bold tracking-[0.2em]">{parentLinkCode}</p>
+                    {parentLinkExpiresAt && <p className="text-xs text-muted-foreground">Expires {new Date(parentLinkExpiresAt).toLocaleTimeString()}</p>}
+                    <Button variant="outline" size="sm" className="mt-3" onClick={() => { void navigator.clipboard.writeText(parentLinkCode); toast.success("Code copied."); }}>
+                      Copy code
+                    </Button>
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">Codes expire after 15 minutes and can only be claimed once.</p>
+                )}
+                <Button onClick={generateParentLinkCode} disabled={creatingParentLinkCode}>
+                  {creatingParentLinkCode ? "Generating…" : parentLinkCode ? "Generate a new code" : "Generate parent link code"}
+                </Button>
               </CardContent>
             </Card>
           </motion.div>
