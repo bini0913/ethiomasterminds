@@ -1,6 +1,22 @@
 import { defineConfig, devices } from "@playwright/test";
+import { loadEnv } from "vite";
 
 const baseURL = "http://127.0.0.1:4173";
+
+// Playwright must never send test traffic to the live Master Minds database.
+// Vite loads .env files for its web server, while Playwright itself does not;
+// inspect the same development-mode values here before starting the browser.
+const viteEnv = loadEnv("development", process.cwd(), "VITE_");
+const configuredSupabaseUrl =
+  process.env.VITE_SUPABASE_URL ?? viteEnv.VITE_SUPABASE_URL ?? "";
+const productionProjectRef = "mytbjkchvfybhyqcynnl";
+
+if (configuredSupabaseUrl.includes(`${productionProjectRef}.supabase.co`)) {
+  throw new Error(
+    "Blocked Playwright startup: VITE_SUPABASE_URL points to the production Master Minds project. " +
+      "Run browser tests against the isolated local Supabase instance instead.",
+  );
+}
 
 export default defineConfig({
   testDir: "./tests/e2e",
