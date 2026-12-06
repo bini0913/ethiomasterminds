@@ -177,15 +177,30 @@ const AppChrome = ({ children }: { children: React.ReactNode }) => {
   // Standalone role workspaces own their complete navigation. Wrapping them in
   // the generic app chrome adds a misleading history back button and a second
   // header above the portal's real control plane.
-  if (location.pathname === "/finance" || location.pathname.startsWith("/finance/") || location.pathname === "/super-admin" || location.pathname.startsWith("/school/") || location.pathname === "/root-control-portal-9xA7") return <>{children}</>;
+  const standalonePortalPaths = [
+    "/teacher",
+    "/admin",
+    "/parent-dashboard",
+    "/learn/studio",
+    "/migrate-supabase",
+    "/finance",
+    "/super-admin",
+    "/root-control-portal-9xA7",
+  ];
+  const isStandalonePortal =
+    location.pathname.startsWith("/school/") ||
+    standalonePortalPaths.some((path) =>
+      location.pathname === path || location.pathname.startsWith(`${path}/`)
+    );
+  if (isStandalonePortal) return <>{children}</>;
 
   if (!isAuthenticated || !user) return <>{children}</>;
   if (user.role === "student" && getUserTier(user.grade) === "upper") return <UpperTierStudioShell>{children}</UpperTierStudioShell>;
 
   const isHome = location.pathname === "/";
-  const isUpperStudent = getUserTier(user?.grade) === "upper";
   const isStudent = user.role === "student";
-  const isMiddleStudent = isStudent && getUserTier(user?.grade) === "middle";
+  const isUpperStudent = isStudent && getUserTier(user.grade) === "upper";
+  const isMiddleStudent = isStudent && getUserTier(user.grade) === "middle";
   // Grades 9–12 home renders its own screenshot-matched responsive shell.
   // Wrapping it here creates a second sidebar, header and desktop navigation.
   if (isHome && !isUpperStudent) {
