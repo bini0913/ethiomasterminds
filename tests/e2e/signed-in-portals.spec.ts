@@ -140,7 +140,9 @@ test('high-school grade on an admin profile never enables student navigation', a
     await page.waitForURL((url) => url.pathname === '/admin', { timeout: 25_000 });
     await expect(page.getByTestId('generic-app-chrome-header')).toHaveCount(0);
     await expect(page.getByRole('navigation', { name: 'High school navigation' })).toHaveCount(0);
-    await expect(page.getByRole('navigation', { name: 'Upper-tier mobile navigation' })).toHaveCount(0);
+    await expect(page.locator('aside.mm-studio-upper-sidebar')).toHaveCount(0);
+    await expect(page.locator('aside[aria-label="Quick navigation"]')).toHaveCount(0);
+    await expect(page.locator('.upper-tier-sidebar')).toHaveCount(0);
     await expect(page.getByRole('heading').first()).toBeVisible();
   }
 });
