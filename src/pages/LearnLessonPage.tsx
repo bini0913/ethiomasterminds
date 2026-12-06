@@ -42,19 +42,6 @@ export default function LearnLessonPage() {
   const busyRef = useRef(false);
   const feedbackRef = useRef<HTMLDivElement>(null);
   const [feedbackHeight, setFeedbackHeight] = useState(100);
-  const routeKey = `${lessonId}:${challengeMode ? "challenge" : "lesson"}:${challengeTopicId}`;
-  const previousRouteKey = useRef(routeKey);
-  useEffect(() => {
-    if (previousRouteKey.current === routeKey) return;
-    previousRouteKey.current = routeKey;
-    setStep(0);
-    setChoices({});
-    setResults({});
-    setDone(false);
-    setHintOpen(false);
-    setChallengeStarted(false);
-    setLessonStarted(false);
-  }, [routeKey]);
   useEffect(() => {
     const tray = feedbackRef.current;
     if (!tray) return;
@@ -68,6 +55,19 @@ export default function LearnLessonPage() {
   const [choices, setChoices] = useState<Record<string,string>>({});
   const [done, setDone] = useState(false);
   const [results, setResults] = useState<Record<string,{is_correct:boolean;correct_option:string;explanation:string}>>({});
+  const routeKey = `${lessonId}:${challengeMode ? "challenge" : "lesson"}:${challengeTopicId}`;
+  const previousRouteKey = useRef(routeKey);
+  useEffect(() => {
+    if (previousRouteKey.current === routeKey) return;
+    previousRouteKey.current = routeKey;
+    setStep(0);
+    setChoices({});
+    setResults({});
+    setDone(false);
+    setHintOpen(false);
+    setChallengeStarted(false);
+    setLessonStarted(false);
+  }, [routeKey]);
   const blocks = useMemo(() => lesson ? getBlocks(lesson.content) : [], [lesson]);
   const visible = useMemo(() => challengeTopicId
     ? challengeQuestions.map((question) => ({ ...question, key: `${question.lessonId}:${question.index}` }))
