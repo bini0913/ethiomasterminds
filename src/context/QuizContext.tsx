@@ -86,7 +86,7 @@ export const QuizProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       // Fetch approved quizzes with their questions
       const { data: quizzesData, error: quizzesError } = await supabase
         .from('quizzes')
-        .select('*')
+        .select('id,title,description,subject,grade,difficulty,time_limit,created_by,created_at')
         .eq('is_approved', true)
         .order('created_at', { ascending: false });
 

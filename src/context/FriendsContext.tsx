@@ -90,10 +90,10 @@ export const FriendsProvider = ({ children }: { children: ReactNode }) => {
     }
 
     try {
-      // Fetch ALL friendships involving this user
+      // Fetch only the friendship fields needed to build the local view.
       const { data: allFriendships, error: friendshipsError } = await db
         .from('friends')
-        .select('*')
+        .select('id,user_id,friend_id,status,created_at')
         .or(`user_id.eq.${user.id},friend_id.eq.${user.id}`);
 
       if (friendshipsError) throw friendshipsError;
@@ -215,10 +215,10 @@ export const FriendsProvider = ({ children }: { children: ReactNode }) => {
       // Fetch messages
       const { data: messagesData, error: messagesError } = await db
         .from('messages')
-        .select('*')
+        .select('id,sender_id,receiver_id,content,read,created_at')
         .or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`)
         .order('created_at', { ascending: true })
-        .limit(500);
+        .limit(200);
 
       if (messagesError) throw messagesError;
       if (sequence !== fetchFriendsSequence.current || user?.id !== requestedUserId) return;
@@ -255,7 +255,7 @@ export const FriendsProvider = ({ children }: { children: ReactNode }) => {
     void publishPresence("online");
     const heartbeat = window.setInterval(() => {
       if (document.visibilityState === "visible") void publishPresence("online");
-    }, 30000);
+    }, 60000);
     document.addEventListener("visibilitychange", onVisibility);
     const onPageHide = () => { void publishPresence("offline"); };
     window.addEventListener("pagehide", onPageHide);
@@ -284,11 +284,12 @@ export const FriendsProvider = ({ children }: { children: ReactNode }) => {
         refreshTimer = window.setTimeout(() => { void fetchFriends(); }, 250);
       };
       const channel = supabase
-        .channel('friends-realtime-full')
+        .channel(`friends-realtime-${user.id}`)
         .on('postgres_changes', {
           event: '*',
           schema: 'public',
-          table: 'messages'
+          table: 'messages',
+          filter: `sender_id=eq.${user.id}`,
         }, (payload) => {
           const msg = payload.new as any;
           if (msg && (msg.sender_id === user.id || msg.receiver_id === user.id)) {
@@ -315,14 +316,42 @@ export const FriendsProvider = ({ children }: { children: ReactNode }) => {
         .on('postgres_changes', {
           event: '*',
           schema: 'public',
-          table: 'friends'
+          table: 'messages',
+          filter: `receiver_id=eq.${user.id}`,
+        }, (payload) => {
+          const msg = payload.new as any;
+          if (!msg || msg.receiver_id !== user.id) return;
+          if (payload.eventType === 'INSERT') {
+            setMessages(prev => {
+              if (prev.some(m => m.id === msg.id)) return prev;
+              return [...prev, {
+                id: msg.id,
+                sender: msg.sender_id,
+                receiver: msg.receiver_id,
+                content: msg.content,
+                read: msg.read || false,
+                timestamp: new Date(msg.created_at)
+              }].sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
+            });
+          } else if (payload.eventType === 'UPDATE' && msg.id) {
+            setMessages(prev => prev.map(message => message.id === msg.id
+              ? { ...message, read: msg.read ?? message.read }
+              : message));
+          }
+        })
+        .on('postgres_changes', {
+          event: '*',
+          schema: 'public',
+          table: 'friends',
+          filter: `user_id=eq.${user.id}`,
         }, () => {
           scheduleRefresh();
         })
         .on('postgres_changes', {
           event: '*',
           schema: 'public',
-          table: 'user_presence'
+          table: 'friends',
+          filter: `friend_id=eq.${user.id}`,
         }, () => {
           scheduleRefresh();
         })
