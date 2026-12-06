@@ -33,7 +33,8 @@ export default function LearnLessonPage() {
   const [saving, setSaving] = useState(false);
   const [exitOpen, setExitOpen] = useState(false);
   const [hintOpen, setHintOpen] = useState(false);
-  const challengeStarted = params.get("started") === "1";
+  const [challengeStartedLocally, setChallengeStartedLocally] = useState(false);
+  const challengeStarted = params.get("started") === "1" || challengeStartedLocally;
   const [lessonStarted, setLessonStarted] = useState(false);
   const [soundOn, setSoundOn] = useState(isLearnSoundOn());
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -69,6 +70,7 @@ export default function LearnLessonPage() {
     setDone(false);
     setHintOpen(false);
     setLessonStarted(false);
+    setChallengeStartedLocally(false);
   }, [routeKey]);
   const blocks = useMemo(() => lesson ? getBlocks(lesson.content) : [], [lesson]);
   const visible = useMemo(() => challengeTopicId
@@ -262,7 +264,7 @@ export default function LearnLessonPage() {
         <li>• Your answers count toward this topic's Boss Challenge and mastery evidence.</li>
         <li>• You can leave at any time; answers already checked stay recorded.</li>
       </ul>
-      <Button size="lg" className="w-full font-extrabold uppercase tracking-wide" disabled={!visible.length} onClick={()=>setParams((current)=>{const next=new URLSearchParams(current);next.set("started","1");return next;},{replace:true})}><Swords />Start challenge</Button>
+      <Button size="lg" className="w-full font-extrabold uppercase tracking-wide" disabled={!visible.length} onClick={()=>{setChallengeStartedLocally(true);setParams((current)=>{const next=new URLSearchParams(current);next.set("started","1");return next;},{replace:true});}}><Swords />Start challenge</Button>
     </div>;
   }
 

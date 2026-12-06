@@ -39,9 +39,10 @@ select ok(
     WHERE schemaname = 'public'
       AND tablename = 'school_attendance_sessions'
       AND policyname = 'school_attendance_sessions_read'
-      AND qual LIKE '%school_can_view_attendance_record%'
+      AND qual LIKE '%school_can_view_attendance_session%'
+      AND qual NOT LIKE '%school_attendance_records%'
   ),
-  'attendance sessions are visible only through authorized attendance-record access'
+  'attendance sessions delegate to a non-recursive helper that preserves authorized record visibility'
 );
 
 select * from finish();
