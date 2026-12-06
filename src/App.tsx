@@ -444,8 +444,8 @@ const App = () => (
                               <Route
                                 path="/parent-dashboard"
                                 element={
-                                  <ProtectedRoute allowedRoles={['student', 'parent']}>
-                                    <SchoolAwareLegacyPortalRoute roles={["parent", "student"]}><ParentDashboard /></SchoolAwareLegacyPortalRoute>
+                                  <ProtectedRoute allowedRoles={["parent"]}>
+                                    <SchoolAwareLegacyPortalRoute roles={["parent"]}><ParentDashboard /></SchoolAwareLegacyPortalRoute>
                                   </ProtectedRoute>
                                 }
                               />
