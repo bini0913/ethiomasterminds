@@ -30,6 +30,21 @@ This checklist covers the full content lifecycle for curriculum, unit, topic and
 
 The transactional pgTAP scenario `learn_content_studio_role_lifecycle.test.sql` creates four isolated auth identities inside a rollback-only test transaction. It exercises curriculum/unit/topic publication gates, lesson authoring, self-review rejection, independent approval, role-boundary enforcement, student visibility, revision requests, preservation of the old published snapshot, republication and archival. It does not create users or content in production.
 
+## Published-view security boundary
+
+The publication views intentionally use PostgreSQL's owner-privilege view behavior (`security_invoker = false`). This is a deliberate exception to the default preference for invoker-security views: the raw `learn_content_publications` table has RLS enabled, no client-facing SELECT policy, and no SELECT grants to `anon` or `authenticated`. Authenticated clients receive SELECT only on four curated projections.
+
+The security contract is:
+
+- Anonymous clients cannot read any published view.
+- Authenticated clients cannot read raw publication snapshots or write them directly.
+- Authenticated clients can read only the curated curriculum, unit, topic and lesson projections.
+- The curriculum, unit and topic projections contain published catalogue metadata; the Learn client additionally selects the learner's curriculum and grade.
+- The lesson projection enforces the signed-in learner's grade and curriculum in SQL through `auth.uid()` and the academic profile, and removes question answer keys and explanations before returning lesson content.
+- The projections must not expose raw snapshot JSON or internal author/reviewer metadata.
+
+This owner-privilege boundary is safe only while those projection and grant constraints remain true. The dedicated pgTAP contract `learn_publication_view_security.test.sql` protects the grants, view mode, lesson eligibility filter, answer-key stripping and projection shape. Any change to these views must update the contract and receive a security review. This is not a claim that the production release is approved; role-specific browser and staging checks remain required.
+
 ## Required staging/manual end-to-end run
 
 Use dedicated non-production accounts only. Do not use real student accounts or production curriculum records as fixtures.
