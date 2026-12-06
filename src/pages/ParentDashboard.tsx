@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useUser } from "@/context/UserContext";
-import { safeStorage } from "@/lib/safeStorage";
 import { getUserTier } from "@/lib/getUserTier";
 import { supabase } from "@/integrations/supabase/client";
 import BackButton from "@/components/ui/BackButton";
@@ -69,10 +68,9 @@ const ParentDashboard: React.FC = () => {
   const [parentLinkCodeInput, setParentLinkCodeInput] = useState("");
   const [linkingChild, setLinkingChild] = useState(false);
 
-  const isParentMode = safeStorage.getItem("masterminds_login_mode") === "parent";
+  const isParentMode = user?.role === "parent";
   const isEarlyStudent = getUserTier(user?.grade) === "early";
 
-  const handleLeaveParentPortal = () => { safeStorage.removeItem("masterminds_login_mode"); toast.success("Exited parent view."); window.location.href = "/"; };
   const handleSignOut = async () => { await logout(); window.location.href = "/"; };
 
   const loadAll = async () => {
@@ -127,7 +125,7 @@ const ParentDashboard: React.FC = () => {
     }
   };
 
-  useEffect(() => { if (user?.id) void loadAll(); }, [user?.id]);
+  useEffect(() => { if (user?.id && user.role === "student") void loadAll(); }, [user?.id, user?.role]);
 
   const loadLinkedChildren = async () => {
     if (!user?.id || !isParentMode) return;
@@ -292,7 +290,7 @@ const ParentDashboard: React.FC = () => {
 
   if (isLoading) return <div className="min-h-screen flex items-center justify-center">Loading...</div>;
   if (!isAuthenticated || !user) return <Navigate to="/" replace />;
-  if (!isParentMode) return <Navigate to="/" replace />;
+  if (user.role !== "parent") return <Navigate to="/" replace />;
 
   const initials = (user.name || "S").split(" ").map(s => s[0]).join("").slice(0, 2).toUpperCase();
   const goalProgress = Math.min(100, Math.round((dailyStudyMinutes / Math.max(1, goals.daily_study_minutes)) * 100));
@@ -315,7 +313,6 @@ const ParentDashboard: React.FC = () => {
           </div>
           <div className="flex items-center gap-2">
             <Badge variant="secondary" className="hidden sm:inline-flex">Parent View</Badge>
-            <Button variant="outline" size="sm" onClick={handleLeaveParentPortal}><Home className="h-4 w-4 mr-2" />Exit</Button>
             <Button variant="destructive" size="sm" onClick={handleSignOut}><LogOut className="h-4 w-4 mr-2" />Sign out</Button>
           </div>
         </div>
@@ -372,7 +369,8 @@ const ParentDashboard: React.FC = () => {
             )}
           </CardContent>
         </Card>
-        {/* Hero */}
+        {user.role !== "parent" && <>
+        {/* Student self-progress is intentionally hidden from parent accounts. */}
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
           <Card className="overflow-hidden border-0 bg-gradient-to-br from-primary/15 via-accent/10 to-secondary/10 backdrop-blur">
             <CardContent className="p-6">
@@ -424,6 +422,7 @@ const ParentDashboard: React.FC = () => {
             </CardContent>
           </Card>
         </motion.div>
+        </>}
 
         {/* Alerts */}
         {quickAlerts.length > 0 && (
@@ -433,8 +432,8 @@ const ParentDashboard: React.FC = () => {
           </Card>
         )}
 
-        {isEarlyStudent && <Card className="mb-6 border-primary/20"><CardHeader><CardTitle className="flex items-center gap-2"><Sparkles className="h-5 w-5 text-primary"/>Early Learning Snapshot</CardTitle><CardDescription>Play-based progress from Master Minds activities.</CardDescription></CardHeader><CardContent><div className="grid gap-3 sm:grid-cols-4"><div><p className="text-xs text-muted-foreground">Skills</p><p className="text-2xl font-bold">{earlySkills}</p></div><div><p className="text-xs text-muted-foreground">Accuracy</p><p className="text-2xl font-bold">{earlyAccuracy}%</p></div><div><p className="text-xs text-muted-foreground">Activities</p><p className="text-2xl font-bold">{earlyCompletions}</p></div><div><p className="text-xs text-muted-foreground">Attempts</p><p className="text-2xl font-bold">{earlyAttempts}</p></div></div><div className="mt-4 space-y-2">{earlyProgress.slice(0,5).map(r=><div key={r.activity_id} className="flex items-center justify-between rounded-xl border p-3"><span className="text-sm font-medium">{String(r.skill).replace(/-/g," ")}</span><span className="text-sm text-muted-foreground">{r.correct_answers}/{r.attempts}</span></div>)}</div></CardContent></Card>}
-<Tabs defaultValue="insights" className="w-full">
+        {user.role !== "parent" && isEarlyStudent && <Card className="mb-6 border-primary/20"><CardHeader><CardTitle className="flex items-center gap-2"><Sparkles className="h-5 w-5 text-primary"/>Early Learning Snapshot</CardTitle><CardDescription>Play-based progress from Master Minds activities.</CardDescription></CardHeader><CardContent><div className="grid gap-3 sm:grid-cols-4"><div><p className="text-xs text-muted-foreground">Skills</p><p className="text-2xl font-bold">{earlySkills}</p></div><div><p className="text-xs text-muted-foreground">Accuracy</p><p className="text-2xl font-bold">{earlyAccuracy}%</p></div><div><p className="text-xs text-muted-foreground">Activities</p><p className="text-2xl font-bold">{earlyCompletions}</p></div><div><p className="text-xs text-muted-foreground">Attempts</p><p className="text-2xl font-bold">{earlyAttempts}</p></div></div><div className="mt-4 space-y-2">{earlyProgress.slice(0,5).map(r=><div key={r.activity_id} className="flex items-center justify-between rounded-xl border p-3"><span className="text-sm font-medium">{String(r.skill).replace(/-/g," ")}</span><span className="text-sm text-muted-foreground">{r.correct_answers}/{r.attempts}</span></div>)}</div></CardContent></Card>}
+{user.role !== "parent" && <Tabs defaultValue="insights" className="w-full">
           <TabsList className="grid w-full grid-cols-2 md:grid-cols-5">
             <TabsTrigger value="insights"><Sparkles className="h-4 w-4 mr-1.5" />Insights</TabsTrigger>
             <TabsTrigger value="activity"><TrendingUp className="h-4 w-4 mr-1.5" />Activity</TabsTrigger>
@@ -667,7 +666,7 @@ const ParentDashboard: React.FC = () => {
               </CardContent>
             </Card>
           </TabsContent>
-        </Tabs>
+        </Tabs>}
 
         {loadingData && (
           <div className="text-center text-sm text-muted-foreground flex items-center justify-center gap-2">

@@ -125,6 +125,35 @@ test('Academic Director school-wide student, teacher and performance views work 
   expect(pageErrors, 'Unexpected browser errors in Academic Director desktop/tablet/mobile workspace').toEqual([]);
 });
 
+
+test('high-school grade on an admin profile never enables student navigation', async ({ page }) => {
+  test.setTimeout(90_000);
+  await authenticateAs(page, 'ci-admin@masterminds.test');
+
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 768, height: 1024 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/admin', { waitUntil: 'domcontentloaded' });
+    await page.waitForURL((url) => url.pathname === '/admin', { timeout: 25_000 });
+    await expect(page.getByTestId('generic-app-chrome-header')).toHaveCount(0);
+    await expect(page.getByRole('navigation', { name: 'High school navigation' })).toHaveCount(0);
+    await expect(page.locator('aside.mm-studio-upper-sidebar')).toHaveCount(0);
+    await expect(page.locator('aside[aria-label="Quick navigation"]')).toHaveCount(0);
+    await expect(page.locator('.upper-tier-sidebar')).toHaveCount(0);
+    await expect(page.getByRole('heading').first()).toBeVisible();
+  }
+});
+
+test('student accounts cannot enter the parent dashboard', async ({ page }) => {
+  test.setTimeout(45_000);
+  await authenticateAs(page, 'ci-student@masterminds.test');
+  await page.goto('/parent-dashboard', { waitUntil: 'domcontentloaded' });
+  await page.waitForURL((url) => url.pathname === '/', { timeout: 25_000 });
+});
+
 test('student account is denied access to the Admin portal', async ({ page }) => {
   test.setTimeout(45_000);
   await authenticateAs(page, 'ci-student@masterminds.test');
