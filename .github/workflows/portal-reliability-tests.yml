@@ -341,3 +341,12 @@ jobs:
           else
             echo "Supabase CLI was not installed in this job; nothing to stop."
           fi
+
+      - name: Upload local Playwright failure traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: portal-reliability-playwright-failures
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 3
