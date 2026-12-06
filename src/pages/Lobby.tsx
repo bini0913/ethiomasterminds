@@ -283,7 +283,7 @@ const Lobby: React.FC = () => {
   const fetchTournaments = useCallback(async () => {
     const { data, error } = await supabase
       .from('tournaments')
-      .select('*')
+      .select('id, name, description, start_time, end_time, status, created_by, max_participants, prize_description, prize_coins, prize_gems, difficulty')
       .in('status', ['upcoming', 'active'])
       .order('start_time', { ascending: true })
       .limit(10);
@@ -447,37 +447,6 @@ const Lobby: React.FC = () => {
       })
       .subscribe();
 
-    const roomChannel = supabase
-      .channel('lobby-rooms')
-      .on('postgres_changes', {
-        event: '*',
-        schema: 'public',
-        table: 'multiplayer_rooms'
-      }, () => {
-        refreshRooms();
-      })
-      .on('postgres_changes', {
-        event: 'INSERT',
-        schema: 'public',
-        table: 'multiplayer_rooms'
-      }, async (payload) => {
-        const newRoom = payload.new as { name: string; host_id: string };
-        const { data: profile } = await db.from("profiles").select("name").eq("id", newRoom.host_id).single();
-        pushActivity(`${profile?.name || "Student"} created room "${newRoom.name}"`);
-      })
-      .subscribe();
-
-    const presenceChannel = supabase
-      .channel('lobby-presence')
-      .on('postgres_changes', {
-        event: '*',
-        schema: 'public',
-        table: 'user_presence'
-      }, () => {
-        fetchOnlinePlayers();
-      })
-      .subscribe();
-
     const tournamentChannel = supabase
       .channel('lobby-tournaments')
       .on('postgres_changes', {
@@ -560,8 +529,8 @@ const Lobby: React.FC = () => {
       )
       .subscribe();
 
-    return [chatChannel, roomChannel, presenceChannel, tournamentChannel, invitesChannel];
-  }, [contextJoinRoom, fetchOnlinePlayers, fetchTournaments, navigate, pushActivity, refreshRooms, user?.id, user?.name]);
+    return [chatChannel, tournamentChannel, invitesChannel];
+  }, [contextJoinRoom, navigate, pushActivity, fetchTournaments, user?.id, user?.name]);
 
   useEffect(() => {
     if (!user?.id || incomingInvite) return;
