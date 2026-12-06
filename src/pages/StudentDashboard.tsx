@@ -89,7 +89,7 @@ const StudentDashboard: React.FC = () => {
   const generateParentLinkCode = async () => {
     if (!user?.id || user.role !== "student") return;
     setCreatingParentLinkCode(true);
-    const { data, error } = await supabase.rpc("create_parent_link_code");
+    const { data, error } = await db.rpc("create_parent_link_code");
     setCreatingParentLinkCode(false);
     if (error) {
       toast.error(error.message || "Could not create a parent link code.");
