@@ -177,14 +177,12 @@ const LibraryPage: React.FC = () => {
     };
     const channel = supabase
       .channel(`library-live-${user.id}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "library_books" }, refresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "book_uploads" }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "book_uploads", filter: `uploader_id=eq.${user.id}` }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "book_permissions", filter: `user_id=eq.${user.id}` }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "library_bookmarks", filter: `user_id=eq.${user.id}` }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "highlights", filter: `user_id=eq.${user.id}` }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "ai_generated_questions", filter: `user_id=eq.${user.id}` }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "reading_progress", filter: `user_id=eq.${user.id}` }, refresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "curriculum_textbook_catalog" }, refresh)
       .subscribe();
 
     return () => {

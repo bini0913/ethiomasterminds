@@ -106,7 +106,7 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
 
       const { data: groupsData, error: groupsError } = await supabase
         .from('chat_groups')
-        .select('*')
+        .select('id, name, description, group_type, created_by, avatar_url, created_at, updated_at')
         .in('id', groupIds)
         .order('updated_at', { ascending: false });
 
@@ -161,7 +161,7 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
     try {
       const { data, error } = await supabase
         .from('group_messages')
-        .select('*')
+        .select('id, group_id, sender_id, content, message_type, attachment_url, reply_to_id, created_at')
         .eq('group_id', groupId)
         .order('created_at', { ascending: false })
         .limit(100);
@@ -216,7 +216,7 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
     try {
       const { data, error } = await supabase
         .from('chat_group_members')
-        .select('*')
+        .select('id, group_id, user_id, role, joined_at')
         .eq('group_id', groupId);
 
       if (error) throw error;
@@ -443,7 +443,7 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
     try {
       const { data, error } = await supabase
         .from('chat_groups')
-        .select('*')
+        .select('id, name, description, group_type, created_by, avatar_url, created_at, updated_at')
         .or(`group_type.eq.public,group_type.eq.class`)
         .ilike('name', `%${query}%`)
         .limit(20);
