@@ -115,9 +115,9 @@ export const UserProvider = ({ children }: { children: ReactNode }) => {
   ): Promise<UserProfile | null> => {
     try {
       // Fetch profile
-      const { data: profile, error: profileError } = await supabase
+      const { data: profile, error: profileError } = await (supabase as any)
         .from('profiles')
-        .select('*')
+        .select('id,name,username,gender,age,grade,education_level,xp,level,avatar,avatar_config,rank,badges,account_status,guardian_consent_status,guardian_email,guardian_user_id')
         .eq('id', userId)
         .single();
 
