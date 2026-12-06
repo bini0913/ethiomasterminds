@@ -34,7 +34,7 @@ begin
     from (values
       ('00000000-0000-4000-8000-000000000001'::uuid, 'ci-student@masterminds.test', 'ci_student', 'CI Student', 16, '9', 'guardian-ci@masterminds.test', 'student'::public.app_role),
       ('00000000-0000-4000-8000-000000000002'::uuid, 'ci-teacher@masterminds.test', 'ci_teacher', 'CI Teacher', 25, null, null, 'teacher'::public.app_role),
-      ('00000000-0000-4000-8000-000000000003'::uuid, 'ci-admin@masterminds.test', 'ci_admin', 'CI Admin', 25, null, null, 'admin'::public.app_role),
+      ('00000000-0000-4000-8000-000000000003'::uuid, 'ci-admin@masterminds.test', 'ci_admin', 'CI Admin', 25, '11', null, 'admin'::public.app_role),
       ('00000000-0000-4000-8000-000000000004'::uuid, 'ci-manager@masterminds.test', 'ci_manager', 'CI Manager', 25, null, null, 'manager'::public.app_role),
       ('00000000-0000-4000-8000-000000000005'::uuid, 'ci-finance@masterminds.test', 'ci_finance', 'CI Finance', 25, null, null, 'finance'::public.app_role),
       ('00000000-0000-4000-8000-000000000006'::uuid, 'ci-parent@masterminds.test', 'ci_parent', 'CI Parent', 35, null, null, 'parent'::public.app_role),
