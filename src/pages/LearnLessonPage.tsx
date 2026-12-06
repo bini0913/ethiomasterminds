@@ -15,6 +15,7 @@ import { isLearnSoundOn, playLearnSound, setLearnSoundOn } from "@/lib/learnSoun
 type Lesson = { id: string; topic_id: string; title: string; sequence_number: number; learning_objectives: string[]; estimated_minutes: number | null; content: Record<string, any>; source_reference: string; version: number };
 type Block = Record<string, any> & { type: string };
 type ChallengeQuestion = { block: Block; index: number; lessonId: string; sourceReference: string };
+type NextLesson = { id: string; title: string };
 const getBlocks = (content: Record<string, any>): Block[] => content.schemaVersion === 2 && Array.isArray(content.blocks) ? content.blocks : content.schemaVersion === 1 && typeof content.body === "string" ? [{ type: "markdown", body: content.body }] : [];
 
 export default function LearnLessonPage() {
@@ -38,6 +39,7 @@ export default function LearnLessonPage() {
   const [soundOn, setSoundOn] = useState(isLearnSoundOn());
   const [loadError, setLoadError] = useState<string | null>(null);
   const [returnPath, setReturnPath] = useState("/learn");
+  const [nextLesson, setNextLesson] = useState<NextLesson | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const busyRef = useRef(false);
   const feedbackRef = useRef<HTMLDivElement>(null);
@@ -82,6 +84,7 @@ export default function LearnLessonPage() {
     setLoadError(null);
     setLesson(null);
     setChallengeQuestions([]);
+    setNextLesson(null);
     try {
     const client = db as any;
     const profile = await getAcademicProfile(user.id);
@@ -149,6 +152,29 @@ export default function LearnLessonPage() {
     setTopicTitle(topic.title || "");
     setUnitTitle(unit.title || "");
     setReturnPath(`/learn?subject=${encodeURIComponent(unit.subject)}&unit=${unit.id}`);
+    // Find the next published lesson in this unit, across topic boundaries.
+    // This is optional navigation data: a lookup failure must never block the lesson.
+    try {
+      const { data: unitTopics, error: topicsError } = await client.from("learn_published_topics")
+        .select("id,sequence_number").eq("unit_id", topic.unit_id).order("sequence_number", { ascending: true });
+      if (topicsError) throw topicsError;
+      const orderedTopics = (unitTopics || []) as { id: string; sequence_number: number }[];
+      const topicOrder = new Map(orderedTopics.map((row, index) => [row.id, index]));
+      const topicIds = orderedTopics.map((row) => row.id);
+      if (topicIds.length) {
+        const { data: unitLessons, error: unitLessonsError } = await client.from("learn_published_lessons")
+          .select("id,topic_id,title,sequence_number").in("topic_id", topicIds);
+        if (unitLessonsError) throw unitLessonsError;
+        const orderedLessons = ((unitLessons || []) as (NextLesson & { topic_id: string; sequence_number: number })[])
+          .sort((a, b) => (topicOrder.get(a.topic_id) ?? Number.MAX_SAFE_INTEGER) - (topicOrder.get(b.topic_id) ?? Number.MAX_SAFE_INTEGER)
+            || a.sequence_number - b.sequence_number);
+        const currentIndex = orderedLessons.findIndex((row) => row.id === lessonId);
+        const following = currentIndex >= 0 ? orderedLessons[currentIndex + 1] : undefined;
+        setNextLesson(following ? { id: following.id, title: following.title } : null);
+      }
+    } catch {
+      setNextLesson(null);
+    }
     const { data: progress } = await client.from("learn_student_lesson_progress").select("current_block,completed,lesson_version").eq("user_id",user.id).eq("lesson_id",lessonId);
     const saved=(progress||[]).find((row:any)=>row.lesson_version===data.version);
     const lastBlock = Math.max(0, getBlocks(data.content).length - 1);
@@ -297,7 +323,8 @@ export default function LearnLessonPage() {
         <div className="rounded-2xl border-2 border-accent/40 p-4"><Flame className="mx-auto h-5 w-5 text-accent"/><p className="mt-1 text-2xl font-extrabold tabular-nums">{correctCount}/{total}</p><p className="text-xs font-semibold uppercase text-muted-foreground">Correct</p></div>
       </motion.div>
       <p className="rounded-2xl bg-muted/50 p-4 text-left text-sm leading-6 text-muted-foreground">{challengeMode?"Topic mastery is shown on your learning road. It needs every lesson complete and strong accuracy across the topic's questions.":"Completing a lesson is not the same as mastering the topic. Mastery appears on your road once every lesson is complete and your answers across the topic are strong."}</p>
-      <Button size="lg" className="w-full font-extrabold uppercase tracking-wide" onClick={()=>navigate(returnPath)}>Back to learning road</Button>
+      {nextLesson && !challengeMode && <Button size="lg" className="w-full font-extrabold" onClick={() => navigate(`/learn/lesson/${nextLesson.id}`)}>Next lesson: {nextLesson.title}</Button>}
+      <Button size="lg" variant={nextLesson && !challengeMode ? "outline" : "default"} className="w-full font-extrabold uppercase tracking-wide" onClick={()=>navigate(returnPath)}>Back to learning road</Button>
     </div>;
   }
 
