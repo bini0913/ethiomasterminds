@@ -369,9 +369,13 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
 
     // Open the lesson, advance once, leave, and confirm that the next visit resumes at the saved block.
     await student.page.getByRole("button", { name: /Learn QA Lesson v2 —/ }).click();
-    const lessonStart = student.page.getByRole("button", { name: "Start lesson", exact: true });
-    await expect(lessonStart).toBeVisible();
-    await lessonStart.click();
+    const roadLessonStart = student.page.getByRole("button", { name: "Start lesson", exact: true });
+    await expect(roadLessonStart).toBeVisible();
+    await roadLessonStart.click();
+    await expect(student.page.getByRole("heading", { name: "Learn QA Lesson v2", exact: true })).toBeVisible();
+    // The road's Start lesson action opens the lesson overview; the learner then
+    // starts the actual lesson from that overview before the first block appears.
+    await student.page.getByRole("button", { name: "Start lesson", exact: true }).click();
     await expect(student.page.getByText("Revised main idea", { exact: true })).toBeVisible();
     await student.page.getByRole("button", { name: "Continue", exact: true }).click();
     await expect(student.page.getByRole("heading", { name: "Which answer is correct?" })).toBeVisible();
@@ -382,6 +386,8 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
 
     // Reopen the same node: saved progress should resume at the unanswered question, not the first block.
     await student.page.getByRole("button", { name: /Learn QA Lesson v2 —/ }).click();
+    await student.page.getByRole("button", { name: "Start lesson", exact: true }).click();
+    await expect(student.page.getByRole("heading", { name: "Learn QA Lesson v2", exact: true })).toBeVisible();
     await student.page.getByRole("button", { name: "Start lesson", exact: true }).click();
     await expect(student.page.getByRole("heading", { name: "Which answer is correct?" })).toBeVisible();
     await student.page.getByRole("radio", { name: /Correct answer/ }).click();
