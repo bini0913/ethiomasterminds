@@ -281,6 +281,9 @@ jobs:
       - name: Verify Learn lesson progression database integrity
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/learn_lesson_progression_integrity.test.sql
 
+      - name: Verify Learn publication view security boundaries
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/learn_publication_view_security.test.sql
+
       - name: Verify local Supabase password authentication before browser tests
         shell: bash
         run: |
@@ -305,11 +308,11 @@ jobs:
       - name: Install Chromium
         run: npx playwright install chromium
 
-      - name: Test existing signed-in portals on desktop and mobile
-        run: npx playwright test tests/e2e/signed-in-portals.spec.ts --project=desktop-chromium --project=mobile-chromium --workers=2
-
       - name: Test Learn Content Studio lifecycle in isolation
         run: npx playwright test tests/e2e/learn-content-studio.spec.ts --project=desktop-chromium --workers=1
+
+      - name: Test existing signed-in portals on desktop and mobile
+        run: npx playwright test tests/e2e/signed-in-portals.spec.ts --project=desktop-chromium --project=mobile-chromium --workers=2
 
       - name: Test School Teacher responsive and identity-scoped workflows
         run: npx playwright test tests/e2e/school-teacher-workflows.spec.ts --project=desktop-chromium --project=mobile-chromium
