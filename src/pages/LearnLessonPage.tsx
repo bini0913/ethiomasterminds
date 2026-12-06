@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { CheckCircle2, Lightbulb, Loader2, X, XCircle, Trophy, Target, Flame, ArrowLeft, BookOpen, Swords, Layers, ListChecks } from "lucide-react";
+import { CheckCircle2, Lightbulb, Loader2, X, XCircle, Trophy, Target, Flame, ArrowLeft, BookOpen, Swords, Layers, ListChecks, Clock, Volume2, VolumeX, PlayCircle } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { db } from "@/integrations/untypedClient";
 import { getUserTier } from "@/lib/getUserTier";
 import { getAcademicProfile, resolveAcademicGrade } from "@/lib/academicProfile";
 import LessonReadingBlock from "@/components/learn/LessonReadingBlock";
+import { isLearnSoundOn, playLearnSound, setLearnSoundOn } from "@/lib/learnSound";
 
 type Lesson = { id: string; topic_id: string; title: string; sequence_number: number; learning_objectives: string[]; estimated_minutes: number | null; content: Record<string, any>; source_reference: string; version: number };
 type Block = Record<string, any> & { type: string };
@@ -33,6 +34,8 @@ export default function LearnLessonPage() {
   const [exitOpen, setExitOpen] = useState(false);
   const [hintOpen, setHintOpen] = useState(false);
   const [challengeStarted, setChallengeStarted] = useState(false);
+  const [lessonStarted, setLessonStarted] = useState(false);
+  const [soundOn, setSoundOn] = useState(isLearnSoundOn());
   const [loadError, setLoadError] = useState<string | null>(null);
   const [returnPath, setReturnPath] = useState("/learn");
   const contentRef = useRef<HTMLDivElement>(null);
@@ -68,6 +71,7 @@ export default function LearnLessonPage() {
     setDone(false);
     setHintOpen(false);
     setChallengeStarted(false);
+    setLessonStarted(false);
     try {
     const client = db as any;
     const profile = await getAcademicProfile(user.id);
@@ -166,6 +170,7 @@ export default function LearnLessonPage() {
       if(error) throw error;
       if (!data || typeof data.is_correct !== "boolean") throw new Error("Could not check your answer.");
       setResults((current)=>({...current,[question.key]:data}));
+      playLearnSound(data.is_correct?"correct":"wrong");
     } catch(error) { toast.error(error instanceof Error ? error.message : "Could not check your answer. Try again."); }
     finally { busyRef.current = false; setSaving(false); }
   };
@@ -190,6 +195,7 @@ export default function LearnLessonPage() {
       if(blocks.length===1) await saveProgress(0,false);
       await saveProgress(blocks.length-1,true);
       setDone(true);
+      playLearnSound("complete");
     }catch{toast.error("Could not save lesson completion.");}finally{busyRef.current = false;setSaving(false);}
   };
 
@@ -249,6 +255,23 @@ export default function LearnLessonPage() {
     </div>;
   }
 
+  if(!challengeMode&&!lessonStarted&&!done&&step===0){
+    const practiceCount=visible.filter(v=>v.block.type==="question").length;
+    return <div className="learn-lesson-intro mx-auto flex min-h-[80svh] max-w-lg flex-col justify-center gap-6 px-4 py-10">
+      <Button variant="ghost" className="self-start" onClick={()=>navigate(returnPath)}><ArrowLeft />Back to road</Button>
+      <motion.div initial={reduceMotion?false:{scale:0.6,opacity:0}} animate={{scale:1,opacity:1}} transition={reduceMotion?{duration:0}:{type:"spring",stiffness:200,damping:16}} className="mx-auto grid h-24 w-24 place-items-center rounded-3xl bg-primary text-primary-foreground shadow-[0_8px_0_hsl(var(--primary)/0.45)]"><BookOpen className="h-12 w-12"/></motion.div>
+      <div className="text-center"><p className="text-xs font-extrabold uppercase tracking-[.18em] text-primary">Lesson {lesson.sequence_number}{topicTitle?` · ${topicTitle}`:""}</p><h1 className="mt-2 text-3xl font-extrabold tracking-tight">{lesson.title}</h1>{unitTitle&&<p className="mt-1 text-sm text-muted-foreground">{unitTitle}</p>}</div>
+      <div className="grid grid-cols-3 gap-3">
+        <div className="rounded-2xl border border-border bg-card p-3 text-center"><Clock className="mx-auto h-5 w-5 text-primary"/><p className="mt-1 text-xl font-extrabold tabular-nums">{lesson.estimated_minutes?`${lesson.estimated_minutes}m`:"—"}</p><p className="text-xs font-semibold text-muted-foreground">Time</p></div>
+        <div className="rounded-2xl border border-border bg-card p-3 text-center"><Layers className="mx-auto h-5 w-5 text-primary"/><p className="mt-1 text-xl font-extrabold tabular-nums">{visible.length}</p><p className="text-xs font-semibold text-muted-foreground">Cards</p></div>
+        <div className="rounded-2xl border border-border bg-card p-3 text-center"><ListChecks className="mx-auto h-5 w-5 text-primary"/><p className="mt-1 text-xl font-extrabold tabular-nums">{practiceCount}</p><p className="text-xs font-semibold text-muted-foreground">Questions</p></div>
+      </div>
+      {lesson.learning_objectives?.length>0&&<div className="rounded-2xl bg-muted/50 p-4 text-sm"><p className="font-bold">What you will learn</p><ul className="mt-2 list-disc space-y-1 pl-5 leading-6">{lesson.learning_objectives.map((item,i)=><li key={i}>{item}</li>)}</ul></div>}
+      {lesson.source_reference&&<p className="text-center text-xs text-muted-foreground">Textbook: {lesson.source_reference}</p>}
+      <Button size="lg" className="w-full font-extrabold uppercase tracking-wide" disabled={!visible.length} onClick={()=>{setLessonStarted(true);requestAnimationFrame(()=>contentRef.current?.focus());}}><PlayCircle />Start lesson</Button>
+    </div>;
+  }
+
   if(done){
     const total=questionResults.length;
     const acc=total?Math.round((correctCount/total)*100):null;
@@ -274,9 +297,10 @@ export default function LearnLessonPage() {
         <motion.div className="h-full rounded-full bg-primary" animate={{width:`${progress}%`}} transition={reduceMotion?{duration:0}:{type:"spring",stiffness:120,damping:20}}/>
       </div>
       <span className="w-10 text-right text-xs font-bold tabular-nums text-muted-foreground">{step+1}/{visible.length||1}</span>
+      <Button variant="ghost" size="icon" aria-pressed={soundOn} aria-label={soundOn?"Turn sound off":"Turn sound on"} title={soundOn?"Sound on":"Sound off"} onClick={()=>{const next=!soundOn;setSoundOn(next);setLearnSoundOn(next);}}>{soundOn?<Volume2 />:<VolumeX />}</Button>
     </header>
     <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold text-muted-foreground">{challengeMode?<><span className="inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-1 font-extrabold uppercase tracking-wide text-accent-foreground"><Swords className="h-3.5 w-3.5"/>Boss Challenge</span><span>{topicTitle}</span></>:<span>{`${unitTitle?unitTitle+" · ":""}${lesson.title}`}</span>}</div>
-    {step===0&&!challengeMode&&lesson.learning_objectives?.length>0&&<div className="mt-4 rounded-2xl bg-muted/50 p-4 text-sm"><p className="font-bold">What you will learn</p><ul className="mt-2 list-disc space-y-1 pl-5">{lesson.learning_objectives.map((item,i)=><li key={i}>{item}</li>)}</ul></div>}
+    
     <div ref={contentRef} tabIndex={-1} className="learn-lesson-content mt-6 flex-1 py-6 outline-none sm:mt-8 sm:py-8">
       <AnimatePresence mode="wait">
         {active?<motion.div key={step} initial={reduceMotion ? false : {opacity:0,x:40}} animate={{opacity:1,x:0}} exit={reduceMotion ? undefined : {opacity:0,x:-40}} transition={reduceMotion ? {duration:0} : {duration:0.22}}>{renderBlock(active)}</motion.div>
