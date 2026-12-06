@@ -3,18 +3,41 @@ import { loadEnv } from "vite";
 
 const baseURL = "http://127.0.0.1:4173";
 
-// Playwright must never send test traffic to the live Master Minds database.
-// Vite loads .env files for its web server, while Playwright itself does not;
-// inspect the same development-mode values here before starting the browser.
+// Browser tests must use the disposable Supabase instance started for CI or
+// an explicitly started local Supabase stack. Never allow a hosted project:
+// even a non-production project can contain real student data or consume quota.
 const viteEnv = loadEnv("development", process.cwd(), "VITE_");
 const configuredSupabaseUrl =
   process.env.VITE_SUPABASE_URL ?? viteEnv.VITE_SUPABASE_URL ?? "";
-const productionProjectRef = "mytbjkchvfybhyqcynnl";
 
-if (configuredSupabaseUrl.includes(`${productionProjectRef}.supabase.co`)) {
+if (!configuredSupabaseUrl) {
   throw new Error(
-    "Blocked Playwright startup: VITE_SUPABASE_URL points to the production Master Minds project. " +
-      "Run browser tests against the isolated local Supabase instance instead.",
+    "Blocked Playwright startup: VITE_SUPABASE_URL is missing. " +
+      "Start local Supabase and export its API URL before running browser tests.",
+  );
+}
+
+let supabaseHostname = "";
+try {
+  supabaseHostname = new URL(configuredSupabaseUrl).hostname.toLowerCase();
+} catch {
+  throw new Error(
+    "Blocked Playwright startup: VITE_SUPABASE_URL is not a valid URL. " +
+      "Browser tests require the local Supabase API URL.",
+  );
+}
+
+const localSupabaseHosts = new Set([
+  "localhost",
+  "127.0.0.1",
+  "[::1]",
+]);
+
+if (!localSupabaseHosts.has(supabaseHostname)) {
+  throw new Error(
+    `Blocked Playwright startup: Supabase host "${supabaseHostname}" is remote. ` +
+      "Browser tests may only use the isolated local Supabase instance; " +
+      "never use production or a hosted project for automated QA.",
   );
 }
 
