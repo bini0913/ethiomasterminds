@@ -369,9 +369,12 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
 
     // Open the lesson, advance once, leave, and confirm that the next visit resumes at the saved block.
     await student.page.getByRole("button", { name: /Learn QA Lesson v2 —/ }).click();
-    const lessonStart = student.page.getByRole("button", { name: "Start lesson", exact: true });
-    await expect(lessonStart).toBeVisible();
-    await lessonStart.click();
+    const roadLessonStart = student.page.getByRole("button", { name: "Start lesson", exact: true });
+    await expect(roadLessonStart).toBeVisible();
+    await roadLessonStart.click();
+    await expect(student.page.getByRole("heading", { name: "Learn QA Lesson v2", exact: true })).toBeVisible();
+    // The road action opens the lesson overview; start the actual lesson from there.
+    await student.page.getByRole("button", { name: "Start lesson", exact: true }).click();
     await expect(student.page.getByText("Revised main idea", { exact: true })).toBeVisible();
     await student.page.getByRole("button", { name: "Continue", exact: true }).click();
     await expect(student.page.getByRole("heading", { name: "Which answer is correct?" })).toBeVisible();
@@ -383,6 +386,7 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     // Reopen the same node: saved progress should resume at the unanswered question, not the first block.
     await student.page.getByRole("button", { name: /Learn QA Lesson v2 —/ }).click();
     await student.page.getByRole("button", { name: "Start lesson", exact: true }).click();
+    // Reopening a partially completed lesson resumes directly at the unanswered question.
     await expect(student.page.getByRole("heading", { name: "Which answer is correct?" })).toBeVisible();
     await student.page.getByRole("radio", { name: /Correct answer/ }).click();
     await student.page.getByRole("button", { name: "Check", exact: true }).click();
@@ -393,7 +397,7 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     await expect(student.page.getByRole("heading", { name: "Learn QA Unit", exact: true })).toBeVisible();
 
     // The challenge becomes available only after every lesson in this topic is complete.
-    await student.page.getByRole("button", { name: /Topic challenge — Available/ }).click();
+    await student.page.getByRole("button", { name: /Topic challenge — Ready to learn/ }).click();
     await student.page.getByRole("button", { name: "Start challenge", exact: true }).click();
     await expect(student.page.getByRole("heading", { name: "Which answer is correct?" })).toBeVisible();
     await student.page.getByRole("radio", { name: /Correct answer/ }).click();
