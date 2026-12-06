@@ -18,7 +18,7 @@ const checks = [
   ["Integration E2E exercises desktop, tablet and mobile viewports", ["1440", "768", "390"].every((width) => spec.includes(`width: ${width}`))],
   ["Integration E2E reports unexpected runtime errors", spec.includes("pageErrors") && spec.includes("Unexpected browser errors across School Teacher")],
   ["Teacher fixtures authenticate through isolated local Supabase", spec.includes("ci-teacher@masterminds.test") && spec.includes("signInWithPassword")],
-  ["Assignment-scope E2E confirms only the seeded assigned student and subject", spec.includes("CI Student") && spec.includes("Mathematics") && spec.includes("Grade 9 · A")],
+  ["Assignment-scope E2E confirms only the seeded assigned student and subject", spec.includes("CI Student") && spec.includes("Mathematics") && spec.includes("Grade 9 A")],
   ["Subject-only teacher is not offered homeroom attendance submission", spec.includes("No homeroom section assigned") && spec.includes("Submit attendance")],
   ["Behavior and messaging recipients remain assignment/parent-link scoped", spec.includes("Linked parent contacts") && spec.includes("behaviorStudent") && spec.includes("messageStudent")],
   ["Progress values remain explicitly distinct from official school results", spec.includes("not official report-card averages or school-wide rankings")],
