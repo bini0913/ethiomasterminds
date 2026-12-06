@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { CheckCircle2, Lightbulb, Loader2, X, XCircle, Trophy, Target, Flame, ArrowLeft, BookOpen, Swords, Layers, ListChecks, Clock, Volume2, VolumeX, PlayCircle } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -57,7 +57,10 @@ export default function LearnLessonPage() {
   const [results, setResults] = useState<Record<string,{is_correct:boolean;correct_option:string;explanation:string}>>({});
   const routeKey = `${lessonId}:${challengeMode ? "challenge" : "lesson"}:${challengeTopicId}`;
   const previousRouteKey = useRef(routeKey);
-  useEffect(() => {
+  // Reset route-scoped player state before the browser can accept input on the
+  // newly navigated route. A passive effect can run after the challenge intro
+  // is painted, allowing a fast "Start challenge" click to be overwritten.
+  useLayoutEffect(() => {
     if (previousRouteKey.current === routeKey) return;
     previousRouteKey.current = routeKey;
     setStep(0);
