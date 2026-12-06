@@ -262,7 +262,7 @@ const AppChrome = ({ children }: { children: React.ReactNode }) => {
         
       </aside>}
       <div className={isUpperStudent ? "mm-studio-upper-content md:pl-[72px] lg:pl-64" : ""}>
-      {!isHome && <header className={isUpperStudent ? "sticky top-0 z-50 border-b border-border/60 bg-background/95 backdrop-blur-xl supports-[backdrop-filter]:bg-background/80" : "sticky top-0 z-50 border-b border-border/60 bg-background/95 backdrop-blur-xl supports-[backdrop-filter]:bg-background/80"}>
+      {!isHome && <header data-testid="generic-app-chrome-header" className="sticky top-0 z-50 border-b border-border/60 bg-background/95 backdrop-blur-xl supports-[backdrop-filter]:bg-background/80">
         <div className="mx-auto flex h-14 w-full max-w-7xl items-center justify-between gap-3 px-3 sm:px-5">
           <div className="flex min-w-0 items-center gap-2">
             <div className="flex items-center gap-1">
