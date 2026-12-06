@@ -203,7 +203,7 @@ const Index: React.FC = () => {
   };
   
   return (
-    <div className="min-h-screen bg-background pb-[calc(5rem+env(safe-area-inset-bottom))]">
+    <div className={tier === "upper" ? "min-h-screen bg-background" : "min-h-screen bg-background pb-[calc(5rem+env(safe-area-inset-bottom))]"}>
       {renderContent()}
     </div>
   );
