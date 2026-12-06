@@ -293,7 +293,7 @@ const Chat: React.FC = () => {
     try {
       const { data, error } = await supabase
         .from("group_messages")
-        .select("*")
+        .select("id, group_id, sender_id, content, message_type, attachment_url, reply_to_id, created_at")
         .eq("group_id", roomId)
         .order("created_at", { ascending: true })
         .limit(200);

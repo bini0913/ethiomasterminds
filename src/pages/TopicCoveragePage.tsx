@@ -102,7 +102,6 @@ const TopicCoveragePage: React.FC = () => {
       .channel(`topic-coverage-live-${user.id}`)
       .on("postgres_changes", { event: "*", schema: "public", table: upperStudent ? "upper_student_topic_progress" : "topic_progress", filter: `user_id=eq.${user.id}` }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "academic_book_analyses", filter: `user_id=eq.${user.id}` }, refresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "library_books" }, refresh)
       .subscribe();
 
     return () => {

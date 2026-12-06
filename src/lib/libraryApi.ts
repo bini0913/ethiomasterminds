@@ -97,6 +97,12 @@ export interface CreateBookPayload {
 
 const db = supabase as any;
 
+const LIBRARY_BOOK_COLUMNS = 'id, title, author, subject, description, grade_level, type, book_category, status, pdf_path, thumbnail_path, uploader_id, uploader_role, created_at, updated_at, download_count';
+const HIGHLIGHT_COLUMNS = 'id, user_id, book_id, page_number, selected_text, highlight_color, note, created_at';
+const GENERATED_QUESTION_COLUMNS = 'id, user_id, book_id, page_number, question, answer, difficulty, source_excerpt, created_at';
+const READING_PROGRESS_COLUMNS = 'id, user_id, book_id, last_page, completion_percent, time_spent_seconds';
+const AI_CONTENT_COLUMNS = 'id, user_id, book_id, action, source_hash, source_excerpt, response, created_at';
+
 type UploaderProfile = NonNullable<LibraryBook['profiles']>;
 
 async function fetchUploaderProfiles(uploaderIds: string[]) {
@@ -170,8 +176,9 @@ export async function listBooks(options?: { includePending?: boolean; userId?: s
 
   let query = db
     .from('library_books')
-    .select('*')
-    .order('created_at', { ascending: false });
+    .select(LIBRARY_BOOK_COLUMNS)
+    .order('created_at', { ascending: false })
+    .limit(500);
 
   if (includePending) {
     // no additional filters
@@ -189,10 +196,11 @@ export async function listBooks(options?: { includePending?: boolean; userId?: s
 export async function listAssignedBooks(userId: string) {
   const { data, error } = await db
     .from('book_permissions')
-    .select('book_id, library_books!inner(*)')
+    .select(`book_id, library_books!inner(${LIBRARY_BOOK_COLUMNS})`)
     .eq('user_id', userId)
     .eq('can_read', true)
-    .eq('library_books.status', 'approved');
+    .eq('library_books.status', 'approved')
+    .limit(500);
 
   if (error) throw error;
   const books = (data || []).map((row: any) => row.library_books).filter(Boolean) as LibraryBook[];
@@ -321,7 +329,7 @@ export async function createBook(payload: CreateBookPayload) {
       uploader_id: payload.uploaderId,
       uploader_role: payload.uploaderRole,
     })
-    .select('*')
+    .select(LIBRARY_BOOK_COLUMNS)
     .single();
 
   if (error) {
@@ -399,7 +407,7 @@ export async function createBook(payload: CreateBookPayload) {
     }
     const { data: schoolBook, error: schoolBookError } = await db
       .from('library_books')
-      .select('*')
+      .select(LIBRARY_BOOK_COLUMNS)
       .eq('id', createdBook.id)
       .single();
     if (schoolBookError) {
@@ -423,7 +431,7 @@ export async function updateBook(id: string, patch: Partial<Pick<LibraryBook, 't
     .from('library_books')
     .update(patch)
     .eq('id', id)
-    .select('*')
+    .select(LIBRARY_BOOK_COLUMNS)
     .single();
 
   if (error) throw error;
@@ -518,7 +526,7 @@ export async function listBookmarks(userId: string) {
 }
 
 export async function listHighlights(userId: string, bookId?: string) {
-  let query = db.from('highlights').select('*').eq('user_id', userId).order('created_at', { ascending: false });
+  let query = db.from('highlights').select(HIGHLIGHT_COLUMNS).eq('user_id', userId).order('created_at', { ascending: false }).limit(500);
   if (bookId) query = query.eq('book_id', bookId);
   const { data, error } = await query;
   if (error) throw error;
@@ -526,13 +534,13 @@ export async function listHighlights(userId: string, bookId?: string) {
 }
 
 export async function createHighlight(payload: Omit<ReaderHighlight, 'id' | 'created_at'>) {
-  const { data, error } = await db.from('highlights').insert(payload).select('*').single();
+  const { data, error } = await db.from('highlights').insert(payload).select(HIGHLIGHT_COLUMNS).single();
   if (error) throw error;
   return data as ReaderHighlight;
 }
 
 export async function listGeneratedQuestions(userId: string, bookId?: string) {
-  let query = db.from('ai_generated_questions').select('*').eq('user_id', userId).order('created_at', { ascending: false });
+  let query = db.from('ai_generated_questions').select(GENERATED_QUESTION_COLUMNS).eq('user_id', userId).order('created_at', { ascending: false }).limit(500);
   if (bookId) query = query.eq('book_id', bookId);
   const { data, error } = await query;
   if (error) throw error;
@@ -541,7 +549,7 @@ export async function listGeneratedQuestions(userId: string, bookId?: string) {
 
 export async function saveGeneratedQuestions(entries: Omit<GeneratedQuestion, 'id' | 'created_at'>[]) {
   if (!entries.length) return [] as GeneratedQuestion[];
-  const { data, error } = await db.from('ai_generated_questions').insert(entries).select('*');
+  const { data, error } = await db.from('ai_generated_questions').insert(entries).select(GENERATED_QUESTION_COLUMNS);
   if (error) throw error;
   return (data || []) as GeneratedQuestion[];
 }
@@ -550,7 +558,7 @@ export async function upsertReadingProgress(payload: Omit<ReadingProgressEntry, 
   const { data, error } = await db
     .from('reading_progress')
     .upsert(payload, { onConflict: 'book_id,user_id' })
-    .select('*')
+    .select(READING_PROGRESS_COLUMNS)
     .single();
 
   if (error) throw error;
@@ -558,7 +566,7 @@ export async function upsertReadingProgress(payload: Omit<ReadingProgressEntry, 
 }
 
 export async function listReadingProgress(userId: string) {
-  const { data, error } = await db.from('reading_progress').select('*').eq('user_id', userId);
+  const { data, error } = await db.from('reading_progress').select(READING_PROGRESS_COLUMNS).eq('user_id', userId).limit(500);
   if (error) throw error;
   return (data || []) as ReadingProgressEntry[];
 }
@@ -566,7 +574,7 @@ export async function listReadingProgress(userId: string) {
 export async function findCachedAIContent(payload: Pick<AIContentEntry, 'user_id' | 'book_id' | 'action' | 'source_hash'>) {
   const { data, error } = await db
     .from('ai_content')
-    .select('*')
+    .select(AI_CONTENT_COLUMNS)
     .match(payload)
     .order('created_at', { ascending: false })
     .limit(1)
@@ -577,7 +585,7 @@ export async function findCachedAIContent(payload: Pick<AIContentEntry, 'user_id
 }
 
 export async function saveAIContent(entry: Omit<AIContentEntry, 'id' | 'created_at'>) {
-  const { data, error } = await db.from('ai_content').insert(entry).select('*').single();
+  const { data, error } = await db.from('ai_content').insert(entry).select(AI_CONTENT_COLUMNS).single();
   if (error) throw error;
   return data as AIContentEntry;
 }

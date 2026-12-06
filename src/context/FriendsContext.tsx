@@ -93,7 +93,7 @@ export const FriendsProvider = ({ children }: { children: ReactNode }) => {
       // Fetch ALL friendships involving this user
       const { data: allFriendships, error: friendshipsError } = await db
         .from('friends')
-        .select('*')
+        .select('id, user_id, friend_id, status, created_at')
         .or(`user_id.eq.${user.id},friend_id.eq.${user.id}`);
 
       if (friendshipsError) throw friendshipsError;
@@ -215,7 +215,7 @@ export const FriendsProvider = ({ children }: { children: ReactNode }) => {
       // Fetch messages
       const { data: messagesData, error: messagesError } = await db
         .from('messages')
-        .select('*')
+        .select('id, sender_id, receiver_id, content, read, created_at')
         .or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`)
         .order('created_at', { ascending: true })
         .limit(500);

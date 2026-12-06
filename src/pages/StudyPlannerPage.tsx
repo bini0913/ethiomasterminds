@@ -109,7 +109,6 @@ const StudyPlannerPage: React.FC = () => {
       .channel(`study-planner-live-${user.id}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "study_plans", filter: `user_id=eq.${user.id}` }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "academic_book_analyses", filter: `user_id=eq.${user.id}` }, refresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "library_books" }, refresh)
       .subscribe();
     return () => {
       if (refreshTimer !== null) window.clearTimeout(refreshTimer);
