@@ -1,6 +1,5 @@
 import { db } from "@/integrations/untypedClient";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import { useUser } from "@/context/UserContext";
 
 export type EarlyProgressRow = {
@@ -24,6 +23,7 @@ export function useEarlyProgress() {
     if (!user?.id) {
       setRows([]);
       setIsLoading(false);
+      setError(null);
       return;
     }
 
@@ -31,39 +31,26 @@ export function useEarlyProgress() {
     setError(null);
 
     try {
+      // This is the canonical per-activity aggregate. The attempts table is
+      // an answer ledger and intentionally has no completion flag.
       const { data, error: queryError } = await db
-        .from("early_activity_attempts")
-        .select("activity_id,skill,correct,xp_earned,coins_earned,created_at")
+        .from("early_activity_progress")
+        .select("activity_id,skill,attempts,correct_answers,completions,xp_earned,coins_earned,last_played_at")
         .eq("user_id", user.id)
-        .not("question_id", "is", null)
-        .order("created_at", { ascending: false });
+        .order("last_played_at", { ascending: false });
 
       if (queryError) throw queryError;
 
-      const grouped = new Map<string, EarlyProgressRow>();
-      for (const attempt of data ?? []) {
-        const existing = grouped.get(attempt.activity_id) ?? {
-          activity_id: attempt.activity_id,
-          skill: attempt.skill,
-          attempts: 0,
-          correct_answers: 0,
-          completions: 0,
-          xp_earned: 0,
-          coins_earned: 0,
-          last_played_at: attempt.created_at,
-        };
-        existing.attempts += 1;
-        existing.correct_answers += attempt.correct ? 1 : 0;
-        existing.xp_earned += Number(attempt.xp_earned ?? 0);
-        existing.coins_earned += Number(attempt.coins_earned ?? 0);
-        if (!existing.last_played_at || attempt.created_at > existing.last_played_at) {
-          existing.last_played_at = attempt.created_at;
-        }
-        grouped.set(attempt.activity_id, existing);
-      }
-      setRows([...grouped.values()].sort((a, b) =>
-        (b.last_played_at ?? "").localeCompare(a.last_played_at ?? "")
-      ));
+      setRows((data ?? []).map((row: any) => ({
+        activity_id: String(row.activity_id),
+        skill: String(row.skill ?? ""),
+        attempts: Number(row.attempts ?? 0),
+        correct_answers: Number(row.correct_answers ?? 0),
+        completions: Number(row.completions ?? 0),
+        xp_earned: Number(row.xp_earned ?? 0),
+        coins_earned: Number(row.coins_earned ?? 0),
+        last_played_at: row.last_played_at ?? null,
+      })));
     } catch (loadError) {
       console.error("Early progress load failed:", loadError);
       setError(loadError instanceof Error ? loadError.message : "Could not load learning progress.");
