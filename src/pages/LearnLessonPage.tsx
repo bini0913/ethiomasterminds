@@ -21,7 +21,7 @@ export default function LearnLessonPage() {
   const { lessonId = "" } = useParams();
   const { user } = useUser();
   const navigate = useNavigate();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const challengeMode = params.get("mode") === "challenge";
   const challengeTopicId = params.get("topicId") || "";
   const reduceMotion = useReducedMotion();
@@ -33,7 +33,7 @@ export default function LearnLessonPage() {
   const [saving, setSaving] = useState(false);
   const [exitOpen, setExitOpen] = useState(false);
   const [hintOpen, setHintOpen] = useState(false);
-  const [challengeStarted, setChallengeStarted] = useState(false);
+  const challengeStarted = params.get("started") === "1";
   const [lessonStarted, setLessonStarted] = useState(false);
   const [soundOn, setSoundOn] = useState(isLearnSoundOn());
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -68,7 +68,6 @@ export default function LearnLessonPage() {
     setResults({});
     setDone(false);
     setHintOpen(false);
-    setChallengeStarted(false);
     setLessonStarted(false);
   }, [routeKey]);
   const blocks = useMemo(() => lesson ? getBlocks(lesson.content) : [], [lesson]);
@@ -262,7 +261,7 @@ export default function LearnLessonPage() {
         <li>• Your answers count toward this topic's Boss Challenge and mastery evidence.</li>
         <li>• You can leave at any time; answers already checked stay recorded.</li>
       </ul>
-      <Button size="lg" className="w-full font-extrabold uppercase tracking-wide" disabled={!visible.length} onClick={()=>setChallengeStarted(true)}><Swords />Start challenge</Button>
+      <Button size="lg" className="w-full font-extrabold uppercase tracking-wide" disabled={!visible.length} onClick={()=>setParams((current)=>{const next=new URLSearchParams(current);next.set("started","1");return next;},{replace:true})}><Swords />Start challenge</Button>
     </div>;
   }
 
