@@ -23,6 +23,38 @@ const portals = [
 
 test.skip(!supabaseUrl || !supabaseKey, 'Signed-in portal tests require the isolated local Supabase CI environment.');
 
+type PortalQaDiagnostics = {
+  pageErrors: string[];
+  consoleErrors: string[];
+  failedRequests: string[];
+};
+const portalQaDiagnostics = new WeakMap<Page, PortalQaDiagnostics>();
+
+test.beforeEach(async ({ page }) => {
+  const diagnostics: PortalQaDiagnostics = { pageErrors: [], consoleErrors: [], failedRequests: [] };
+  portalQaDiagnostics.set(page, diagnostics);
+  page.on('pageerror', (error) => diagnostics.pageErrors.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') diagnostics.consoleErrors.push(message.text());
+  });
+  page.on('requestfailed', (request) => {
+    diagnostics.failedRequests.push(`${request.method()} ${request.url()}: ${request.failure()?.errorText ?? 'request failed'}`);
+  });
+});
+
+test.afterEach(async ({ page }) => {
+  const info = test.info();
+  if (info.status === 'passed') return;
+  const bodyText = await page.locator('body').innerText().catch(() => '<body unavailable>');
+  console.log('[portal-qa-failure-diagnostics]', JSON.stringify({
+    test: info.title,
+    status: info.status,
+    url: page.url(),
+    bodyText: bodyText.slice(0, 4000),
+    ...(portalQaDiagnostics.get(page) ?? {}),
+  }));
+});
+
 async function authenticateAs(page: Page, email: string) {
   const client = createClient(supabaseUrl!, supabaseKey!, {
     auth: { persistSession: false, autoRefreshToken: false },
