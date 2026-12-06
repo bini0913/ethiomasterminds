@@ -7,7 +7,25 @@ ALTER TABLE public.parent_links
 CREATE UNIQUE INDEX IF NOT EXISTS parent_links_link_code_uidx
   ON public.parent_links (upper(link_code));
 
-DROP POLICY IF EXISTS "parent manages own link" ON public.parent_links;
+-- Remove every legacy direct-write policy, not only the former parent policy.
+-- Parent-link mutations must go through the role-checked, single-use RPCs below.
+DO $policies$
+DECLARE
+  policy_record record;
+BEGIN
+  FOR policy_record IN
+    SELECT policy.polname
+    FROM pg_catalog.pg_policy AS policy
+    WHERE policy.polrelid = 'public.parent_links'::regclass
+      AND policy.polcmd IN ('a', 'w', 'd', '*')
+  LOOP
+    EXECUTE format(
+      'DROP POLICY %I ON public.parent_links',
+      policy_record.polname
+    );
+  END LOOP;
+END;
+$policies$;
 
 ALTER TABLE public.parent_links ENABLE ROW LEVEL SECURITY;
 
