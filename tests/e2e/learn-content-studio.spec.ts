@@ -387,8 +387,7 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     // Reopen the same node: saved progress should resume at the unanswered question, not the first block.
     await student.page.getByRole("button", { name: /Learn QA Lesson v2 —/ }).click();
     await student.page.getByRole("button", { name: "Start lesson", exact: true }).click();
-    await expect(student.page.getByRole("heading", { name: "Learn QA Lesson v2", exact: true })).toBeVisible();
-    await student.page.getByRole("button", { name: "Start lesson", exact: true }).click();
+    // Reopening a partially completed lesson resumes directly at the unanswered question.
     await expect(student.page.getByRole("heading", { name: "Which answer is correct?" })).toBeVisible();
     await student.page.getByRole("radio", { name: /Correct answer/ }).click();
     await student.page.getByRole("button", { name: "Check", exact: true }).click();
