@@ -54,7 +54,8 @@ export const RoomProvider = ({ children }: { children: ReactNode }) => {
         .from('multiplayer_rooms')
         .select('id, name, host_id, max_players, subject, difficulty, question_count, game_mode, status, created_at, current_question, started_at, finished_at, has_password')
         .in('status', ['waiting', 'countdown'])
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false })
+        .limit(50);
       if (error) throw error;
 
       const roomIds = (data || []).map((r) => r.id);
@@ -122,21 +123,38 @@ export const RoomProvider = ({ children }: { children: ReactNode }) => {
       }, 250);
     };
 
-    const channel = supabase
-      .channel('rooms-realtime')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'multiplayer_rooms' }, scheduleRefresh)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'room_players' }, scheduleRefresh)
+    const channels = [supabase
+      .channel(`rooms-realtime-${currentRoom?.id ?? 'directory'}`)
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'multiplayer_rooms',
+        filter: 'status=in.(waiting,countdown)',
+      }, scheduleRefresh)
       .subscribe((status) => {
         if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
           console.error('Rooms realtime:', status);
         }
-      });
+      }), ...(currentRoom?.id ? [supabase
+        .channel(`room-members-${currentRoom.id}`)
+        .on('postgres_changes', {
+          event: '*',
+          schema: 'public',
+          table: 'room_players',
+          filter: `room_id=eq.${currentRoom.id}`,
+        }, scheduleRefresh)
+        .subscribe()] : [])];
+
+    const fallbackRefresh = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void fetchRooms();
+    }, 60_000);
 
     return () => {
       if (refreshTimer !== undefined) window.clearTimeout(refreshTimer);
-      void supabase.removeChannel(channel);
+      window.clearInterval(fallbackRefresh);
+      channels.forEach((subscription) => void supabase.removeChannel(subscription));
     };
-  }, [fetchRooms, isRoomRoute, user?.id]);
+  }, [currentRoom?.id, fetchRooms, isRoomRoute, user?.id]);
 
   const createRoom = async (name: string, settings: Room['gameSettings'], maxPlayers: number, password?: string): Promise<Room | null> => {
     if (!user?.id) return null;

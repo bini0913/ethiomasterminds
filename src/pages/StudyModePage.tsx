@@ -182,12 +182,12 @@ const StudyModePage: React.FC = () => {
       }
 
       const [sessionsRes, tasksRes, competitionsRes, participantsRes, liveRes, settingsRes, statsRes] = await Promise.all([
-        db.from("study_sessions").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(100),
-        db.from("study_tasks").select("*").eq("user_id", user.id).order("created_at", { ascending: false }),
-        db.from("study_competitions").select("*").order("created_at", { ascending: false }).limit(50),
-        db.from("study_participants").select("*").order("total_study_time", { ascending: false }),
-        db.from("study_live_status").select("*").eq("is_studying", true).gte("updated_at", new Date(Date.now() - 90_000).toISOString()),
-        db.from("study_settings").select("*").eq("user_id", user.id).maybeSingle(),
+        db.from("study_sessions").select("id, user_id, start_time, end_time, duration, planned_duration, mode, status, created_at, competition_id, paused_at, paused_seconds").eq("user_id", user.id).order("created_at", { ascending: false }).limit(100),
+        db.from("study_tasks").select("id, user_id, task_title, completed, created_at").eq("user_id", user.id).order("created_at", { ascending: false }),
+        db.from("study_competitions").select("id, name, created_by, start_time, end_time, status, created_at").order("created_at", { ascending: false }).limit(50),
+        db.from("study_participants").select("id, competition_id, user_id, total_study_time").order("total_study_time", { ascending: false }),
+        db.from("study_live_status").select("user_id, is_studying, current_session_start").eq("is_studying", true).gte("updated_at", new Date(Date.now() - 90_000).toISOString()),
+        db.from("study_settings").select("user_id, default_study_time, default_break_time, auto_start_break").eq("user_id", user.id).maybeSingle(),
         db.rpc("get_study_mode_stats", { p_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" }),
       ]);
 
@@ -299,13 +299,13 @@ const StudyModePage: React.FC = () => {
     };
 
     const channel = supabase
-      .channel(`study-mode-full-${user.id}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "study_sessions" }, refresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "study_tasks" }, refresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "study_competitions" }, refresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "study_participants" }, refresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "study_live_status" }, refresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "study_settings" }, refresh)
+      .channel(`study-mode-${user.id}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "study_sessions", filter: `user_id=eq.${user.id}` }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "study_tasks", filter: `user_id=eq.${user.id}` }, refresh)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "study_competitions", filter: "status=eq.active" }, refresh)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "study_competitions", filter: "status=eq.active" }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "study_live_status", filter: "is_studying=eq.true" }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "study_settings", filter: `user_id=eq.${user.id}` }, refresh)
       .subscribe((status) => {
         if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
           console.warn("[Study Mode] Realtime subscription status:", status);
@@ -354,7 +354,7 @@ const StudyModePage: React.FC = () => {
         .catch((error) => console.warn("Study presence heartbeat failed:", error));
     };
     heartbeat();
-    const timer = window.setInterval(heartbeat, 30_000);
+    const timer = window.setInterval(heartbeat, 60_000);
     return () => window.clearInterval(timer);
   }, [user?.id, activeSession?.id]);
 
