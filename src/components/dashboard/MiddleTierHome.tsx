@@ -2,6 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, ChevronRight, Flame, Gamepad2, GraduationCap, LibraryBig, Play, Sparkles, Store, Timer, Trophy, Users, Zap } from "lucide-react";
 import { useUser } from "@/context/UserContext";
+import { db } from "@/integrations/untypedClient";
 import { useCurrency } from "@/context/CurrencyContext";
 import { getXpProgressInLevel } from "@/lib/rankSystem";
 import { useAchievements } from "@/context/AchievementsContext";
@@ -20,11 +21,56 @@ const quickLinks = [
   { title: "Meet your community", sub: "Learn together", to: "/social", icon: Users, className: "bg-accent/15 text-accent" },
 ];
 
+type QuizResultRow = { correct_answers: number | null; total_questions: number | null; completed_at: string | null };
+
 const MiddleTierHome: React.FC = () => {
   const { user } = useUser();
   const { coins, dailyStreak } = useCurrency();
   const { unlockedBadges } = useAchievements();
   const [selectedMission, setSelectedMission] = React.useState(missions[0].id);
+  const [quizResults, setQuizResults] = React.useState<QuizResultRow[]>([]);
+  const [quizResultsLoading, setQuizResultsLoading] = React.useState(true);
+  const [quizResultsError, setQuizResultsError] = React.useState<string | null>(null);
+  const [quizResultsRetry, setQuizResultsRetry] = React.useState(0);
+
+  React.useEffect(() => {
+    if (!user?.id) {
+      setQuizResults([]);
+      setQuizResultsLoading(false);
+      setQuizResultsError(null);
+      return;
+    }
+    let active = true;
+    const loadQuizResults = async () => {
+      setQuizResultsLoading(true);
+      setQuizResultsError(null);
+      try {
+        const response = await db.from("quiz_results")
+          .select("correct_answers,total_questions,completed_at")
+          .eq("student_id", user.id)
+          .order("completed_at", { ascending: false })
+          .limit(30);
+        if (!active) return;
+        if (response.error) throw response.error;
+        setQuizResults((response.data || []) as QuizResultRow[]);
+      } catch (error) {
+        if (!active) return;
+        console.error("Grades 5–8 learning summary could not be loaded:", error);
+        setQuizResults([]);
+        setQuizResultsError("Saved quiz results are temporarily unavailable.");
+      } finally {
+        if (active) setQuizResultsLoading(false);
+      }
+    };
+    void loadQuizResults();
+    return () => { active = false; };
+  }, [user?.id, quizResultsRetry]);
+
+  const quizTotals = quizResults.reduce((total, result) => ({
+    correct: total.correct + Math.max(0, Number(result.correct_answers) || 0),
+    questions: total.questions + Math.max(0, Number(result.total_questions) || 0),
+  }), { correct: 0, questions: 0 });
+  const quizAccuracy = quizTotals.questions > 0 ? Math.round((quizTotals.correct / quizTotals.questions) * 100) : null;
   const firstName = user?.name?.trim().split(/\s+/)[0] || "Learner";
   const xp = user?.xp ?? 0;
   const level = user?.level ?? 1;
@@ -61,6 +107,21 @@ const MiddleTierHome: React.FC = () => {
             <div className="rounded-2xl border border-border/80 bg-card p-3 shadow-sm sm:p-4"><div className="flex items-center gap-2 text-warning"><Flame className="h-4 w-4" aria-hidden="true" /><span className="text-xs font-bold uppercase tracking-wider">Streak</span></div><p className="mt-2 font-display text-2xl font-extrabold tabular-nums sm:text-3xl">{dailyStreak}</p><p className="text-xs text-muted-foreground">days in a row</p></div>
             <div className="rounded-2xl border border-border/80 bg-card p-3 shadow-sm sm:p-4"><div className="flex items-center gap-2 text-primary"><Zap className="h-4 w-4" aria-hidden="true" /><span className="text-xs font-bold uppercase tracking-wider">XP</span></div><p className="mt-2 font-display text-2xl font-extrabold tabular-nums sm:text-3xl">{xp.toLocaleString()}</p><p className="text-xs text-muted-foreground">total earned</p></div>
             <div className="rounded-2xl border border-border/80 bg-card p-3 shadow-sm sm:p-4"><div className="flex items-center gap-2 text-accent"><Store className="h-4 w-4" aria-hidden="true" /><span className="text-xs font-bold uppercase tracking-wider">Coins</span></div><p className="mt-2 font-display text-2xl font-extrabold tabular-nums sm:text-3xl">{coins.toLocaleString()}</p><p className="text-xs text-muted-foreground">ready to spend</p></div>
+          </section>
+
+          <section aria-labelledby="middle-learning-summary-title" className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div><p className="text-xs font-bold uppercase tracking-[.16em] text-primary">Your saved results</p><h2 id="middle-learning-summary-title" className="mt-1 text-xl font-extrabold">Practice summary</h2><p className="mt-1 text-sm text-muted-foreground">Based on your 30 most recent completed quizzes.</p></div>
+              <Link to="/quiz" className="inline-flex min-h-9 items-center gap-1 rounded-lg px-3 text-sm font-bold text-primary hover:bg-primary/10">Practice now <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
+            </div>
+            {quizResultsLoading ? <p className="mt-5 text-sm text-muted-foreground" role="status">Loading your saved quiz results…</p> : quizResultsError ? <div className="mt-4 rounded-xl border border-warning/30 bg-warning/5 p-4"><p className="text-sm text-muted-foreground">{quizResultsError}</p><button type="button" onClick={() => setQuizResultsRetry((count) => count + 1)} className="mt-2 text-sm font-bold text-primary underline-offset-2 hover:underline">Try again</button></div> : quizResults.length ? <>
+              <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <div className="rounded-xl bg-muted/60 p-3"><p className="text-xs font-semibold text-muted-foreground">Completed quizzes</p><p className="mt-1 text-2xl font-extrabold tabular-nums">{quizResults.length}</p></div>
+                <div className="rounded-xl bg-muted/60 p-3"><p className="text-xs font-semibold text-muted-foreground">Questions answered</p><p className="mt-1 text-2xl font-extrabold tabular-nums">{quizTotals.questions.toLocaleString()}</p></div>
+                <div className="col-span-2 rounded-xl bg-muted/60 p-3 sm:col-span-1"><p className="text-xs font-semibold text-muted-foreground">Accuracy</p><p className="mt-1 text-2xl font-extrabold tabular-nums">{quizAccuracy === null ? "—" : `${quizAccuracy}%`}</p></div>
+              </div>
+              <div className="mt-4 space-y-2">{quizResults.slice(0, 3).map((result, index) => <div key={`${result.completed_at ?? "saved"}-${index}`} className="flex items-center justify-between gap-3 rounded-xl border border-border/70 px-3 py-2.5"><div className="min-w-0"><p className="text-sm font-semibold">Completed quiz</p><p className="text-xs text-muted-foreground">{result.completed_at ? new Date(result.completed_at).toLocaleString() : "Saved result"}</p></div><span className="shrink-0 text-sm font-bold tabular-nums">{Number(result.correct_answers) || 0}/{Number(result.total_questions) || 0}</span></div>)}</div>
+            </> : <div className="mt-4 rounded-xl border border-dashed border-border p-5 text-center"><p className="text-sm font-semibold">No completed quizzes recorded yet</p><p className="mt-1 text-xs text-muted-foreground">Your saved scores and accuracy will appear here after your first completed quiz.</p><Link to="/quiz" className="mt-3 inline-flex min-h-9 items-center gap-1 rounded-lg bg-primary px-3 text-sm font-bold text-primary-foreground">Start a quiz <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></div>}
           </section>
 
           <section aria-labelledby="learning-path-title">
