@@ -50,26 +50,58 @@ const StudyPlannerPage: React.FC = () => {
   const [planSettings, setPlanSettings] = useState({ sessionsPerDay: 2, daysPerWeek: 5, minutesPerSession: 40, finishDays: 30, unitsPerBook: 12 });
   const [showPlanSettings, setShowPlanSettings] = useState(false);
 
+  const planRequestVersion = React.useRef(0);
+
   const fetchPlans = useCallback(async () => {
-    const auth = await supabase.auth.getUser();
-    if (!user || !auth.data.user?.id) return;
-    const weekStart = format(startOfWeek(new Date()), "yyyy-MM-dd");
-    const weekEnd = format(addDays(startOfWeek(new Date()), 89), "yyyy-MM-dd");
+    const requestVersion = ++planRequestVersion.current;
+    if (!user?.id) {
+      setPlans([]);
+      setIsLoading(false);
+      return;
+    }
 
-    const { data, error } = await supabase
-      .from("study_plans")
-      .select("*")
-      .eq("user_id", auth.data.user.id)
-      .gte("scheduled_date", weekStart)
-      .lte("scheduled_date", weekEnd)
-      .order("scheduled_date");
+    setIsLoading(true);
+    try {
+      const auth = await supabase.auth.getUser();
+      const authenticatedUserId = auth.data.user?.id;
+      if (auth.error || !authenticatedUserId || authenticatedUserId !== user.id) {
+        if (requestVersion === planRequestVersion.current) {
+          setPlans([]);
+          setIsLoading(false);
+        }
+        return;
+      }
 
-    if (error) { console.error(error); toast.error("Failed to load study plans"); }
-    if (data) setPlans(data);
-    setIsLoading(false);
-  }, [user]);
+      const weekStart = format(startOfWeek(new Date()), "yyyy-MM-dd");
+      const weekEnd = format(addDays(startOfWeek(new Date()), 89), "yyyy-MM-dd");
+      const { data, error } = await supabase
+        .from("study_plans")
+        .select("*")
+        .eq("user_id", authenticatedUserId)
+        .gte("scheduled_date", weekStart)
+        .lte("scheduled_date", weekEnd)
+        .order("scheduled_date");
 
-  useEffect(() => { if (user) fetchPlans(); }, [fetchPlans, user]);
+      if (requestVersion !== planRequestVersion.current) return;
+      if (error) {
+        console.error(error);
+        setPlans([]);
+        toast.error("Failed to load study plans");
+        return;
+      }
+      setPlans(data || []);
+    } catch (error) {
+      if (requestVersion === planRequestVersion.current) {
+        console.error("Study plans could not be loaded:", error);
+        setPlans([]);
+        toast.error("Failed to load study plans");
+      }
+    } finally {
+      if (requestVersion === planRequestVersion.current) setIsLoading(false);
+    }
+  }, [user?.id]);
+
+  useEffect(() => { void fetchPlans(); }, [fetchPlans]);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -171,18 +203,30 @@ const StudyPlannerPage: React.FC = () => {
     return () => { cancelled = true; };
   }, [user?.id, user?.grade]);
 
+  const getCurrentStudentId = async (): Promise<string | null> => {
+    const { data, error } = await supabase.auth.getUser();
+    const authenticatedUserId = data.user?.id;
+    if (error || !authenticatedUserId || authenticatedUserId !== user?.id) {
+      toast.error("Your sign-in session is unavailable. Please sign in again.");
+      return null;
+    }
+    return authenticatedUserId;
+  };
+
   const addPlan = async () => {
-    const auth = await supabase.auth.getUser();
     if (!subjects.length) {
       toast.error("Choose your study subjects in Academic Prep before adding a task.");
       return;
     }
-    if (!user || !auth.data.user?.id || !newTopic.trim() || !newSubject) {
+    if (!newTopic.trim() || !newSubject) {
       toast.error("Choose a subject and enter a topic.");
       return;
     }
+    const studentId = await getCurrentStudentId();
+    if (!studentId) return;
+
     const { error } = await supabase.from("study_plans").insert({
-      user_id: auth.data.user.id,
+      user_id: studentId,
       subject: newSubject,
       topic: newTopic.trim(),
       scheduled_date: newDate,
@@ -192,13 +236,25 @@ const StudyPlannerPage: React.FC = () => {
     toast.success("Study plan added!");
     setShowAdd(false);
     setNewTopic("");
-    fetchPlans();
+    void fetchPlans();
   };
 
   const toggleComplete = async (plan: StudyPlan) => {
-    const { error } = await supabase.from("study_plans").update({ completed: !plan.completed }).eq("id", plan.id);
-    if (error) { toast.error("Failed to update"); return; }
-    setPlans(prev => prev.map(p => p.id === plan.id ? { ...p, completed: !p.completed } : p));
+    const studentId = await getCurrentStudentId();
+    if (!studentId) return;
+    const { data, error } = await supabase
+      .from("study_plans")
+      .update({ completed: !plan.completed })
+      .eq("id", plan.id)
+      .eq("user_id", studentId)
+      .select("id")
+      .maybeSingle();
+    if (error || !data) {
+      if (error) console.error("Could not update study plan:", error);
+      toast.error("The study task could not be updated. Please retry.");
+      return;
+    }
+    setPlans(prev => prev.map(p => p.id === plan.id ? { ...p, completed: !plan.completed } : p));
 
     if (!plan.completed) {
       // Completing a planner item records study activity; it does not mint XP.
@@ -208,8 +264,16 @@ const StudyPlannerPage: React.FC = () => {
   };
 
   const deletePlan = async (id: string) => {
-    const { error } = await supabase.from("study_plans").delete().eq("id", id);
-    if (error) {
+    const studentId = await getCurrentStudentId();
+    if (!studentId) return;
+    const { data, error } = await supabase
+      .from("study_plans")
+      .delete()
+      .eq("id", id)
+      .eq("user_id", studentId)
+      .select("id")
+      .maybeSingle();
+    if (error || !data) {
       console.error("Could not delete study plan:", error);
       toast.error("The study task could not be deleted. Please retry.");
       return;
