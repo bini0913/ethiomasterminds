@@ -1,165 +1,60 @@
-import React, { useState } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import React from "react";
 import { motion } from "framer-motion";
-import { useUser } from "@/context/UserContext";
-import { Button } from "@/components/ui/button";
-import { 
-  LayoutDashboard, 
-  BookOpen, 
-  HelpCircle,
-  GraduationCap,
-  ClipboardList,
-  BarChart3,
-  Megaphone,
-  Settings,
-  LogOut,
-  Menu,
-  X,
-  ChevronRight
-} from "lucide-react";
+import { LayoutDashboard, BookOpen, Users, ClipboardList, Trophy, Bell, Settings, ChevronRight } from "lucide-react";
 
 interface TeacherLayoutProps {
   children: React.ReactNode;
-  activeTab?: string;
-  onTabChange?: (tab: string) => void;
+  activeTab: string;
+  onTabChange: (tab: string) => void;
 }
 
-const TeacherLayout: React.FC<TeacherLayoutProps> = ({ 
-  children, 
-  activeTab = "dashboard",
-  onTabChange 
-}) => {
-  const { user, logout } = useUser();
-  const navigate = useNavigate();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+const navItems = [
+  { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { id: "quizzes", label: "My Quizzes", icon: BookOpen },
+  { id: "classes", label: "My Classes", icon: Users },
+  { id: "students", label: "Students", icon: Users },
+  { id: "assignments", label: "Assignments", icon: ClipboardList },
+  { id: "results", label: "Results", icon: Trophy },
+  { id: "announcements", label: "Announcements", icon: Bell },
+  { id: "settings", label: "Settings", icon: Settings },
+];
 
-  const navItems = [
-    { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-    { id: "quizzes", label: "My Quizzes", icon: BookOpen },
-    { id: "questions", label: "Questions", icon: HelpCircle },
-    { id: "classes", label: "My Classes", icon: GraduationCap },
-    { id: "assignments", label: "Assignments", icon: ClipboardList },
-    { id: "results", label: "Results", icon: BarChart3 },
-    { id: "announcements", label: "Announcements", icon: Megaphone },
-    { id: "settings", label: "Settings", icon: Settings },
-  ];
-
-  const handleTabClick = (tabId: string) => {
-    if (onTabChange) {
-      onTabChange(tabId);
-    }
-    setSidebarOpen(false);
-  };
-
-  const handleLogout = async () => {
-    await logout();
-    navigate("/");
-  };
-
-  return (
-    <div className="min-h-screen bg-background text-foreground">
-      {/* Mobile Header */}
-      <header className="lg:hidden fixed top-0 left-0 right-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50">
-        <div className="flex items-center justify-between h-16 px-4">
-          <button
-            onClick={() => setSidebarOpen(true)}
-            className="p-2 rounded-lg hover:bg-muted"
-          >
-            <Menu className="h-6 w-6" />
-          </button>
-          <h1 className="font-display font-bold text-lg tracking-tight text-foreground">
-            Teacher Portal
-          </h1>
-          <div className="w-10" />
+const TeacherLayout: React.FC<TeacherLayoutProps> = ({ children, activeTab, onTabChange }) => (
+  <div className="min-h-screen bg-background text-foreground">
+    <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-slate-800 bg-slate-950 text-white lg:flex">
+      <div className="flex items-center gap-3 border-b border-white/10 p-5">
+        <img src="/brand/master-minds-icon.svg" alt="Master Minds" className="h-10 w-10 rounded-xl" />
+        <div className="min-w-0">
+          <h2 className="truncate text-sm font-bold">Teacher Portal</h2>
+          <p className="text-xs text-slate-300">Teaching workspace</p>
         </div>
-      </header>
-
-      {/* Mobile Sidebar Overlay */}
-      {sidebarOpen && (
-        <div 
-          className="lg:hidden fixed inset-0 z-50 bg-black/50"
-          onClick={() => setSidebarOpen(false)}
-        />
-      )}
-
-      {/* Sidebar */}
-      <aside className={`
-        fixed top-0 left-0 h-full w-64 bg-slate-950 text-white border-r border-slate-800 z-50 shadow-xl 
-        transform transition-transform duration-300 ease-in-out
-        lg:translate-x-0 ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
-      `}>
-        <div className="flex flex-col h-full">
-          {/* Sidebar Header */}
-          <div className="p-4 border-b border-white/10">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl overflow-hidden shadow-sm ring-1 ring-black/5">
-                  <img src="/brand/master-minds-icon.svg" alt="Master Minds" className="h-full w-full" />
-                </div>
-                <div>
-                  <h2 className="font-display font-bold text-sm">Teacher Portal</h2>
-                  <p className="text-xs text-slate-300">{user?.name || "Teacher"}</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setSidebarOpen(false)}
-                className="lg:hidden p-1 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-          </div>
-
-          {/* Navigation */}
-          <nav aria-label="Teacher navigation" className="flex-1 overflow-y-auto p-3 space-y-1">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-
-              return (
-                <motion.button
-                  key={item.id}
-                  onClick={() => handleTabClick(item.id)}
-                  whileHover={{ x: 4 }}
-                  whileTap={{ scale: 0.98 }}
-                  className={`
-                    w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-all
-                    ${isActive 
-                      ? "bg-blue-500/20 text-blue-100 border border-blue-400/30" 
-                      : "text-slate-300 hover:bg-white/10 hover:text-white"
-                    }
-                  `}
-                >
-                  <Icon className={`h-5 w-5 ${isActive ? "text-blue-200" : "text-slate-400"}`} />
-                  <span className="font-medium text-sm">{item.label}</span>
-                  {isActive && (
-                    <ChevronRight className="h-4 w-4 ml-auto text-blue-200" />
-                  )}
-                </motion.button>
-              );
-            })}
-          </nav>
-
-          {/* Sidebar Footer */}
-          <div className="p-3 border-t border-border/50">
-            <Button
-              variant="ghost"
-              onClick={handleLogout}
-              className="w-full justify-start gap-3 text-red-300 hover:text-red-200 hover:bg-red-500/15"
+      </div>
+      <nav aria-label="Teacher navigation" className="flex-1 space-y-1 overflow-y-auto p-3">
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          const isActive = activeTab === item.id;
+          return (
+            <motion.button
+              key={item.id}
+              type="button"
+              data-testid={`teacher-nav-${item.id}`}
+              aria-current={isActive ? "page" : undefined}
+              onClick={() => onTabChange(item.id)}
+              whileHover={{ x: 3 }}
+              whileTap={{ scale: 0.98 }}
+              className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors ${isActive ? "border border-blue-400/30 bg-blue-500/20 text-blue-100" : "text-slate-300 hover:bg-white/10 hover:text-white"}`}
             >
-              <LogOut className="h-5 w-5" />
-              <span>Logout</span>
-            </Button>
-          </div>
-        </div>
-      </aside>
-
-      {/* Main Content */}
-      <main className="lg:ml-64 min-h-screen pt-16 lg:pt-0">
-        {children}
-      </main>
-    </div>
-  );
-};
+              <Icon className={`h-5 w-5 ${isActive ? "text-blue-200" : "text-slate-400"}`} />
+              <span className="text-sm font-medium">{item.label}</span>
+              {isActive && <ChevronRight className="ml-auto h-4 w-4 text-blue-200" />}
+            </motion.button>
+          );
+        })}
+      </nav>
+      <div className="border-t border-white/10 p-4 text-xs text-slate-400">Master Minds · Teacher workspace</div>
+    </aside>
+    <main className="min-h-screen lg:ml-64">{children}</main>
+  </div>
+);
 
 export default TeacherLayout;

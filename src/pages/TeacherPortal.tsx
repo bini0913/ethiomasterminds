@@ -7,6 +7,7 @@ import { db } from '@/integrations/untypedClient';
 import { toast } from 'sonner';
 import { sendRemoteNotifications } from '@/lib/staffNotifications';
 import BackButton from '@/components/ui/BackButton';
+import TeacherLayout from '@/components/layout/TeacherLayout';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -852,6 +853,7 @@ ${createdAnnouncement.content}`;
   };
 
   return (
+    <TeacherLayout activeTab={activeTab} onTabChange={setActiveTab}>
     <div className="min-h-screen relative overflow-hidden bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       
       <div className="relative z-10">
@@ -890,7 +892,7 @@ ${createdAnnouncement.content}`;
             </div>
           )}
           <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-            <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:hidden">
               <TabsTrigger value="dashboard" className="shrink-0 gap-2 rounded-xl px-3 py-2.5 data-[state=active]:bg-blue-600 data-[state=active]:text-white">
                 <BarChart3 className="w-4 h-4" />
                 <span className="hidden sm:inline">Dashboard</span>
@@ -1765,6 +1767,7 @@ ${createdAnnouncement.content}`;
         </main>
       </div>
     </div>
+    </TeacherLayout>
   );
 };
 
