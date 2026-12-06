@@ -35,6 +35,19 @@ export default function LearnLessonPage() {
   const [hintOpen, setHintOpen] = useState(false);
   const [challengeStarted, setChallengeStarted] = useState(false);
   const [lessonStarted, setLessonStarted] = useState(false);
+  const routeKey = `${lessonId}:${challengeMode ? "challenge" : "lesson"}:${challengeTopicId}`;
+  const previousRouteKey = useRef(routeKey);
+  useEffect(() => {
+    if (previousRouteKey.current === routeKey) return;
+    previousRouteKey.current = routeKey;
+    setStep(0);
+    setChoices({});
+    setResults({});
+    setDone(false);
+    setHintOpen(false);
+    setChallengeStarted(false);
+    setLessonStarted(false);
+  }, [routeKey]);
   const [soundOn, setSoundOn] = useState(isLearnSoundOn());
   const [loadError, setLoadError] = useState<string | null>(null);
   const [returnPath, setReturnPath] = useState("/learn");
@@ -66,12 +79,7 @@ export default function LearnLessonPage() {
     setLoading(true);
     setLoadError(null);
     setLesson(null);
-    setChoices({});
-    setResults({});
-    setDone(false);
-    setHintOpen(false);
-    setChallengeStarted(false);
-    setLessonStarted(false);
+    setChallengeQuestions([]);
     try {
     const client = db as any;
     const profile = await getAcademicProfile(user.id);
