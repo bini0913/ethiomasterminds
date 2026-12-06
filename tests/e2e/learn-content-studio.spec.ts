@@ -347,7 +347,7 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     await expect(student.page.getByRole("heading", { name: "Mathematics", exact: true })).toBeVisible();
     await student.page.locator(".learn-unit-card").filter({ hasText: "Learn QA Unit" }).click();
     await expect(student.page.getByRole("heading", { name: "Learn QA Unit", exact: true })).toBeVisible();
-    await expect(student.page.getByRole("button", { name: /Learn QA Topic/ })).toBeVisible();
+    await expect(student.page.getByRole("button", { name: "1 Learn QA Topic", exact: true })).toBeVisible();
 
     // Verify the challenge is locked until the lesson is completed.
     const challengeNode = student.page.getByRole("button", { name: /Topic challenge — Locked/ });
