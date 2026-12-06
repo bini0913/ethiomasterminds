@@ -30,6 +30,16 @@ FOR SELECT
 TO authenticated
 USING (public.teacher_can_view_class_student_profile(id));
 
+DROP POLICY IF EXISTS "Teachers can view student topic progress" ON public.topic_progress;
+CREATE POLICY "Teachers can view student topic progress"
+ON public.topic_progress
+FOR SELECT
+TO authenticated
+USING (
+  public.teacher_can_view_class_student_profile(user_id)
+  OR public.has_role(auth.uid(), 'admin'::public.app_role)
+);
+
 CREATE OR REPLACE FUNCTION public.student_can_view_teacher_announcement(p_teacher_id uuid)
 RETURNS boolean
 LANGUAGE sql
