@@ -35,6 +35,13 @@ export default function LearnLessonPage() {
   const [hintOpen, setHintOpen] = useState(false);
   const [challengeStarted, setChallengeStarted] = useState(false);
   const [lessonStarted, setLessonStarted] = useState(false);
+  const [soundOn, setSoundOn] = useState(isLearnSoundOn());
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [returnPath, setReturnPath] = useState("/learn");
+  const contentRef = useRef<HTMLDivElement>(null);
+  const busyRef = useRef(false);
+  const feedbackRef = useRef<HTMLDivElement>(null);
+  const [feedbackHeight, setFeedbackHeight] = useState(100);
   const routeKey = `${lessonId}:${challengeMode ? "challenge" : "lesson"}:${challengeTopicId}`;
   const previousRouteKey = useRef(routeKey);
   useEffect(() => {
@@ -48,13 +55,6 @@ export default function LearnLessonPage() {
     setChallengeStarted(false);
     setLessonStarted(false);
   }, [routeKey]);
-  const [soundOn, setSoundOn] = useState(isLearnSoundOn());
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [returnPath, setReturnPath] = useState("/learn");
-  const contentRef = useRef<HTMLDivElement>(null);
-  const busyRef = useRef(false);
-  const feedbackRef = useRef<HTMLDivElement>(null);
-  const [feedbackHeight, setFeedbackHeight] = useState(100);
   useEffect(() => {
     const tray = feedbackRef.current;
     if (!tray) return;
