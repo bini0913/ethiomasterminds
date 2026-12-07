@@ -169,7 +169,7 @@ test("HR publication unlocks parent visibility and Finance payment lifecycle sta
     .select("id,title,message")
     .eq("school_id", schoolId)
     .eq("title", "School fee invoice published")
-    .ilike("message", \`%\${invoiceNumber}%\`);
+    .ilike("message", "%" + invoiceNumber + "%");
   expect(publicationNoticeError).toBeNull();
   expect(publicationNotices?.length).toBeGreaterThan(0);
 
