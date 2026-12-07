@@ -105,6 +105,7 @@ test("Finance can read its school ledger but School Manager cannot perform Finan
 
   expect(managerReadError, "School Manager should be able to inspect school finance records").toBeNull();
   expect(managerInvoice?.invoice_number).toBe(invoiceNumber);
+  if (!managerInvoice) throw new Error("CI School Manager could not read the expected school invoice.");
 
   const { error: managerPaymentError } = await manager.rpc("school_record_fee_payment", {
     p_invoice_id: managerInvoice!.id,
