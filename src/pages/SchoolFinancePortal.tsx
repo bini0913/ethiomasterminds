@@ -160,7 +160,14 @@ export default function SchoolFinancePortal() {
     totals[currency] = (totals[currency] || 0) + Number(payment.amount || 0);
     return totals;
   }, {});
+  const reportOutstandingByCurrency = reportOutstanding.reduce((totals: Record<string, number>, invoice) => {
+    const currency = invoice.currency || "ETB";
+    totals[currency] = (totals[currency] || 0) + Number(invoice.balance || 0);
+    return totals;
+  }, {});
   const reportConfirmedSummary = Object.entries(reportConfirmedByCurrency)
+    .map(([currency, amount]) => `${currency} ${amount.toLocaleString()}`).join(" · ") || "0";
+  const reportOutstandingSummary = Object.entries(reportOutstandingByCurrency)
     .map(([currency, amount]) => `${currency} ${amount.toLocaleString()}`).join(" · ") || "0";
   const exportFinanceReport = () => {
     const rows = [
@@ -366,11 +373,11 @@ export default function SchoolFinancePortal() {
           <SchoolField label="Grade"><select aria-label="Report grade" className={schoolSelectClass} value={reportGradeFilter} onChange={(event) => setReportGradeFilter(event.target.value)}><option value="all">All grades</option>{[...new Set(members.filter((member) => member.school_role === "student").map((member) => member.grade_label).filter(Boolean))].sort().map((grade) => <option key={grade} value={grade}>{grade}</option>)}</select></SchoolField>
           <SchoolField label="Section"><select aria-label="Report section" className={schoolSelectClass} value={reportSectionFilter} onChange={(event) => setReportSectionFilter(event.target.value)}><option value="all">All sections</option>{sections.filter((section) => reportGradeFilter === "all" || section.grade_label === reportGradeFilter).map((section) => <option key={section.id} value={section.id}>{section.grade_label} {section.section_name}</option>)}</select></SchoolField>
         </div>
-        <p className="mt-3 text-xs text-slate-500">Filters apply to the records currently loaded for this school. The report currently includes up to the most recent 500 invoices and 500 payments; it is not yet a paginated whole-school export.</p>
+        <p className="mt-3 text-xs text-slate-500">Date, grade and section filters apply to invoice and payment rows; audit history follows the date range. The report includes up to the most recent 500 invoices and 500 payments and is not yet a paginated whole-school export.</p>
       </SchoolPanel>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <SchoolMetric label="Invoices in report" value={reportInvoices.length} detail="Within selected filters" icon={Receipt} />
-        <SchoolMetric label="Outstanding invoices" value={reportOutstanding.length} detail={reportOutstanding.reduce((sum, invoice) => sum + Number(invoice.balance || 0), 0).toLocaleString() + " total across currencies"} icon={Wallet} />
+        <SchoolMetric label="Outstanding invoices" value={reportOutstanding.length} detail={reportOutstandingSummary} icon={Wallet} />
         <SchoolMetric label="Confirmed receipts" value={reportConfirmedPayments.length} detail={reportConfirmedSummary} icon={CreditCard} />
         <SchoolMetric label="Reversed payments" value={reportPayments.filter((payment) => payment.status === "reversed").length} detail="Preserved with reasons" icon={RotateCcw} />
       </div>
