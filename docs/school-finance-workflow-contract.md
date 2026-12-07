@@ -65,8 +65,8 @@ The portal must use the active school membership and existing Supabase schema/RP
 These are observations from the current UI/schema, not permission to invent business rules:
 
 - The Finance UI currently reads fee structures; fee configuration is owned by School Manager. Confirm the Manager editor exposes all necessary fee fields and the correct academic-year/grade scoping.
-- The current Finance reports view is a small set of aggregate counts/totals plus recent audit events. It is not yet a full date-filtered, grade/section-filtered, downloadable finance reporting workspace.
-- The payment ledger lists receipt numbers and payment details, but the current screen does not expose a dedicated printable/downloadable receipt view.
+- Finance reports now support date, grade and section filters, currency-aware confirmed-payment totals, audit-event details and CSV export. The export and report totals are intentionally limited to the currently loaded most-recent 500 invoice and 500 payment rows; true pagination/whole-school reporting remains a follow-up.
+- The payment ledger lists receipt numbers and payment details, and finance reports can be exported as CSV; a dedicated printable/downloadable per-receipt document remains a follow-up.
 - The invoice register and payment ledger are table-first and do not currently show a complete search/filter workflow in the inspected component.
 - The Finance overview currently loads bounded recent rows (500 invoices, 500 payments, 200 follow-ups, 100 audit events); verify pagination/large-school behavior and ensure summary totals are not silently presented as whole-school totals when they are only recent-page totals.
 - Verify behavior when there are no configured fee structures, no sections, no linked parents, multiple currencies, partial payments, overdue invoices, and a reversed payment.
