@@ -15,6 +15,8 @@ import {
   schoolInputClass, schoolSelectClass,
 } from "@/components/school/SchoolPortalPrimitives";
 
+const FINANCE_LEDGER_PAGE_SIZE = 100;
+
 const navItems: SchoolNavItem[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "fees", label: "Fee Structures", icon: Wallet },
@@ -33,7 +35,14 @@ export default function SchoolFinancePortal() {
   const [loading, setLoading] = useState(false);
   const [fees, setFees] = useState<any[]>([]);
   const [invoices, setInvoices] = useState<any[]>([]);
+  const [invoiceLookup, setInvoiceLookup] = useState<Record<string, any>>({});
   const [payments, setPayments] = useState<any[]>([]);
+  const [invoiceOffset, setInvoiceOffset] = useState(0);
+  const [paymentOffset, setPaymentOffset] = useState(0);
+  const [hasMoreInvoices, setHasMoreInvoices] = useState(false);
+  const [hasMorePayments, setHasMorePayments] = useState(false);
+  const [loadingMoreInvoices, setLoadingMoreInvoices] = useState(false);
+  const [loadingMorePayments, setLoadingMorePayments] = useState(false);
   const [followups, setFollowups] = useState<any[]>([]);
   const [members, setMembers] = useState<any[]>([]);
   const [profiles, setProfiles] = useState<Record<string, any>>({});
@@ -70,8 +79,8 @@ export default function SchoolFinancePortal() {
       sectionsRes, yearsRes, auditRes,
     ] = await Promise.all([
       db.from("school_fee_structures").select("id,academic_year_id,grade_label,fee_name,description,amount,currency,due_date,is_mandatory,active,created_at").eq("school_id", schoolId).order("created_at", { ascending: false }),
-      db.from("school_student_invoices").select("id,fee_structure_id,student_membership_id,invoice_number,description,amount,paid_amount,balance,currency,due_date,status,created_at").eq("school_id", schoolId).order("created_at", { ascending: false }).limit(500),
-      db.from("school_fee_payments").select("id,invoice_id,amount,payment_method,reference,receipt_number,status,reversal_reason,received_at").eq("school_id", schoolId).order("received_at", { ascending: false }).limit(500),
+      db.from("school_student_invoices").select("id,fee_structure_id,student_membership_id,invoice_number,description,amount,paid_amount,balance,currency,due_date,status,created_at").eq("school_id", schoolId).order("created_at", { ascending: false }).order("id", { ascending: true }).range(0, FINANCE_LEDGER_PAGE_SIZE - 1),
+      db.from("school_fee_payments").select("id,invoice_id,amount,payment_method,reference,receipt_number,status,reversal_reason,received_at").eq("school_id", schoolId).order("received_at", { ascending: false }).order("id", { ascending: true }).range(0, FINANCE_LEDGER_PAGE_SIZE - 1),
       db.from("school_finance_followups").select("id,invoice_id,student_membership_id,submitted_by_membership_id,note,status,reviewed_at,resolution_note,created_at").eq("school_id", schoolId).order("created_at", { ascending: false }).limit(200),
       db.from("school_memberships").select("id,user_id,school_role,status,grade_label,section_id,school_username").eq("school_id", schoolId).in("school_role", ["student", "parent", "admin", "teacher", "finance"]),
       db.from("school_sections").select("id,academic_year_id,grade_label,section_name").eq("school_id", schoolId),
@@ -85,8 +94,15 @@ export default function SchoolFinancePortal() {
       return;
     }
     setFees(feesRes.data ?? []);
-    setInvoices(invoicesRes.data ?? []);
-    setPayments(paymentsRes.data ?? []);
+    const invoiceRows = invoicesRes.data ?? [];
+    const paymentRows = paymentsRes.data ?? [];
+    setInvoices(invoiceRows);
+    setInvoiceLookup(Object.fromEntries(invoiceRows.map((invoice: any) => [invoice.id, invoice])));
+    setPayments(paymentRows);
+    setInvoiceOffset(invoiceRows.length);
+    setPaymentOffset(paymentRows.length);
+    setHasMoreInvoices(invoiceRows.length === FINANCE_LEDGER_PAGE_SIZE);
+    setHasMorePayments(paymentRows.length === FINANCE_LEDGER_PAGE_SIZE);
     setFollowups(followupsRes.data ?? []);
     setMembers(membersRes.data ?? []);
     setSections(sectionsRes.data ?? []);
@@ -109,11 +125,63 @@ export default function SchoolFinancePortal() {
 
   useEffect(() => { void load(); }, [load]);
 
+  const loadMoreInvoices = async () => {
+    if (!schoolId || loadingMoreInvoices || !hasMoreInvoices) return;
+    setLoadingMoreInvoices(true);
+    try {
+      const { data, error } = await db.from("school_student_invoices")
+        .select("id,fee_structure_id,student_membership_id,invoice_number,description,amount,paid_amount,balance,currency,due_date,status,created_at")
+        .eq("school_id", schoolId)
+        .order("created_at", { ascending: false }).order("id", { ascending: true })
+        .range(invoiceOffset, invoiceOffset + FINANCE_LEDGER_PAGE_SIZE - 1);
+      if (error) throw error;
+      const rows = data ?? [];
+      setInvoices((current) => [...current, ...rows.filter((row: any) => !current.some((item) => item.id === row.id))]);
+      setInvoiceLookup((current) => ({ ...current, ...Object.fromEntries(rows.map((row: any) => [row.id, row])) }));
+      setInvoiceOffset((current) => current + rows.length);
+      setHasMoreInvoices(rows.length === FINANCE_LEDGER_PAGE_SIZE);
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "More invoices could not be loaded.");
+    } finally {
+      setLoadingMoreInvoices(false);
+    }
+  };
+
+  const loadMorePayments = async () => {
+    if (!schoolId || loadingMorePayments || !hasMorePayments) return;
+    setLoadingMorePayments(true);
+    try {
+      const { data, error } = await db.from("school_fee_payments")
+        .select("id,invoice_id,amount,payment_method,reference,receipt_number,status,reversal_reason,received_at")
+        .eq("school_id", schoolId)
+        .order("received_at", { ascending: false }).order("id", { ascending: true })
+        .range(paymentOffset, paymentOffset + FINANCE_LEDGER_PAGE_SIZE - 1);
+      if (error) throw error;
+      const rows = data ?? [];
+      const knownInvoiceIds = new Set(Object.keys(invoiceLookup));
+      const missingInvoiceIds = [...new Set(rows.map((row: any) => row.invoice_id).filter((id: string) => !knownInvoiceIds.has(id)))];
+      if (missingInvoiceIds.length) {
+        const { data: relatedInvoices, error: relatedError } = await db.from("school_student_invoices")
+          .select("id,fee_structure_id,student_membership_id,invoice_number,description,amount,paid_amount,balance,currency,due_date,status,created_at")
+          .eq("school_id", schoolId).in("id", missingInvoiceIds);
+        if (relatedError) throw relatedError;
+        setInvoiceLookup((current) => ({ ...current, ...Object.fromEntries((relatedInvoices ?? []).map((row: any) => [row.id, row])) }));
+      }
+      setPayments((current) => [...current, ...rows.filter((row: any) => !current.some((item) => item.id === row.id))]);
+      setPaymentOffset((current) => current + rows.length);
+      setHasMorePayments(rows.length === FINANCE_LEDGER_PAGE_SIZE);
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "More payments could not be loaded.");
+    } finally {
+      setLoadingMorePayments(false);
+    }
+  };
+
   const memberName = (membershipId: string) => {
     const member = members.find((item) => item.id === membershipId);
     return member ? profiles[member.user_id]?.name || member.school_username || "School member" : "School member";
   };
-  const invoiceFor = (invoiceId: string) => invoices.find((invoice) => invoice.id === invoiceId);
+  const invoiceFor = (invoiceId: string) => invoiceLookup[invoiceId] || invoices.find((invoice) => invoice.id === invoiceId);
   const outstandingInvoices = invoices.filter((invoice) => Number(invoice.balance) > 0);
   const outstandingByCurrency = outstandingInvoices.reduce((totals: Record<string, number>, invoice) => {
     const currency = invoice.currency || "ETB";
@@ -371,8 +439,9 @@ export default function SchoolFinancePortal() {
           <SchoolField label="Search invoices"><input className={schoolInputClass} value={invoiceSearch} onChange={(event) => setInvoiceSearch(event.target.value)} placeholder="Invoice number, student, or description" /></SchoolField>
           <SchoolField label="Payment status"><select className={schoolSelectClass} value={invoiceStatusFilter} onChange={(event) => setInvoiceStatusFilter(event.target.value)}><option value="all">All statuses</option><option value="unpaid">Unpaid</option><option value="partial">Partially paid</option><option value="paid">Paid</option></select></SchoolField>
         </div>
-        <p className="mb-3 text-xs text-slate-500">Showing {filteredInvoices.length} of {invoices.length} loaded invoices. The register currently loads the most recent 500 records.</p>
+        <p className="mb-3 text-xs text-slate-500">Showing {filteredInvoices.length} matching invoices across {invoices.length} loaded records{hasMoreInvoices ? " · more records available" : " · all records loaded"}.</p>
         {filteredInvoices.length ? <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Invoice</th><th className="pb-2">Student</th><th className="pb-2">Description</th><th className="pb-2">Amount</th><th className="pb-2">Paid</th><th className="pb-2">Balance</th><th className="pb-2">Status</th></tr></thead><tbody className="divide-y divide-slate-100">{filteredInvoices.map((invoice) => <tr key={invoice.id}><td className="py-3 font-medium text-slate-800">{invoice.invoice_number}</td><td className="py-3 text-slate-600">{memberName(invoice.student_membership_id)}</td><td className="py-3 text-slate-600">{invoice.description}</td><td className="py-3 text-slate-600">{invoice.currency} {Number(invoice.amount).toLocaleString()}</td><td className="py-3 text-slate-600">{invoice.currency} {Number(invoice.paid_amount).toLocaleString()}</td><td className="py-3 font-medium text-slate-800">{invoice.currency} {Number(invoice.balance).toLocaleString()}</td><td className="py-3"><SchoolStatus value={invoice.status} /></td></tr>)}</tbody></table></div> : <SchoolEmptyState title={invoices.length ? "No matching invoices" : "No invoices generated"} description={invoices.length ? "Try a different search term or payment status." : "Generate invoices from active fee structures."} />}
+        {hasMoreInvoices && <div className="mt-4 flex justify-center"><button type="button" onClick={() => void loadMoreInvoices()} disabled={loadingMoreInvoices} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 disabled:opacity-50">{loadingMoreInvoices ? "Loading invoices…" : "Load more invoices"}</button></div>}
       </SchoolPanel>
     </div>
   );
@@ -394,8 +463,9 @@ export default function SchoolFinancePortal() {
           <SchoolField label="Search payments"><input className={schoolInputClass} value={paymentSearch} onChange={(event) => setPaymentSearch(event.target.value)} placeholder="Receipt, invoice, student, or reference" /></SchoolField>
           <SchoolField label="Receipt status"><select className={schoolSelectClass} value={paymentStatusFilter} onChange={(event) => setPaymentStatusFilter(event.target.value)}><option value="all">All statuses</option><option value="confirmed">Confirmed</option><option value="reversed">Reversed</option></select></SchoolField>
         </div>
-        <p className="mb-3 text-xs text-slate-500">Showing {filteredPayments.length} of {payments.length} loaded receipts. The ledger currently loads the most recent 500 records.</p>
+        <p className="mb-3 text-xs text-slate-500">Showing {filteredPayments.length} matching receipts across {payments.length} loaded records{hasMorePayments ? " · more records available" : " · all records loaded"}.</p>
         {filteredPayments.length ? <div className="overflow-x-auto"><table className="w-full min-w-[820px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Receipt</th><th className="pb-2">Invoice</th><th className="pb-2">Student</th><th className="pb-2">Amount</th><th className="pb-2">Method</th><th className="pb-2">Date</th><th className="pb-2">Status / reversal</th></tr></thead><tbody className="divide-y divide-slate-100">{filteredPayments.map((payment) => <tr key={payment.id}><td className="py-3 font-medium text-slate-800">{payment.receipt_number}</td><td className="py-3 text-slate-600">{invoiceFor(payment.invoice_id)?.invoice_number}</td><td className="py-3 text-slate-600">{memberName(invoiceFor(payment.invoice_id)?.student_membership_id)}</td><td className="py-3 text-slate-600">{invoiceFor(payment.invoice_id)?.currency} {Number(payment.amount).toLocaleString()}</td><td className="py-3 capitalize text-slate-600">{payment.payment_method.replace("_", " ")}</td><td className="py-3 text-slate-600">{new Date(payment.received_at).toLocaleDateString()}</td><td className="py-3"><SchoolStatus value={payment.status} /><button type="button" onClick={() => printReceipt(payment)} className="mt-2 inline-flex items-center text-xs font-semibold text-blue-700 hover:underline"><Printer className="mr-1 h-3 w-3" />Print receipt</button>{payment.status === "confirmed" && <div className="mt-2 min-w-[180px] space-y-1"><input className={schoolInputClass} placeholder="Reversal reason" value={reverseReason[payment.id] || ""} onChange={(event) => setReverseReason((current) => ({ ...current, [payment.id]: event.target.value }))} /><button type="button" onClick={() => void reversePayment(payment)} className="inline-flex items-center text-xs font-semibold text-red-700 hover:underline"><RotateCcw className="mr-1 h-3 w-3" />Reverse payment</button></div>}{payment.reversal_reason && <p className="mt-1 text-xs text-slate-500">{payment.reversal_reason}</p>}</td></tr>)}</tbody></table></div> : <SchoolEmptyState title={payments.length ? "No matching receipts" : "No payment records"} description={payments.length ? "Try a different search term or receipt status." : "Payments recorded by Finance will appear here."} />}
+        {hasMorePayments && <div className="mt-4 flex justify-center"><button type="button" onClick={() => void loadMorePayments()} disabled={loadingMorePayments} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 disabled:opacity-50">{loadingMorePayments ? "Loading receipts…" : "Load more receipts"}</button></div>}
       </SchoolPanel>
     </div>
   );
