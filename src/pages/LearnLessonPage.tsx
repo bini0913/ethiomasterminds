@@ -57,6 +57,7 @@ export default function LearnLessonPage() {
   const [step, setStep] = useState(0);
   const [choices, setChoices] = useState<Record<string,string>>({});
   const [done, setDone] = useState(false);
+  const [wasAlreadyCompleted, setWasAlreadyCompleted] = useState(false);
   const [results, setResults] = useState<Record<string,{is_correct:boolean;correct_option:string;explanation:string}>>({});
   const routeKey = `${lessonId}:${challengeMode ? "challenge" : "lesson"}:${challengeTopicId}`;
   const previousRouteKey = useRef(routeKey);
@@ -70,6 +71,7 @@ export default function LearnLessonPage() {
     setChoices({});
     setResults({});
     setDone(false);
+    setWasAlreadyCompleted(false);
     setHintOpen(false);
     setLessonStarted(false);
     setChallengeStartedLocally(false);
@@ -179,6 +181,7 @@ export default function LearnLessonPage() {
     }
     const { data: progress } = await client.from("learn_student_lesson_progress").select("current_block,completed,lesson_version").eq("user_id",user.id).eq("lesson_id",lessonId);
     const saved=(progress||[]).find((row:any)=>row.lesson_version===data.version);
+    setWasAlreadyCompleted(Boolean(saved?.completed));
     const lastBlock = Math.max(0, getBlocks(data.content).length - 1);
     setStep(challengeMode || saved?.completed ? 0 : saved ? Math.min(lastBlock, Math.max(0, Number(saved.current_block) + 1)) : 0);
     setLoading(false);
@@ -232,6 +235,16 @@ export default function LearnLessonPage() {
     try{
       if(blocks.length===1) await saveProgress(0,false);
       await saveProgress(blocks.length-1,true);
+      if (!wasAlreadyCompleted && user?.id) {
+        try {
+          const { error: streakError } = await (db as any).rpc("update_user_streak", { p_user_id: user.id });
+          if (streakError) console.warn("Learn completion streak update failed:", streakError);
+        } catch (streakError) {
+          // Lesson completion is already saved; a secondary streak failure must not undo it.
+          console.warn("Learn completion streak update failed:", streakError);
+        }
+        setWasAlreadyCompleted(true);
+      }
       setDone(true);
       playLearnSound("complete");
     }catch{toast.error("Could not save lesson completion.");}finally{busyRef.current = false;setSaving(false);}
