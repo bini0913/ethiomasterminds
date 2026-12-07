@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   LayoutDashboard, Wallet, Receipt, CreditCard, Bell, FileBarChart,
-  RefreshCw, Plus, Send, RotateCcw, ClipboardList, CalendarDays, Download,
+  RefreshCw, Plus, Send, RotateCcw, ClipboardList, CalendarDays, Download, Printer,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -257,6 +257,59 @@ export default function SchoolFinancePortal() {
     await load();
   };
 
+  const printReceipt = (payment: any) => {
+    const invoice = invoiceFor(payment.invoice_id);
+    if (!invoice) return toast.error("The invoice linked to this receipt is not loaded.");
+    const popup = window.open("", "_blank", "width=800,height=900");
+    if (!popup) return toast.error("Allow pop-ups to print this receipt.");
+    const escapeHtml = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, (character) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+    }[character] || character));
+    const isReversed = payment.status === "reversed";
+    const receiptDate = payment.received_at ? new Date(payment.received_at).toLocaleString() : "—";
+    const paymentMethodLabel = String(payment.payment_method || "other").replace(/_/g, " ");
+    const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Receipt ${escapeHtml(payment.receipt_number)}</title>
+<style>
+  *{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#172033;margin:0;padding:36px;background:#fff}
+  main{max-width:720px;margin:0 auto;border:1px solid #dbe2ea;padding:36px}
+  h1{font-size:25px;margin:0 0 6px}p{color:#526174;line-height:1.5}.meta{display:flex;justify-content:space-between;gap:20px;border-bottom:1px solid #e2e8f0;padding:16px 0}
+  dl{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:24px 0}dt{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#64748b}dd{margin:6px 0 0;font-size:15px;font-weight:600}
+  .amount{margin:28px 0;padding:22px;background:#f1f5f9;border-radius:8px}.amount strong{font-size:30px}
+  .status{font-weight:700;color:${isReversed ? "#b91c1c" : "#166534"}}.notice{border:2px solid #b91c1c;color:#991b1b;padding:12px;font-weight:700;margin:18px 0}
+  footer{border-top:1px solid #e2e8f0;padding-top:16px;font-size:12px;color:#64748b}
+  @media print{body{padding:0}main{border:0;max-width:none;padding:18px}.no-print{display:none}}
+</style>
+</head>
+<body><main>
+  <div class="meta"><div><h1>School payment receipt</h1><p>Official payment ledger record</p></div><div><strong>${escapeHtml(payment.receipt_number)}</strong><p>${escapeHtml(receiptDate)}</p></div></div>
+  ${isReversed ? '<div class="notice">REVERSED — THIS RECEIPT IS NOT VALID AS PROOF OF A COMPLETED PAYMENT</div>' : ""}
+  <div class="amount"><p>Amount received</p><strong>${escapeHtml(invoice.currency)} ${escapeHtml(Number(payment.amount).toLocaleString())}</strong><p class="status">${isReversed ? "Reversed" : "Confirmed"}</p></div>
+  <dl>
+    <div><dt>Student</dt><dd>${escapeHtml(memberName(invoice.student_membership_id))}</dd></div>
+    <div><dt>Invoice number</dt><dd>${escapeHtml(invoice.invoice_number)}</dd></div>
+    <div><dt>Fee description</dt><dd>${escapeHtml(invoice.description || "School fees")}</dd></div>
+    <div><dt>Payment method</dt><dd>${escapeHtml(paymentMethodLabel)}</dd></div>
+    <div><dt>Reference</dt><dd>${escapeHtml(payment.reference || "—")}</dd></div>
+    <div><dt>Payment date</dt><dd>${escapeHtml(receiptDate)}</dd></div>
+    <div><dt>Invoice amount</dt><dd>${escapeHtml(invoice.currency)} ${escapeHtml(Number(invoice.amount).toLocaleString())}</dd></div>
+    <div><dt>Invoice balance (current)</dt><dd>${escapeHtml(invoice.currency)} ${escapeHtml(Number(invoice.balance).toLocaleString())}</dd></div>
+  </dl>
+  ${isReversed && payment.reversal_reason ? '<p><strong>Reversal reason:</strong> ' + escapeHtml(payment.reversal_reason) + '</p>' : ""}
+  <footer>This receipt reflects the payment ledger status at the time it was printed. Keep it for your records.</footer>
+  <p class="no-print"><button onclick="window.print()">Print / Save as PDF</button></p>
+</main></body></html>`;
+    popup.document.open();
+    popup.document.write(html);
+    popup.document.close();
+    popup.focus();
+    popup.print();
+  };
+
   const reversePayment = async (payment: any) => {
     const reason = reverseReason[payment.id]?.trim();
     if (!reason) return toast.error("Enter a reason before reversing a payment.");
@@ -342,7 +395,7 @@ export default function SchoolFinancePortal() {
           <SchoolField label="Receipt status"><select className={schoolSelectClass} value={paymentStatusFilter} onChange={(event) => setPaymentStatusFilter(event.target.value)}><option value="all">All statuses</option><option value="confirmed">Confirmed</option><option value="reversed">Reversed</option></select></SchoolField>
         </div>
         <p className="mb-3 text-xs text-slate-500">Showing {filteredPayments.length} of {payments.length} loaded receipts. The ledger currently loads the most recent 500 records.</p>
-        {filteredPayments.length ? <div className="overflow-x-auto"><table className="w-full min-w-[820px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Receipt</th><th className="pb-2">Invoice</th><th className="pb-2">Student</th><th className="pb-2">Amount</th><th className="pb-2">Method</th><th className="pb-2">Date</th><th className="pb-2">Status / reversal</th></tr></thead><tbody className="divide-y divide-slate-100">{filteredPayments.map((payment) => <tr key={payment.id}><td className="py-3 font-medium text-slate-800">{payment.receipt_number}</td><td className="py-3 text-slate-600">{invoiceFor(payment.invoice_id)?.invoice_number}</td><td className="py-3 text-slate-600">{memberName(invoiceFor(payment.invoice_id)?.student_membership_id)}</td><td className="py-3 text-slate-600">{invoiceFor(payment.invoice_id)?.currency} {Number(payment.amount).toLocaleString()}</td><td className="py-3 capitalize text-slate-600">{payment.payment_method.replace("_", " ")}</td><td className="py-3 text-slate-600">{new Date(payment.received_at).toLocaleDateString()}</td><td className="py-3"><SchoolStatus value={payment.status} />{payment.status === "confirmed" && <div className="mt-2 min-w-[180px] space-y-1"><input className={schoolInputClass} placeholder="Reversal reason" value={reverseReason[payment.id] || ""} onChange={(event) => setReverseReason((current) => ({ ...current, [payment.id]: event.target.value }))} /><button type="button" onClick={() => void reversePayment(payment)} className="inline-flex items-center text-xs font-semibold text-red-700 hover:underline"><RotateCcw className="mr-1 h-3 w-3" />Reverse payment</button></div>}{payment.reversal_reason && <p className="mt-1 text-xs text-slate-500">{payment.reversal_reason}</p>}</td></tr>)}</tbody></table></div> : <SchoolEmptyState title={payments.length ? "No matching receipts" : "No payment records"} description={payments.length ? "Try a different search term or receipt status." : "Payments recorded by Finance will appear here."} />}
+        {filteredPayments.length ? <div className="overflow-x-auto"><table className="w-full min-w-[820px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Receipt</th><th className="pb-2">Invoice</th><th className="pb-2">Student</th><th className="pb-2">Amount</th><th className="pb-2">Method</th><th className="pb-2">Date</th><th className="pb-2">Status / reversal</th></tr></thead><tbody className="divide-y divide-slate-100">{filteredPayments.map((payment) => <tr key={payment.id}><td className="py-3 font-medium text-slate-800">{payment.receipt_number}</td><td className="py-3 text-slate-600">{invoiceFor(payment.invoice_id)?.invoice_number}</td><td className="py-3 text-slate-600">{memberName(invoiceFor(payment.invoice_id)?.student_membership_id)}</td><td className="py-3 text-slate-600">{invoiceFor(payment.invoice_id)?.currency} {Number(payment.amount).toLocaleString()}</td><td className="py-3 capitalize text-slate-600">{payment.payment_method.replace("_", " ")}</td><td className="py-3 text-slate-600">{new Date(payment.received_at).toLocaleDateString()}</td><td className="py-3"><SchoolStatus value={payment.status} /><button type="button" onClick={() => printReceipt(payment)} className="mt-2 inline-flex items-center text-xs font-semibold text-blue-700 hover:underline"><Printer className="mr-1 h-3 w-3" />Print receipt</button>{payment.status === "confirmed" && <div className="mt-2 min-w-[180px] space-y-1"><input className={schoolInputClass} placeholder="Reversal reason" value={reverseReason[payment.id] || ""} onChange={(event) => setReverseReason((current) => ({ ...current, [payment.id]: event.target.value }))} /><button type="button" onClick={() => void reversePayment(payment)} className="inline-flex items-center text-xs font-semibold text-red-700 hover:underline"><RotateCcw className="mr-1 h-3 w-3" />Reverse payment</button></div>}{payment.reversal_reason && <p className="mt-1 text-xs text-slate-500">{payment.reversal_reason}</p>}</td></tr>)}</tbody></table></div> : <SchoolEmptyState title={payments.length ? "No matching receipts" : "No payment records"} description={payments.length ? "Try a different search term or receipt status." : "Payments recorded by Finance will appear here."} />}
       </SchoolPanel>
     </div>
   );
