@@ -68,19 +68,19 @@ SELECT ok(
   'the reward ledger enforces the fixed ten-XP amount'
 );
 SELECT ok(
-  position('auth.uid()' in lower(pg_get_functiondef('public.learn_claim_lesson_xp(uuid)'::regprocedure))) > 0,
+  position('auth.uid()' in lower(pg_get_functiondef('private.learn_claim_lesson_xp(uuid)'::regprocedure))) > 0,
   'the XP claim requires an authenticated caller'
 );
 SELECT ok(
-  position('learn_assert_student_lesson_access' in lower(pg_get_functiondef('public.learn_claim_lesson_xp(uuid)'::regprocedure))) > 0,
+  position('learn_assert_student_lesson_access' in lower(pg_get_functiondef('private.learn_claim_lesson_xp(uuid)'::regprocedure))) > 0,
   'the XP claim validates student grade and curriculum access'
 );
 SELECT ok(
-  position('lesson_version = v_lesson_version' in lower(pg_get_functiondef('public.learn_claim_lesson_xp(uuid)'::regprocedure))) > 0,
+  position('lesson_version = v_lesson_version' in lower(pg_get_functiondef('private.learn_claim_lesson_xp(uuid)'::regprocedure))) > 0,
   'the XP claim requires completion of the current published lesson version'
 );
 SELECT ok(
-  position('on conflict (user_id, lesson_id) do nothing' in lower(pg_get_functiondef('public.learn_claim_lesson_xp(uuid)'::regprocedure))) > 0,
+  position('on conflict (user_id, lesson_id) do nothing' in lower(pg_get_functiondef('private.learn_claim_lesson_xp(uuid)'::regprocedure))) > 0,
   'the XP claim is idempotent under duplicate and concurrent requests'
 );
 
