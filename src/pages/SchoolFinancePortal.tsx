@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   LayoutDashboard, Wallet, Receipt, CreditCard, Bell, FileBarChart,
-  RefreshCw, Plus, Send, RotateCcw, ClipboardList, CalendarDays,
+  RefreshCw, Plus, Send, RotateCcw, ClipboardList, CalendarDays, Download,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -56,6 +56,10 @@ export default function SchoolFinancePortal() {
   const [invoiceStatusFilter, setInvoiceStatusFilter] = useState("all");
   const [paymentSearch, setPaymentSearch] = useState("");
   const [paymentStatusFilter, setPaymentStatusFilter] = useState("all");
+  const [reportStartDate, setReportStartDate] = useState("");
+  const [reportEndDate, setReportEndDate] = useState("");
+  const [reportGradeFilter, setReportGradeFilter] = useState("all");
+  const [reportSectionFilter, setReportSectionFilter] = useState("all");
 
   const load = useCallback(async () => {
     if (!schoolId) return;
@@ -135,6 +139,62 @@ export default function SchoolFinancePortal() {
     ].some((value) => String(value ?? "").toLowerCase().includes(query));
     return matchesSearch && (paymentStatusFilter === "all" || payment.status === paymentStatusFilter);
   });
+  const matchesReportScope = (dateValue: string, membershipId?: string | null) => {
+    const date = String(dateValue || "").slice(0, 10);
+    if (reportStartDate && date < reportStartDate) return false;
+    if (reportEndDate && date > reportEndDate) return false;
+    const membership = members.find((item) => item.id === membershipId);
+    if (reportGradeFilter !== "all" && membership?.grade_label !== reportGradeFilter) return false;
+    if (reportSectionFilter !== "all" && membership?.section_id !== reportSectionFilter) return false;
+    return true;
+  };
+  const reportInvoices = invoices.filter((invoice) => matchesReportScope(invoice.created_at, invoice.student_membership_id));
+  const reportPayments = payments.filter((payment) => {
+    const invoice = invoiceFor(payment.invoice_id);
+    return invoice && matchesReportScope(payment.received_at, invoice.student_membership_id);
+  });
+  const reportOutstanding = reportInvoices.filter((invoice) => Number(invoice.balance) > 0);
+  const reportConfirmedPayments = reportPayments.filter((payment) => payment.status === "confirmed");
+  const reportConfirmedByCurrency = reportConfirmedPayments.reduce((totals: Record<string, number>, payment) => {
+    const currency = invoiceFor(payment.invoice_id)?.currency || "ETB";
+    totals[currency] = (totals[currency] || 0) + Number(payment.amount || 0);
+    return totals;
+  }, {});
+  const reportOutstandingByCurrency = reportOutstanding.reduce((totals: Record<string, number>, invoice) => {
+    const currency = invoice.currency || "ETB";
+    totals[currency] = (totals[currency] || 0) + Number(invoice.balance || 0);
+    return totals;
+  }, {});
+  const reportConfirmedSummary = Object.entries(reportConfirmedByCurrency)
+    .map(([currency, amount]) => `${currency} ${amount.toLocaleString()}`).join(" · ") || "0";
+  const reportOutstandingSummary = Object.entries(reportOutstandingByCurrency)
+    .map(([currency, amount]) => `${currency} ${amount.toLocaleString()}`).join(" · ") || "0";
+  const exportFinanceReport = () => {
+    const rows = [
+      ["Record type", "Date", "Invoice", "Receipt", "Student", "Grade", "Section", "Currency", "Amount", "Paid", "Balance", "Status", "Payment method", "Reference"],
+      ...reportInvoices.map((invoice) => {
+        const member = members.find((item) => item.id === invoice.student_membership_id);
+        return ["Invoice", invoice.created_at, invoice.invoice_number, "", memberName(invoice.student_membership_id), member?.grade_label || "", sections.find((item) => item.id === member?.section_id)?.section_name || "", invoice.currency, invoice.amount, invoice.paid_amount, invoice.balance, invoice.status, "", ""];
+      }),
+      ...reportPayments.map((payment) => {
+        const invoice = invoiceFor(payment.invoice_id);
+        const member = members.find((item) => item.id === invoice?.student_membership_id);
+        return ["Payment", payment.received_at, invoice?.invoice_number || "", payment.receipt_number, memberName(invoice?.student_membership_id || ""), member?.grade_label || "", sections.find((item) => item.id === member?.section_id)?.section_name || "", invoice?.currency || "", payment.amount, "", "", payment.status, payment.payment_method, payment.reference || ""];
+      }),
+    ];
+    const csv = rows.map((row) => row.map((value) => {
+      const text = String(value ?? "");
+      return `"${text.replace(/"/g, '""')}"`;
+    }).join(",")).join("\r\n");
+    const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `school-finance-report-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
   const confirmedPayments = payments.filter((payment) => payment.status === "confirmed");
   const confirmedTotal = confirmedPayments.reduce((totals: Record<string, number>, payment) => {
     const currency = invoiceFor(payment.invoice_id)?.currency || "ETB";
@@ -305,15 +365,27 @@ export default function SchoolFinancePortal() {
 
   const renderReports = () => (
     <div className="space-y-5">
-      <SchoolPageHeading title="Finance reports" description="Live summaries from the school invoice and payment ledger." />
+      <SchoolPageHeading title="Finance reports" description="Filter the school invoice and payment ledger, review totals, and export the visible report window." action={<SchoolSecondaryButton onClick={exportFinanceReport}><Download className="mr-2 h-4 w-4" />Export CSV</SchoolSecondaryButton>} />
+      <SchoolPanel title="Report filters">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <SchoolField label="From date"><input aria-label="Report from date" type="date" className={schoolInputClass} value={reportStartDate} max={reportEndDate || undefined} onChange={(event) => setReportStartDate(event.target.value)} /></SchoolField>
+          <SchoolField label="To date"><input aria-label="Report to date" type="date" className={schoolInputClass} value={reportEndDate} min={reportStartDate || undefined} onChange={(event) => setReportEndDate(event.target.value)} /></SchoolField>
+          <SchoolField label="Grade"><select aria-label="Report grade" className={schoolSelectClass} value={reportGradeFilter} onChange={(event) => setReportGradeFilter(event.target.value)}><option value="all">All grades</option>{[...new Set(members.filter((member) => member.school_role === "student").map((member) => member.grade_label).filter(Boolean))].sort().map((grade) => <option key={grade} value={grade}>{grade}</option>)}</select></SchoolField>
+          <SchoolField label="Section"><select aria-label="Report section" className={schoolSelectClass} value={reportSectionFilter} onChange={(event) => setReportSectionFilter(event.target.value)}><option value="all">All sections</option>{sections.filter((section) => reportGradeFilter === "all" || section.grade_label === reportGradeFilter).map((section) => <option key={section.id} value={section.id}>{section.grade_label} {section.section_name}</option>)}</select></SchoolField>
+        </div>
+        <p className="mt-3 text-xs text-slate-500">Date, grade and section filters apply to invoice and payment rows; audit history follows the date range. The report includes up to the most recent 500 invoices and 500 payments and is not yet a paginated whole-school export.</p>
+      </SchoolPanel>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <SchoolMetric label="Fee structures" value={fees.length} detail="Configured by School Manager" icon={Wallet} />
-        <SchoolMetric label="Outstanding invoices" value={outstandingInvoices.length} detail="Unpaid or partial" icon={Receipt} />
-        <SchoolMetric label="Confirmed receipts" value={confirmedPayments.length} detail="Payment ledger entries" icon={CreditCard} />
-        <SchoolMetric label="Reversed payments" value={payments.filter((payment) => payment.status === "reversed").length} detail="Preserved with reasons" icon={RotateCcw} />
+        <SchoolMetric label="Invoices in report" value={reportInvoices.length} detail="Within selected filters" icon={Receipt} />
+        <SchoolMetric label="Outstanding invoices" value={reportOutstanding.length} detail={reportOutstandingSummary} icon={Wallet} />
+        <SchoolMetric label="Confirmed receipts" value={reportConfirmedPayments.length} detail={reportConfirmedSummary} icon={CreditCard} />
+        <SchoolMetric label="Reversed payments" value={reportPayments.filter((payment) => payment.status === "reversed").length} detail="Preserved with reasons" icon={RotateCcw} />
       </div>
       <SchoolPanel title="Recent finance audit events">
-        {auditEvents.length ? <div className="divide-y divide-slate-100">{auditEvents.slice(0, 30).map((event) => <div key={event.id} className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"><div><p className="text-sm font-medium text-slate-800">{event.event_type.replace(/_/g, " ")}</p><p className="mt-1 text-xs text-slate-500">{event.entity_type} · {new Date(event.created_at).toLocaleString()}</p></div><SchoolStatus value={event.entity_type} /></div>)}</div> : <SchoolEmptyState title="No audit events" description="Invoice and payment activity will be recorded here." />}
+        {auditEvents.length ? <div className="divide-y divide-slate-100">{auditEvents.filter((event) => {
+          const date = String(event.created_at || "").slice(0, 10);
+          return (!reportStartDate || date >= reportStartDate) && (!reportEndDate || date <= reportEndDate);
+        }).slice(0, 30).map((event) => <div key={event.id} className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"><div><p className="text-sm font-medium text-slate-800">{event.event_type.replace(/_/g, " ")}</p><p className="mt-1 text-xs text-slate-500">{event.entity_type} · {new Date(event.created_at).toLocaleString()}</p><p className="mt-1 text-xs text-slate-500">{typeof event.details === "string" ? event.details : JSON.stringify(event.details || {})}</p></div><SchoolStatus value={event.entity_type} /></div>)}</div> : <SchoolEmptyState title="No audit events" description="Invoice and payment activity will be recorded here." />}
       </SchoolPanel>
     </div>
   );
