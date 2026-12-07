@@ -51,7 +51,7 @@ export default function LearnTodayPanel() {
         .select("id,title,version").in("id", lessonIds);
       if (publishedError) throw publishedError;
       if (!active) return;
-      const currentLessons = new Map((published || []).map((lesson: { id: string; title: string; version: number }) => [lesson.id, lesson]));
+      const currentLessons = new Map<string, { id: string; title: string; version: number }>((published || []).map((lesson: { id: string; title: string; version: number }) => [lesson.id, lesson]));
       const completedToday = new Set(todayRows
         .filter((row) => currentLessons.get(row.lesson_id)?.version === row.lesson_version)
         .map((row) => row.lesson_id));
