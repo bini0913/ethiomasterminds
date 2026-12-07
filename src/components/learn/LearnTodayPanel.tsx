@@ -29,22 +29,42 @@ export default function LearnTodayPanel() {
       if (Number.isInteger(savedGoal) && savedGoal >= MIN_DAILY_LESSON_GOAL && savedGoal <= MAX_DAILY_LESSON_GOAL) setDailyGoal(savedGoal);
     } catch { /* Keep the default when browser storage is unavailable. */ }
     const start = new Date(); start.setHours(0, 0, 0, 0);
+    const end = new Date(start); end.setDate(end.getDate() + 1);
     const client = db as any;
     void Promise.all([
       client.from("user_streaks").select("current_streak").eq("user_id", user.id).maybeSingle(),
-      client.from("learn_student_lesson_progress").select("lesson_id", { count: "exact", head: true }).eq("user_id", user.id).eq("completed", true).gte("completed_at", start.toISOString()),
-      client.from("learn_student_lesson_progress").select("lesson_id,lesson_version").eq("user_id", user.id).eq("completed", false).order("last_opened_at", { ascending: false }).limit(1),
+      client.from("learn_student_lesson_progress").select("lesson_id,lesson_version").eq("user_id", user.id).eq("completed", true).gte("completed_at", start.toISOString()).lt("completed_at", end.toISOString()),
+      client.from("learn_student_lesson_progress").select("lesson_id,lesson_version,last_opened_at").eq("user_id", user.id).eq("completed", false).order("last_opened_at", { ascending: false }).limit(25),
     ]).then(async ([streakResult, todayResult, resumeResult]) => {
       if (!active) return;
+      if (streakResult.error || todayResult.error || resumeResult.error) throw streakResult.error || todayResult.error || resumeResult.error;
       setStreak(Number(streakResult.data?.current_streak) || 0);
-      setToday(todayResult.count || 0);
-      const row = resumeResult.data?.[0];
-      if (row) {
-        const { data } = await client.from("learn_published_lessons").select("id,title,version").eq("id", row.lesson_id).maybeSingle();
-        if (active && data && data.version === row.lesson_version) setResume({ lessonId: data.id, title: data.title });
+      const todayRows = (todayResult.data || []) as { lesson_id: string; lesson_version: number }[];
+      const resumeRows = (resumeResult.data || []) as { lesson_id: string; lesson_version: number; last_opened_at: string }[];
+      const lessonIds = [...new Set([...todayRows, ...resumeRows].map((row) => row.lesson_id))];
+      if (!lessonIds.length) {
+        setToday(0);
+        setResume(null);
+        return;
       }
-    }).catch(() => {
-      if (active) setResume(null);
+      const { data: published, error: publishedError } = await client.from("learn_published_lessons")
+        .select("id,title,version").in("id", lessonIds);
+      if (publishedError) throw publishedError;
+      if (!active) return;
+      const currentLessons = new Map((published || []).map((lesson: { id: string; title: string; version: number }) => [lesson.id, lesson]));
+      const completedToday = new Set(todayRows
+        .filter((row) => currentLessons.get(row.lesson_id)?.version === row.lesson_version)
+        .map((row) => row.lesson_id));
+      setToday(completedToday.size);
+      const resumable = resumeRows.find((row) => currentLessons.get(row.lesson_id)?.version === row.lesson_version);
+      const resumableLesson = resumable ? currentLessons.get(resumable.lesson_id) : null;
+      setResume(resumableLesson ? { lessonId: resumableLesson.id, title: resumableLesson.title } : null);
+    }).catch((error) => {
+      console.error("Learn daily progress load failed:", error);
+      if (active) {
+        setToday(0);
+        setResume(null);
+      }
     });
     return () => { active = false; };
   }, [user?.id]);
