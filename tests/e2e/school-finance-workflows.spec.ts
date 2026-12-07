@@ -76,6 +76,19 @@ test("School Finance workflows render on desktop, tablet and mobile", async ({ p
         page.getByRole("heading", { name: workflow.heading }).first(),
         `${viewport.name}: ${workflow.label} should render its own Finance workspace`,
       ).toBeVisible({ timeout: 20_000 });
+      if (workflow.label === "Invoices") {
+        const search = page.getByRole("textbox", { name: "Search invoices" });
+        await expect(search).toBeVisible();
+        await search.fill(invoiceNumber);
+        await expect(page.getByText(invoiceNumber, { exact: true })).toBeVisible();
+        await search.fill("no-such-ci-invoice");
+        await expect(page.getByText("No matching invoices")).toBeVisible();
+        await search.clear();
+      }
+      if (workflow.label === "Payments & Receipts") {
+        await expect(page.getByRole("textbox", { name: "Search payments" })).toBeVisible();
+        await expect(page.getByLabel("Receipt status")).toBeVisible();
+      }
     }
   }
 
