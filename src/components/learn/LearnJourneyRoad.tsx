@@ -14,6 +14,7 @@ type Topic = { id: string; title: string; description: string; sequence_number: 
 type Lesson = { id: string; topic_id: string; title: string; sequence_number: number; content: Record<string, any>; version: number; estimated_minutes?: number | null };
 type LessonProgress = { lesson_id: string; lesson_version: number; completed: boolean };
 type QuestionAttempt = { lesson_id: string; lesson_version: number; block_index: number; is_correct: boolean; attempt_context: "lesson" | "challenge" };
+type TopicProgress = { topic_id: string; lessons_completed: boolean; challenge_completed: boolean };
 type NodeState = "locked" | "available" | "active" | "completed" | "mastered" | "review";
 type RoadNode = { key: string; kind: "lesson" | "challenge"; lesson: Lesson; topic: Topic; state: NodeState; questionCount: number };
 type TopicSection = { topic: Topic; nodes: RoadNode[]; mastered: boolean; needsReview: boolean; lessonCount: number; answeredCount: number; accuracy: number };
@@ -49,14 +50,14 @@ function NodeIcon({ node }: { node: RoadNode }) {
 export default function LearnJourneyRoad({ topics }: { topics: Topic[] }) {
   const mobile = useIsMobile();
   const { user } = useUser(); const navigate = useNavigate(); const reduceMotion = useReducedMotion();
-  const [lessons, setLessons] = useState<Lesson[]>([]); const [progressRows, setProgressRows] = useState<LessonProgress[]>([]); const [attemptRows, setAttemptRows] = useState<QuestionAttempt[]>([]);
+  const [lessons, setLessons] = useState<Lesson[]>([]); const [progressRows, setProgressRows] = useState<LessonProgress[]>([]); const [attemptRows, setAttemptRows] = useState<QuestionAttempt[]>([]); const [topicProgressRows, setTopicProgressRows] = useState<TopicProgress[]>([]);
   const [loading, setLoading] = useState(true); const [loadError, setLoadError] = useState(false); const [reloadKey, setReloadKey] = useState(0); const [openKey, setOpenKey] = useState<string | null>(null); const [openTopic, setOpenTopic] = useState<string | null>(topics[0]?.id || null);
   useEffect(() => {
     setOpenTopic((current) => topics.some((topic) => topic.id === current) ? current : topics[0]?.id || null);
     setOpenKey(null);
   }, [topics]);
   useEffect(() => {
-    if (!user?.id || !topics.length) { setLessons([]); setProgressRows([]); setAttemptRows([]); setLoadError(false); setLoading(false); return; }
+    if (!user?.id || !topics.length) { setLessons([]); setProgressRows([]); setAttemptRows([]); setTopicProgressRows([]); setLoadError(false); setLoading(false); return; }
     let active = true;
     const load = async () => {
       setLoading(true);
@@ -70,14 +71,18 @@ export default function LearnJourneyRoad({ topics }: { topics: Topic[] }) {
         let nextProgress: LessonProgress[] = [];
         let nextAttempts: QuestionAttempt[] = [];
         if (ids.length) {
-          const [progress, attempts] = await Promise.all([
+          const [progress, attempts, topicProgress] = await Promise.all([
             client.from("learn_student_lesson_progress").select("lesson_id,lesson_version,completed").eq("user_id", user.id).in("lesson_id", ids),
             client.from("learn_student_lesson_attempts").select("lesson_id,lesson_version,block_index,is_correct,attempt_context").eq("user_id", user.id).in("lesson_id", ids),
+            client.from("learn_student_topic_progress").select("topic_id,lessons_completed,challenge_completed").eq("user_id", user.id).in("topic_id", topics.map((topic) => topic.id)),
           ]);
           if (progress.error) throw progress.error;
           if (attempts.error) throw attempts.error;
+          if (topicProgress.error) throw topicProgress.error;
           nextProgress = (progress.data || []) as LessonProgress[];
           nextAttempts = (attempts.data || []) as QuestionAttempt[];
+          if (!active) return;
+          setTopicProgressRows((topicProgress.data || []) as TopicProgress[]);
         }
         if (!active) return;
         setLessons(published);
@@ -96,6 +101,7 @@ export default function LearnJourneyRoad({ topics }: { topics: Topic[] }) {
   }, [topics, user?.id, reloadKey]);
 
   const { sections, totals, nextNode } = useMemo(() => {
+    const persistedTopicProgress = new Map(topicProgressRows.map((row) => [row.topic_id, row]));
     const completedKeys = new Set(progressRows.filter((row) => row.completed).map((row) => `${row.lesson_id}:${row.lesson_version}`));
     const answered = new Map<string, boolean>();
     const challengeAnswered = new Set<string>();
@@ -112,7 +118,7 @@ export default function LearnJourneyRoad({ topics }: { topics: Topic[] }) {
       const challengeAnsweredCount = questionKeys.filter((key) => challengeAnswered.has(key)).length;
       const challengeCompleted = questionKeys.length > 0 && challengeAnsweredCount >= questionKeys.length;
       const challengeQuestionCount = questionKeys.length;
-      const lessonsDone = topicLessons.length > 0 && topicLessons.every((lesson) => completedKeys.has(`${lesson.id}:${lesson.version}`)); const mastered = lessonsDone && answeredCount >= 5 && accuracy >= 0.8; const needsReview = lessonsDone && answeredCount >= 5 && accuracy < 0.6;
+      const lessonsDone = persistedTopicProgress.get(topic.id)?.lessons_completed ?? (topicLessons.length > 0 && topicLessons.every((lesson) => completedKeys.has(`${lesson.id}:${lesson.version}`))); const mastered = persistedTopicProgress.get(topic.id)?.challenge_completed ?? false; const needsReview = lessonsDone && !mastered && answeredCount >= 5 && accuracy < 0.6;
       const nodes: RoadNode[] = topicLessons.map((lesson) => {
         total++; const isDone = completedKeys.has(`${lesson.id}:${lesson.version}`); if (isDone) completed++;
         const state: NodeState = isDone ? mastered ? "mastered" : needsReview ? "review" : "completed" : !assigned ? "active" : "available";
@@ -124,7 +130,7 @@ export default function LearnJourneyRoad({ topics }: { topics: Topic[] }) {
       return { topic, nodes, mastered, needsReview, lessonCount: topicLessons.length, answeredCount, accuracy };
     });
     return { sections: result, totals: { total, completed }, nextNode: recommendation };
-  }, [attemptRows, lessons, progressRows, topics]);
+  }, [attemptRows, lessons, progressRows, topicProgressRows, topics]);
 
   if (loading) return <div className="flex items-center gap-2 rounded-2xl border border-border bg-card px-4 py-5 text-sm text-muted-foreground" role="status"><Loader2 className="h-4 w-4 animate-spin" />Building your learning road…</div>;
   if (loadError) return <Card><CardContent className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between"><p className="text-sm text-muted-foreground">Your learning road could not be loaded. Your saved progress has not been changed.</p><Button variant="outline" onClick={() => setReloadKey((value) => value + 1)}>Try again</Button></CardContent></Card>;
