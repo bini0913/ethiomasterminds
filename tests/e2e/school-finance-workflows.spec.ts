@@ -89,6 +89,13 @@ test("School Finance workflows render on desktop, tablet and mobile", async ({ p
         await expect(page.getByRole("textbox", { name: "Search payments" })).toBeVisible();
         await expect(page.getByLabel("Receipt status")).toBeVisible();
       }
+      if (workflow.label === "Finance Reports") {
+        await expect(page.getByLabel("Report from date")).toBeVisible();
+        await expect(page.getByLabel("Report to date")).toBeVisible();
+        await expect(page.getByLabel("Report grade")).toBeVisible();
+        await expect(page.getByLabel("Report section")).toBeVisible();
+        await expect(page.getByRole("button", { name: "Export CSV" })).toBeVisible();
+      }
     }
   }
 
