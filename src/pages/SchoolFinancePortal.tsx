@@ -52,6 +52,10 @@ export default function SchoolFinancePortal() {
   const [followupInvoiceId, setFollowupInvoiceId] = useState("");
   const [followupNote, setFollowupNote] = useState("");
   const [reverseReason, setReverseReason] = useState<Record<string, string>>({});
+  const [invoiceSearch, setInvoiceSearch] = useState("");
+  const [invoiceStatusFilter, setInvoiceStatusFilter] = useState("all");
+  const [paymentSearch, setPaymentSearch] = useState("");
+  const [paymentStatusFilter, setPaymentStatusFilter] = useState("all");
 
   const load = useCallback(async () => {
     if (!schoolId) return;
@@ -113,6 +117,24 @@ export default function SchoolFinancePortal() {
     return totals;
   }, {});
   const outstandingSummary = Object.entries(outstandingByCurrency).map(([currency, amount]) => `${currency} ${amount.toLocaleString()}`).join(" · ") || "0";
+  const filteredInvoices = invoices.filter((invoice) => {
+    const query = invoiceSearch.trim().toLowerCase();
+    const matchesSearch = !query || [
+      invoice.invoice_number, invoice.description, memberName(invoice.student_membership_id),
+      invoice.currency, invoice.status,
+    ].some((value) => String(value ?? "").toLowerCase().includes(query));
+    return matchesSearch && (invoiceStatusFilter === "all" || invoice.status === invoiceStatusFilter);
+  });
+  const filteredPayments = payments.filter((payment) => {
+    const query = paymentSearch.trim().toLowerCase();
+    const invoice = invoiceFor(payment.invoice_id);
+    const matchesSearch = !query || [
+      payment.receipt_number, payment.reference, payment.payment_method,
+      invoice?.invoice_number, invoice?.description,
+      memberName(invoice?.student_membership_id || ""),
+    ].some((value) => String(value ?? "").toLowerCase().includes(query));
+    return matchesSearch && (paymentStatusFilter === "all" || payment.status === paymentStatusFilter);
+  });
   const confirmedPayments = payments.filter((payment) => payment.status === "confirmed");
   const confirmedTotal = confirmedPayments.reduce((totals: Record<string, number>, payment) => {
     const currency = invoiceFor(payment.invoice_id)?.currency || "ETB";
@@ -232,7 +254,12 @@ export default function SchoolFinancePortal() {
         </form>
       </SchoolPanel>
       <SchoolPanel title="Invoice register">
-        {invoices.length ? <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Invoice</th><th className="pb-2">Student</th><th className="pb-2">Description</th><th className="pb-2">Amount</th><th className="pb-2">Paid</th><th className="pb-2">Balance</th><th className="pb-2">Status</th></tr></thead><tbody className="divide-y divide-slate-100">{invoices.map((invoice) => <tr key={invoice.id}><td className="py-3 font-medium text-slate-800">{invoice.invoice_number}</td><td className="py-3 text-slate-600">{memberName(invoice.student_membership_id)}</td><td className="py-3 text-slate-600">{invoice.description}</td><td className="py-3 text-slate-600">{invoice.currency} {Number(invoice.amount).toLocaleString()}</td><td className="py-3 text-slate-600">{invoice.currency} {Number(invoice.paid_amount).toLocaleString()}</td><td className="py-3 font-medium text-slate-800">{invoice.currency} {Number(invoice.balance).toLocaleString()}</td><td className="py-3"><SchoolStatus value={invoice.status} /></td></tr>)}</tbody></table></div> : <SchoolEmptyState title="No invoices generated" description="Generate invoices from active fee structures." />}
+        <div className="mb-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_180px]">
+          <SchoolField label="Search invoices"><input className={schoolInputClass} value={invoiceSearch} onChange={(event) => setInvoiceSearch(event.target.value)} placeholder="Invoice number, student, or description" /></SchoolField>
+          <SchoolField label="Payment status"><select className={schoolSelectClass} value={invoiceStatusFilter} onChange={(event) => setInvoiceStatusFilter(event.target.value)}><option value="all">All statuses</option><option value="unpaid">Unpaid</option><option value="partial">Partially paid</option><option value="paid">Paid</option></select></SchoolField>
+        </div>
+        <p className="mb-3 text-xs text-slate-500">Showing {filteredInvoices.length} of {invoices.length} loaded invoices. The register currently loads the most recent 500 records.</p>
+        {filteredInvoices.length ? <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Invoice</th><th className="pb-2">Student</th><th className="pb-2">Description</th><th className="pb-2">Amount</th><th className="pb-2">Paid</th><th className="pb-2">Balance</th><th className="pb-2">Status</th></tr></thead><tbody className="divide-y divide-slate-100">{filteredInvoices.map((invoice) => <tr key={invoice.id}><td className="py-3 font-medium text-slate-800">{invoice.invoice_number}</td><td className="py-3 text-slate-600">{memberName(invoice.student_membership_id)}</td><td className="py-3 text-slate-600">{invoice.description}</td><td className="py-3 text-slate-600">{invoice.currency} {Number(invoice.amount).toLocaleString()}</td><td className="py-3 text-slate-600">{invoice.currency} {Number(invoice.paid_amount).toLocaleString()}</td><td className="py-3 font-medium text-slate-800">{invoice.currency} {Number(invoice.balance).toLocaleString()}</td><td className="py-3"><SchoolStatus value={invoice.status} /></td></tr>)}</tbody></table></div> : <SchoolEmptyState title={invoices.length ? "No matching invoices" : "No invoices generated"} description={invoices.length ? "Try a different search term or payment status." : "Generate invoices from active fee structures."} />}
       </SchoolPanel>
     </div>
   );
@@ -250,7 +277,12 @@ export default function SchoolFinancePortal() {
         </form>
       </SchoolPanel>
       <SchoolPanel title="Payment ledger">
-        {payments.length ? <div className="overflow-x-auto"><table className="w-full min-w-[820px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Receipt</th><th className="pb-2">Invoice</th><th className="pb-2">Student</th><th className="pb-2">Amount</th><th className="pb-2">Method</th><th className="pb-2">Date</th><th className="pb-2">Status / reversal</th></tr></thead><tbody className="divide-y divide-slate-100">{payments.map((payment) => <tr key={payment.id}><td className="py-3 font-medium text-slate-800">{payment.receipt_number}</td><td className="py-3 text-slate-600">{invoiceFor(payment.invoice_id)?.invoice_number}</td><td className="py-3 text-slate-600">{memberName(invoiceFor(payment.invoice_id)?.student_membership_id)}</td><td className="py-3 text-slate-600">{invoiceFor(payment.invoice_id)?.currency} {Number(payment.amount).toLocaleString()}</td><td className="py-3 capitalize text-slate-600">{payment.payment_method.replace("_", " ")}</td><td className="py-3 text-slate-600">{new Date(payment.received_at).toLocaleDateString()}</td><td className="py-3"><SchoolStatus value={payment.status} />{payment.status === "confirmed" && <div className="mt-2 min-w-[180px] space-y-1"><input className={schoolInputClass} placeholder="Reversal reason" value={reverseReason[payment.id] || ""} onChange={(event) => setReverseReason((current) => ({ ...current, [payment.id]: event.target.value }))} /><button type="button" onClick={() => void reversePayment(payment)} className="inline-flex items-center text-xs font-semibold text-red-700 hover:underline"><RotateCcw className="mr-1 h-3 w-3" />Reverse payment</button></div>}{payment.reversal_reason && <p className="mt-1 text-xs text-slate-500">{payment.reversal_reason}</p>}</td></tr>)}</tbody></table></div> : <SchoolEmptyState title="No payment records" description="Payments recorded by Finance will appear here." />}
+        <div className="mb-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_180px]">
+          <SchoolField label="Search payments"><input className={schoolInputClass} value={paymentSearch} onChange={(event) => setPaymentSearch(event.target.value)} placeholder="Receipt, invoice, student, or reference" /></SchoolField>
+          <SchoolField label="Receipt status"><select className={schoolSelectClass} value={paymentStatusFilter} onChange={(event) => setPaymentStatusFilter(event.target.value)}><option value="all">All statuses</option><option value="confirmed">Confirmed</option><option value="reversed">Reversed</option></select></SchoolField>
+        </div>
+        <p className="mb-3 text-xs text-slate-500">Showing {filteredPayments.length} of {payments.length} loaded receipts. The ledger currently loads the most recent 500 records.</p>
+        {filteredPayments.length ? <div className="overflow-x-auto"><table className="w-full min-w-[820px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Receipt</th><th className="pb-2">Invoice</th><th className="pb-2">Student</th><th className="pb-2">Amount</th><th className="pb-2">Method</th><th className="pb-2">Date</th><th className="pb-2">Status / reversal</th></tr></thead><tbody className="divide-y divide-slate-100">{filteredPayments.map((payment) => <tr key={payment.id}><td className="py-3 font-medium text-slate-800">{payment.receipt_number}</td><td className="py-3 text-slate-600">{invoiceFor(payment.invoice_id)?.invoice_number}</td><td className="py-3 text-slate-600">{memberName(invoiceFor(payment.invoice_id)?.student_membership_id)}</td><td className="py-3 text-slate-600">{invoiceFor(payment.invoice_id)?.currency} {Number(payment.amount).toLocaleString()}</td><td className="py-3 capitalize text-slate-600">{payment.payment_method.replace("_", " ")}</td><td className="py-3 text-slate-600">{new Date(payment.received_at).toLocaleDateString()}</td><td className="py-3"><SchoolStatus value={payment.status} />{payment.status === "confirmed" && <div className="mt-2 min-w-[180px] space-y-1"><input className={schoolInputClass} placeholder="Reversal reason" value={reverseReason[payment.id] || ""} onChange={(event) => setReverseReason((current) => ({ ...current, [payment.id]: event.target.value }))} /><button type="button" onClick={() => void reversePayment(payment)} className="inline-flex items-center text-xs font-semibold text-red-700 hover:underline"><RotateCcw className="mr-1 h-3 w-3" />Reverse payment</button></div>}{payment.reversal_reason && <p className="mt-1 text-xs text-slate-500">{payment.reversal_reason}</p>}</td></tr>)}</tbody></table></div> : <SchoolEmptyState title={payments.length ? "No matching receipts" : "No payment records"} description={payments.length ? "Try a different search term or receipt status." : "Payments recorded by Finance will appear here."} />}
       </SchoolPanel>
     </div>
   );
