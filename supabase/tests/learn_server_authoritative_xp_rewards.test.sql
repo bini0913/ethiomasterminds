@@ -1,7 +1,7 @@
 BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(12);
+SELECT plan(18);
 
 SELECT ok(
   has_function_privilege('authenticated', 'public.learn_claim_lesson_xp(uuid)', 'EXECUTE'),
@@ -10,6 +10,30 @@ SELECT ok(
 SELECT ok(
   NOT has_function_privilege('anon', 'public.learn_claim_lesson_xp(uuid)', 'EXECUTE'),
   'anonymous users cannot claim Learn XP'
+);
+SELECT ok(
+  has_function_privilege('authenticated', 'private.learn_claim_lesson_xp(uuid)', 'EXECUTE'),
+  'the authenticated invoker wrapper can call the private reward implementation'
+);
+SELECT ok(
+  NOT has_function_privilege('anon', 'private.learn_claim_lesson_xp(uuid)', 'EXECUTE'),
+  'anonymous users cannot execute the private reward implementation'
+);
+SELECT ok(
+  (SELECT prosecdef FROM pg_proc WHERE oid = 'private.learn_claim_lesson_xp(uuid)'::regprocedure),
+  'only the private implementation runs with definer privileges'
+);
+SELECT ok(
+  NOT (SELECT prosecdef FROM pg_proc WHERE oid = 'public.learn_claim_lesson_xp(uuid)'::regprocedure),
+  'the public Data API wrapper runs with invoker privileges'
+);
+SELECT ok(
+  has_schema_privilege('authenticated', 'private', 'USAGE'),
+  'authenticated callers can reach the private function through the invoker wrapper'
+);
+SELECT ok(
+  NOT has_schema_privilege('anon', 'private', 'USAGE'),
+  'anonymous callers cannot access the private schema'
 );
 SELECT ok(
   NOT has_table_privilege('authenticated', 'public.learn_lesson_xp_rewards', 'SELECT'),
