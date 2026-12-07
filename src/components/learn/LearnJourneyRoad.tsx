@@ -21,6 +21,9 @@ type TopicSection = { topic: Topic; nodes: RoadNode[]; mastered: boolean; needsR
 
 const NODE_STEP = 136;
 const ROAD_WIDTH = 520;
+// Match the topic mastery evidence threshold: recommend review before mastery is reached.
+const REVIEW_EVIDENCE_MIN_QUESTIONS = 5;
+const REVIEW_ACCURACY_THRESHOLD = 0.8;
 const ROAD_CENTER = ROAD_WIDTH / 2;
 const ROAD_SWING = 126;
 const questionIndexes = (lesson: Lesson) => lesson.content?.schemaVersion === 2 && Array.isArray(lesson.content.blocks)
@@ -119,7 +122,7 @@ export default function LearnJourneyRoad({ topics }: { topics: Topic[] }) {
       const challengeCompleted = questionKeys.length > 0 && challengeAnsweredCount >= questionKeys.length;
       const challengeQuestionCount = questionKeys.length;
       const completedLessons = topicLessons.filter((lesson) => completedKeys.has(`${lesson.id}:${lesson.version}`)).length;
-      const lessonsDone = persistedTopicProgress.get(topic.id)?.lessons_completed ?? (topicLessons.length > 0 && topicLessons.every((lesson) => completedKeys.has(`${lesson.id}:${lesson.version}`))); const mastered = persistedTopicProgress.get(topic.id)?.challenge_completed ?? false; const needsReview = lessonsDone && !mastered && answeredCount >= 5 && accuracy < 0.6;
+      const lessonsDone = persistedTopicProgress.get(topic.id)?.lessons_completed ?? (topicLessons.length > 0 && topicLessons.every((lesson) => completedKeys.has(`${lesson.id}:${lesson.version}`))); const mastered = persistedTopicProgress.get(topic.id)?.challenge_completed ?? false; const needsReview = lessonsDone && !mastered && answeredCount >= REVIEW_EVIDENCE_MIN_QUESTIONS && accuracy < REVIEW_ACCURACY_THRESHOLD;
       const nodes: RoadNode[] = topicLessons.map((lesson) => {
         total++; const isDone = completedKeys.has(`${lesson.id}:${lesson.version}`); if (isDone) completed++;
         const state: NodeState = isDone ? mastered ? "mastered" : needsReview ? "review" : "completed" : !assigned ? "active" : "available";
@@ -191,7 +194,7 @@ export default function LearnJourneyRoad({ topics }: { topics: Topic[] }) {
                 <div className="min-w-0"><p className="text-lg font-extrabold tabular-nums">{section.completedLessons}/{section.lessonCount}</p><p className="text-[11px] font-semibold leading-4 text-muted-foreground sm:text-xs">Lessons done</p></div>
                 <div className="min-w-0"><p className="text-lg font-extrabold tabular-nums">{section.answeredCount}/{section.totalQuestions}</p><p className="text-[11px] font-semibold leading-4 text-muted-foreground sm:text-xs">Questions tried</p></div>
                 <div className="min-w-0"><p className="text-lg font-extrabold tabular-nums">{section.answeredCount ? `${Math.round(section.accuracy * 100)}%` : "—"}</p><p className="text-[11px] font-semibold leading-4 text-muted-foreground sm:text-xs">Accuracy</p></div>
-                <div className="col-span-3 space-y-1.5"><div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-muted-foreground"><span>Lesson completion</span><span className="tabular-nums">{Math.round((section.completedLessons / section.lessonCount) * 100)}%</span></div><div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${(section.completedLessons / section.lessonCount) * 100}%` }} /></div><p className="text-xs leading-5 text-muted-foreground">{section.mastered ? "Mastery achieved: all lessons completed and the topic challenge passed the evidence threshold." : section.needsReview ? "Review recommended: revisit the topic and strengthen your answers." : "Completion and mastery are different. Finish the lessons, then demonstrate your understanding in the topic challenge."}</p></div>
+                <div className="col-span-3 space-y-1.5"><div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-muted-foreground"><span>Lesson completion</span><span className="tabular-nums">{Math.round((section.completedLessons / section.lessonCount) * 100)}%</span></div><div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${(section.completedLessons / section.lessonCount) * 100}%` }} /></div><p className="text-xs leading-5 text-muted-foreground">{section.mastered ? "Mastery achieved: all lessons completed and the topic challenge passed the evidence threshold." : section.needsReview ? "Review recommended: revisit the topic and build toward 80% accuracy across at least 5 distinct questions." : "Completion and mastery are different. Finish the lessons, then demonstrate your understanding in the topic challenge."}</p></div>
               </div>}
               {!section.lessonCount ? <p className="py-8 text-center text-sm text-muted-foreground">Lessons will appear here when they are published.</p> :
                 <div className="learn-road-canvas relative mx-auto w-full max-w-[520px] px-1" style={{ height: pathHeight }}>
