@@ -17,7 +17,7 @@ type QuestionAttempt = { lesson_id: string; lesson_version: number; block_index:
 type TopicProgress = { topic_id: string; lessons_completed: boolean; challenge_completed: boolean };
 type NodeState = "locked" | "available" | "active" | "completed" | "mastered" | "review";
 type RoadNode = { key: string; kind: "lesson" | "challenge"; lesson: Lesson; topic: Topic; state: NodeState; questionCount: number };
-type TopicSection = { topic: Topic; nodes: RoadNode[]; mastered: boolean; needsReview: boolean; lessonCount: number; answeredCount: number; accuracy: number };
+type TopicSection = { topic: Topic; nodes: RoadNode[]; mastered: boolean; needsReview: boolean; lessonCount: number; completedLessons: number; totalQuestions: number; answeredCount: number; correctCount: number; accuracy: number };
 
 const NODE_STEP = 136;
 const ROAD_WIDTH = 520;
@@ -118,6 +118,7 @@ export default function LearnJourneyRoad({ topics }: { topics: Topic[] }) {
       const challengeAnsweredCount = questionKeys.filter((key) => challengeAnswered.has(key)).length;
       const challengeCompleted = questionKeys.length > 0 && challengeAnsweredCount >= questionKeys.length;
       const challengeQuestionCount = questionKeys.length;
+      const completedLessons = topicLessons.filter((lesson) => completedKeys.has(`${lesson.id}:${lesson.version}`)).length;
       const lessonsDone = persistedTopicProgress.get(topic.id)?.lessons_completed ?? (topicLessons.length > 0 && topicLessons.every((lesson) => completedKeys.has(`${lesson.id}:${lesson.version}`))); const mastered = persistedTopicProgress.get(topic.id)?.challenge_completed ?? false; const needsReview = lessonsDone && !mastered && answeredCount >= 5 && accuracy < 0.6;
       const nodes: RoadNode[] = topicLessons.map((lesson) => {
         total++; const isDone = completedKeys.has(`${lesson.id}:${lesson.version}`); if (isDone) completed++;
@@ -127,7 +128,7 @@ export default function LearnJourneyRoad({ topics }: { topics: Topic[] }) {
       });
       const challengeLesson = topicLessons.find((lesson) => questionIndexes(lesson).length);
       if (challengeLesson && challengeQuestionCount > 0) nodes.push({ key: `${topic.id}:challenge`, kind: "challenge", lesson: challengeLesson, topic, state: mastered ? "mastered" : needsReview ? "review" : challengeCompleted ? "completed" : lessonsDone ? "available" : "locked", questionCount: challengeQuestionCount });
-      return { topic, nodes, mastered, needsReview, lessonCount: topicLessons.length, answeredCount, accuracy };
+      return { topic, nodes, mastered, needsReview, lessonCount: topicLessons.length, completedLessons, totalQuestions: questionKeys.length, answeredCount, correctCount, accuracy };
     });
     return { sections: result, totals: { total, completed }, nextNode: recommendation };
   }, [attemptRows, lessons, progressRows, topicProgressRows, topics]);
@@ -186,6 +187,12 @@ export default function LearnJourneyRoad({ topics }: { topics: Topic[] }) {
             </Button>
             <AnimatePresence initial={false}>{expanded && <motion.div id={`learn-topic-body-${section.topic.id}`} initial={reduceMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduceMotion ? 0 : .2 }}>
               {section.topic.description && <p className="px-4 pt-4 text-sm leading-6 text-muted-foreground">{section.topic.description}</p>}
+              {section.lessonCount > 0 && <div className="mx-3 mt-4 grid grid-cols-3 gap-2 rounded-2xl border border-border bg-card p-3 sm:mx-4 sm:gap-3 sm:p-4" aria-label={`Learning evidence for ${section.topic.title}`}>
+                <div className="min-w-0"><p className="text-lg font-extrabold tabular-nums">{section.completedLessons}/{section.lessonCount}</p><p className="text-[11px] font-semibold leading-4 text-muted-foreground sm:text-xs">Lessons done</p></div>
+                <div className="min-w-0"><p className="text-lg font-extrabold tabular-nums">{section.answeredCount}/{section.totalQuestions}</p><p className="text-[11px] font-semibold leading-4 text-muted-foreground sm:text-xs">Questions tried</p></div>
+                <div className="min-w-0"><p className="text-lg font-extrabold tabular-nums">{section.answeredCount ? `${Math.round(section.accuracy * 100)}%` : "—"}</p><p className="text-[11px] font-semibold leading-4 text-muted-foreground sm:text-xs">Accuracy</p></div>
+                <div className="col-span-3 space-y-1.5"><div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-muted-foreground"><span>Lesson completion</span><span className="tabular-nums">{Math.round((section.completedLessons / section.lessonCount) * 100)}%</span></div><div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${(section.completedLessons / section.lessonCount) * 100}%` }} /></div><p className="text-xs leading-5 text-muted-foreground">{section.mastered ? "Mastery achieved: all lessons completed and the topic challenge passed the evidence threshold." : section.needsReview ? "Review recommended: revisit the topic and strengthen your answers." : "Completion and mastery are different. Finish the lessons, then demonstrate your understanding in the topic challenge."}</p></div>
+              </div>}
               {!section.lessonCount ? <p className="py-8 text-center text-sm text-muted-foreground">Lessons will appear here when they are published.</p> :
                 <div className="learn-road-canvas relative mx-auto w-full max-w-[520px] px-1" style={{ height: pathHeight }}>
                   <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox={`0 0 ${ROAD_WIDTH} ${pathHeight}`} preserveAspectRatio="none" aria-hidden="true">
