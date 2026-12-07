@@ -323,6 +323,13 @@ jobs:
           npx playwright install chromium
           npx playwright test tests/e2e/school-teacher-workflows.spec.ts --project=desktop-chromium --project=mobile-chromium
 
+      - name: Test School Finance responsive workflows and role boundaries
+        if: always() && !cancelled()
+        run: |
+          npm install --no-save --legacy-peer-deps @playwright/test
+          npx playwright install chromium
+          npx playwright test tests/e2e/school-finance-workflows.spec.ts --project=desktop-chromium --project=mobile-chromium
+
       - name: Diagnose Supabase Auth failure
         if: failure() && env.DB_URL != ''
         shell: bash
