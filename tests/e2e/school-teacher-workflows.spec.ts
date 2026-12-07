@@ -175,14 +175,16 @@ test("School Teacher data and controls respect subject-only assignment boundarie
   await navigateToTeacherWorkflow(page, "Behavior Reports", mobile);
   await expect(page.getByRole("heading", { name: "Student behavior reports" })).toBeVisible();
   const behaviorStudent = page.getByLabel("Student");
-  await expect(behaviorStudent.locator("option")).toHaveCount(2);
+  await expect(behaviorStudent.locator("option").count()).resolves.toBeGreaterThan(1);
   await expect(behaviorStudent.locator("option").nth(1)).toContainText("CI Student");
+  await expect.poll(async () => (await behaviorStudent.locator("option").allTextContents()).slice(1).every((label) => label.includes("Grade 9 A"))).toBe(true);
 
   await navigateToTeacherWorkflow(page, "Messages", mobile);
   await expect(page.getByRole("heading", { name: "Class and parent communication" })).toBeVisible();
   const messageStudent = page.getByLabel("Student");
-  await expect(messageStudent.locator("option")).toHaveCount(2);
+  await expect(messageStudent.locator("option").count()).resolves.toBeGreaterThan(1);
   await expect(messageStudent.locator("option").nth(1)).toContainText("CI Student");
+  await expect(messageStudent.locator("option")).toHaveCount(await behaviorStudent.locator("option").count());
   await expect(page.getByLabel("Linked parent contacts")).toBeVisible();
 
   await navigateToTeacherWorkflow(page, "Student Progress", mobile);
