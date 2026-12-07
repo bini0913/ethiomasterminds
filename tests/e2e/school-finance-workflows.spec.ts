@@ -129,3 +129,140 @@ test("Parent cannot see a school invoice before HR publication", async () => {
   expect(error, "Parent invoice query should be allowed but filtered by publication RLS").toBeNull();
   expect(data ?? []).toHaveLength(0);
 });
+
+
+test("HR publication unlocks parent visibility and Finance payment lifecycle stays ledger-backed", async () => {
+  const finance = await signIn("ci-finance@masterminds.test");
+  const parent = await signIn("ci-parent@masterminds.test");
+
+  const { data: invoice, error: invoiceReadError } = await finance
+    .from("school_student_invoices")
+    .select("id,invoice_number,amount,paid_amount,balance,status,published_at")
+    .eq("school_id", schoolId)
+    .eq("invoice_number", invoiceNumber)
+    .single();
+
+  expect(invoiceReadError).toBeNull();
+  expect(invoice).toBeTruthy();
+  expect(invoice?.published_at).toBeNull();
+  expect(Number(invoice?.balance)).toBe(1000);
+
+  const { data: publication, error: publicationError } = await finance.rpc(
+    "school_hr_publish_student_invoice",
+    { p_invoice_id: invoice!.id },
+  );
+  expect(publicationError, "The CI Finance identity has an active HR Director appointment").toBeNull();
+  expect(publication?.published).toBe(true);
+  expect(publication?.already_published).toBe(false);
+
+  const { data: parentInvoices, error: parentInvoiceError } = await parent
+    .from("school_student_invoices")
+    .select("id,invoice_number,published_at,balance")
+    .eq("school_id", schoolId)
+    .eq("invoice_number", invoiceNumber);
+  expect(parentInvoiceError).toBeNull();
+  expect(parentInvoices).toHaveLength(1);
+  expect(parentInvoices?.[0].published_at).toBeTruthy();
+
+  const { data: publicationNotices, error: publicationNoticeError } = await parent
+    .from("school_parent_notifications")
+    .select("id,title,message")
+    .eq("school_id", schoolId)
+    .eq("title", "School fee invoice published")
+    .ilike("message", \`%\${invoiceNumber}%\`);
+  expect(publicationNoticeError).toBeNull();
+  expect(publicationNotices?.length).toBeGreaterThan(0);
+
+  const { data: firstPaymentId, error: partialPaymentError } = await finance.rpc(
+    "school_record_fee_payment",
+    {
+      p_invoice_id: invoice!.id,
+      p_amount: 400,
+      p_payment_method: "cash",
+      p_reference: "CI partial payment",
+    },
+  );
+  expect(partialPaymentError).toBeNull();
+  expect(firstPaymentId).toBeTruthy();
+
+  const { data: afterPartial, error: partialReadError } = await finance
+    .from("school_student_invoices")
+    .select("paid_amount,balance,status")
+    .eq("id", invoice!.id)
+    .single();
+  expect(partialReadError).toBeNull();
+  expect(Number(afterPartial?.paid_amount)).toBe(400);
+  expect(Number(afterPartial?.balance)).toBe(600);
+  expect(afterPartial?.status).toBe("partial");
+
+  const { data: secondPaymentId, error: fullPaymentError } = await finance.rpc(
+    "school_record_fee_payment",
+    {
+      p_invoice_id: invoice!.id,
+      p_amount: 600,
+      p_payment_method: "bank_transfer",
+      p_reference: "CI final payment",
+    },
+  );
+  expect(fullPaymentError).toBeNull();
+  expect(secondPaymentId).toBeTruthy();
+
+  const { data: afterFull, error: fullReadError } = await finance
+    .from("school_student_invoices")
+    .select("paid_amount,balance,status")
+    .eq("id", invoice!.id)
+    .single();
+  expect(fullReadError).toBeNull();
+  expect(Number(afterFull?.paid_amount)).toBe(1000);
+  expect(Number(afterFull?.balance)).toBe(0);
+  expect(afterFull?.status).toBe("paid");
+
+  const { data: receipts, error: receiptError } = await finance
+    .from("school_fee_payments")
+    .select("id,invoice_id,amount,receipt_number,status")
+    .eq("invoice_id", invoice!.id)
+    .order("received_at", { ascending: true });
+  expect(receiptError).toBeNull();
+  expect(receipts).toHaveLength(2);
+  expect(receipts?.every((receipt) => Boolean(receipt.receipt_number))).toBe(true);
+
+  const { data: parentReceipts, error: parentReceiptError } = await parent
+    .from("school_fee_payments")
+    .select("id,invoice_id,amount,receipt_number,status")
+    .eq("invoice_id", invoice!.id);
+  expect(parentReceiptError).toBeNull();
+  expect(parentReceipts).toHaveLength(2);
+
+  const { error: reverseError } = await finance.rpc("school_reverse_fee_payment", {
+    p_payment_id: firstPaymentId,
+    p_reason: "CI reversal verification",
+  });
+  expect(reverseError).toBeNull();
+
+  const { data: afterReversal, error: reversalReadError } = await finance
+    .from("school_student_invoices")
+    .select("paid_amount,balance,status")
+    .eq("id", invoice!.id)
+    .single();
+  expect(reversalReadError).toBeNull();
+  expect(Number(afterReversal?.paid_amount)).toBe(600);
+  expect(Number(afterReversal?.balance)).toBe(400);
+  expect(afterReversal?.status).toBe("partial");
+
+  const { data: reversedReceipt, error: reversedReceiptError } = await finance
+    .from("school_fee_payments")
+    .select("status,reversal_reason,receipt_number")
+    .eq("id", firstPaymentId)
+    .single();
+  expect(reversedReceiptError).toBeNull();
+  expect(reversedReceipt?.status).toBe("reversed");
+  expect(reversedReceipt?.reversal_reason).toBe("CI reversal verification");
+  expect(reversedReceipt?.receipt_number).toBe(receipts?.[0].receipt_number);
+
+  const { error: duplicateReversalError } = await finance.rpc("school_reverse_fee_payment", {
+    p_payment_id: firstPaymentId,
+    p_reason: "CI duplicate reversal must fail",
+  });
+  expect(duplicateReversalError).not.toBeNull();
+  expect(duplicateReversalError?.message).toMatch(/confirmed payment/i);
+});
