@@ -97,7 +97,17 @@ export default function SchoolFinancePortal() {
     const invoiceRows = invoicesRes.data ?? [];
     const paymentRows = paymentsRes.data ?? [];
     setInvoices(invoiceRows);
-    setInvoiceLookup(Object.fromEntries(invoiceRows.map((invoice: any) => [invoice.id, invoice])));
+    const invoiceDetailsById = Object.fromEntries(invoiceRows.map((invoice: any) => [invoice.id, invoice]));
+    const knownInvoiceIds = new Set(invoiceRows.map((invoice: any) => invoice.id));
+    const paymentInvoiceIds = [...new Set(paymentRows.map((payment: any) => payment.invoice_id).filter((id: string) => !knownInvoiceIds.has(id)))];
+    if (paymentInvoiceIds.length) {
+      const { data: relatedInvoices, error: relatedInvoiceError } = await db.from("school_student_invoices")
+        .select("id,fee_structure_id,student_membership_id,invoice_number,description,amount,paid_amount,balance,currency,due_date,status,created_at")
+        .eq("school_id", schoolId).in("id", paymentInvoiceIds);
+      if (relatedInvoiceError) throw relatedInvoiceError;
+      for (const invoice of relatedInvoices ?? []) invoiceDetailsById[invoice.id] = invoice;
+    }
+    setInvoiceLookup(invoiceDetailsById);
     setPayments(paymentRows);
     setInvoiceOffset(invoiceRows.length);
     setPaymentOffset(paymentRows.length);
@@ -392,9 +402,9 @@ export default function SchoolFinancePortal() {
     <div className="space-y-6">
       <SchoolPageHeading title="School finance overview" description="Daily payment processing, invoice tracking, receipts, and unpaid follow-ups." action={<SchoolSecondaryButton onClick={() => void load()}><RefreshCw className="mr-2 h-4 w-4" />Refresh</SchoolSecondaryButton>} />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <SchoolMetric label="Outstanding balance" value={outstandingSummary} detail={`${outstandingInvoices.length} unpaid or partial invoices`} icon={Wallet} />
-        <SchoolMetric label="Confirmed payments" value={confirmedSummary} detail={`${confirmedPayments.length} confirmed receipts`} icon={CreditCard} />
-        <SchoolMetric label="Invoices issued" value={invoices.length} detail="School invoice ledger" icon={Receipt} />
+        <SchoolMetric label="Outstanding balance" value={outstandingSummary} detail={`${outstandingInvoices.length} unpaid or partial in loaded pages${hasMoreInvoices ? " · more pages available" : ""}`} icon={Wallet} />
+        <SchoolMetric label="Confirmed payments" value={confirmedSummary} detail={`${confirmedPayments.length} confirmed in loaded pages${hasMorePayments ? " · more pages available" : ""}`} icon={CreditCard} />
+        <SchoolMetric label="Invoices loaded" value={invoices.length} detail={`${hasMoreInvoices ? "Recent records · more pages available" : "All invoice records loaded"}`} icon={Receipt} />
         <SchoolMetric label="Unpaid follow-ups" value={followups.filter((item) => item.status !== "resolved").length} detail="Reported to School Manager" icon={ClipboardList} />
       </div>
       <div className="grid gap-4 xl:grid-cols-2">
