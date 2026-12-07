@@ -236,8 +236,13 @@ export default function LearnLessonPage() {
       if(blocks.length===1) await saveProgress(0,false);
       await saveProgress(blocks.length-1,true);
       if (!wasAlreadyCompleted && user?.id) {
-        const { error: streakError } = await (db as any).rpc("update_user_streak", { p_user_id: user.id });
-        if (streakError) console.warn("Learn completion streak update failed:", streakError);
+        try {
+          const { error: streakError } = await (db as any).rpc("update_user_streak", { p_user_id: user.id });
+          if (streakError) console.warn("Learn completion streak update failed:", streakError);
+        } catch (streakError) {
+          // Lesson completion is already saved; a secondary streak failure must not undo it.
+          console.warn("Learn completion streak update failed:", streakError);
+        }
         setWasAlreadyCompleted(true);
       }
       setDone(true);
