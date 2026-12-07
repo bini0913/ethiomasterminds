@@ -2,6 +2,10 @@
 -- The reward ledger is private; clients can only invoke the guarded claim function.
 BEGIN;
 
+CREATE SCHEMA IF NOT EXISTS private;
+GRANT USAGE ON SCHEMA private TO authenticated;
+REVOKE ALL ON SCHEMA private FROM PUBLIC, anon;
+
 CREATE TABLE public.learn_lesson_xp_rewards (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
@@ -15,7 +19,7 @@ CREATE TABLE public.learn_lesson_xp_rewards (
 ALTER TABLE public.learn_lesson_xp_rewards ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.learn_lesson_xp_rewards FROM PUBLIC, anon, authenticated;
 
-CREATE OR REPLACE FUNCTION public.learn_claim_lesson_xp(p_lesson_id uuid)
+CREATE OR REPLACE FUNCTION private.learn_claim_lesson_xp(p_lesson_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -108,6 +112,20 @@ BEGIN
   );
 END;
 $function$;
+
+REVOKE ALL ON FUNCTION private.learn_claim_lesson_xp(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION private.learn_claim_lesson_xp(uuid) TO authenticated;
+
+-- Expose only an invoker wrapper through the Data API. The privileged work
+-- remains in the non-exposed private schema and still checks auth.uid().
+CREATE OR REPLACE FUNCTION public.learn_claim_lesson_xp(p_lesson_id uuid)
+RETURNS jsonb
+LANGUAGE sql
+SECURITY INVOKER
+SET search_path = pg_catalog, public
+AS $wrapper$
+  SELECT private.learn_claim_lesson_xp(p_lesson_id);
+$wrapper$;
 
 REVOKE ALL ON FUNCTION public.learn_claim_lesson_xp(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.learn_claim_lesson_xp(uuid) TO authenticated;
