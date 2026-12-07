@@ -12,6 +12,13 @@ test.skip(
   "School Finance integration tests require the isolated local Supabase CI environment.",
 );
 
+ // This suite uses one mutable seeded invoice and already exercises desktop, tablet,
+ // and mobile viewports in a single test. Run it once across Playwright projects.
+test.skip(
+  ({}, testInfo) => testInfo.project.name === "mobile-chromium",
+  "School Finance workflows share a mutable CI invoice; viewport coverage runs in the desktop project.",
+);
+
 async function signIn(email: string) {
   const client = createClient(supabaseUrl!, supabaseKey!, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -61,6 +68,12 @@ test("School Finance workflows render on desktop, tablet and mobile", async ({ p
   ]) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await page.goto("/school/finance", { waitUntil: "domcontentloaded" });
+    // The CI Finance account enters through the HR Director workspace; open its
+    // Finance Overview destination before asserting the Finance-specific UI.
+    await expect(page.getByRole("button", { name: "View finance overview" })).toBeVisible({
+      timeout: 25_000,
+    });
+    await page.getByRole("button", { name: "View finance overview" }).click();
     await expect(page.getByRole("heading", { name: /School finance overview/i })).toBeVisible({
       timeout: 25_000,
     });
