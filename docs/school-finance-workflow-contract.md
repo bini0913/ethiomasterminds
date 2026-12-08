@@ -65,9 +65,9 @@ The portal must use the active school membership and existing Supabase schema/RP
 These are observations from the current UI/schema, not permission to invent business rules:
 
 - The Finance UI currently reads fee structures; fee configuration is owned by School Manager. Confirm the Manager editor exposes all necessary fee fields and the correct academic-year/grade scoping.
-- Finance reports now support date, grade and section filters, currency-aware confirmed-payment totals, audit-event details and CSV export. The export and report totals are intentionally limited to the currently loaded most-recent 500 invoice and 500 payment rows; true pagination/whole-school reporting remains a follow-up.
+- Finance reports now support date, grade and section filters, currency-aware confirmed-payment totals, audit-event details and CSV export. Invoice and payment registers now use bounded 100-row pages with explicit load-more controls. Report totals and CSV exports still cover records loaded in the current session; whole-school filtered reporting remains a follow-up.
 - Each payment ledger row now offers a printable receipt that can also be saved as PDF from the browser print dialog. Reversed payments are explicitly marked invalid as proof of completed payment and retain the reversal reason. A server-generated, signed PDF and parent self-service receipt download remain separate follow-ups.
-- The invoice register and payment ledger are table-first and do not currently show a complete search/filter workflow in the inspected component.
+- The invoice register and payment ledger support search/status filters over loaded pages and explicit load-more controls; searches do not silently query unloaded records.
 - The Finance overview currently loads bounded recent rows (500 invoices, 500 payments, 200 follow-ups, 100 audit events); verify pagination/large-school behavior and ensure summary totals are not silently presented as whole-school totals when they are only recent-page totals.
 - Verify behavior when there are no configured fee structures, no sections, no linked parents, multiple currencies, partial payments, overdue invoices, and a reversed payment.
 - Verify that the Manager review/comment experience is read-only for financial transactions and that follow-up resolution does not grant transaction permissions.
