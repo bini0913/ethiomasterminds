@@ -67,12 +67,12 @@ test("School Finance workflows render on desktop, tablet and mobile", async ({ p
   ]) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await page.goto("/school/finance", { waitUntil: "domcontentloaded" });
-    // The CI Finance account enters through the HR Director workspace; open its
-    // Finance Overview destination before asserting the Finance-specific UI.
-    await expect(page.getByRole("button", { name: "View finance overview" })).toBeVisible({
+    // The CI Finance account lands on the read-only Finance overview. Enter
+    // the transactional School Finance workspace before checking its sections.
+    await expect(page.getByRole("heading", { name: /^Finance overview$/i })).toBeVisible({
       timeout: 25_000,
     });
-    await page.getByRole("button", { name: "View finance overview" }).click();
+    await page.getByRole("button", { name: "Open School Finance" }).click();
     await expect(page.getByRole("heading", { name: /School finance overview/i })).toBeVisible({
       timeout: 25_000,
     });
@@ -114,7 +114,12 @@ test("School Finance workflows render on desktop, tablet and mobile", async ({ p
   expect(pageErrors, "Unexpected browser errors in School Finance desktop/tablet/mobile workflows").toEqual([]);
 });
 
-test("Finance can read its school ledger but School Manager cannot perform Finance transactions", async () => {
+test("Finance can read its school ledger but School Manager cannot perform Finance transactions", async ({ page }, testInfo) => {
+  void page;
+  test.skip(
+    testInfo.project.name === "mobile-chromium",
+    "Finance integration tests share one mutable seeded invoice; run only in desktop project.",
+  );
   const finance = await signIn("ci-finance@masterminds.test");
   const manager = await signIn("ci-manager@masterminds.test");
 
@@ -150,7 +155,12 @@ test("Finance can read its school ledger but School Manager cannot perform Finan
   expect(managerPaymentError?.message).toMatch(/School Finance permission required/i);
 });
 
-test("Parent cannot see a school invoice before HR publication", async () => {
+test("Parent cannot see a school invoice before HR publication", async ({ page }, testInfo) => {
+  void page;
+  test.skip(
+    testInfo.project.name === "mobile-chromium",
+    "Finance integration tests share one mutable seeded invoice; run only in desktop project.",
+  );
   const parent = await signIn("ci-parent@masterminds.test");
   const { data, error } = await parent
     .from("school_student_invoices")
@@ -163,7 +173,12 @@ test("Parent cannot see a school invoice before HR publication", async () => {
 });
 
 
-test("HR publication unlocks parent visibility and Finance payment lifecycle stays ledger-backed", async () => {
+test("HR publication unlocks parent visibility and Finance payment lifecycle stays ledger-backed", async ({ page }, testInfo) => {
+  void page;
+  test.skip(
+    testInfo.project.name === "mobile-chromium",
+    "Finance integration tests share one mutable seeded invoice; run only in desktop project.",
+  );
   const finance = await signIn("ci-finance@masterminds.test");
   const parent = await signIn("ci-parent@masterminds.test");
 
