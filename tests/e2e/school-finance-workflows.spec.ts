@@ -61,9 +61,20 @@ test("School Finance workflows render on desktop, tablet and mobile", async ({ p
   ]) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await page.goto("/school/finance", { waitUntil: "domcontentloaded" });
-    await expect(page.getByRole("heading", { name: /School finance overview/i })).toBeVisible({
-      timeout: 25_000,
-    });
+    const overviewHeading = page.getByRole("heading", { name: /School finance overview/i });
+    try {
+      await expect(overviewHeading).toBeVisible({ timeout: 25_000 });
+    } catch (error) {
+      const routeDiagnostics = {
+        url: page.url(),
+        bodyText: (await page.locator("body").innerText()).slice(0, 4_000),
+        pageErrors,
+      };
+      throw new Error(
+        `School Finance route did not reach its Overview workspace at ${viewport.name}: ${JSON.stringify(routeDiagnostics)}`,
+        { cause: error },
+      );
+    }
 
     for (const workflow of workflows) {
       if (workflow.label !== "Overview") {
@@ -140,7 +151,11 @@ test("Finance can read its school ledger but School Manager cannot perform Finan
   expect(managerPaymentError?.message).toMatch(/School Finance permission required/i);
 });
 
-test("Parent cannot see a school invoice before HR publication", async () => {
+test("Parent cannot see a school invoice before HR publication", async ({}, testInfo) => {
+  test.skip(
+    testInfo.project.name === "mobile-chromium",
+    "The shared CI invoice is mutated by the desktop lifecycle test; parent RLS is asserted once before publication on desktop.",
+  );
   const parent = await signIn("ci-parent@masterminds.test");
   const { data, error } = await parent
     .from("school_student_invoices")
@@ -153,7 +168,11 @@ test("Parent cannot see a school invoice before HR publication", async () => {
 });
 
 
-test("HR publication unlocks parent visibility and Finance payment lifecycle stays ledger-backed", async () => {
+test("HR publication unlocks parent visibility and Finance payment lifecycle stays ledger-backed", async ({}, testInfo) => {
+  test.skip(
+    testInfo.project.name === "mobile-chromium",
+    "This database-mutating lifecycle uses the single isolated CI invoice and runs once on desktop; mobile remains covered by responsive portal smoke tests.",
+  );
   const finance = await signIn("ci-finance@masterminds.test");
   const parent = await signIn("ci-parent@masterminds.test");
 
