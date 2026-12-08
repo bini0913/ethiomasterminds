@@ -10,6 +10,7 @@ import { db } from "@/integrations/untypedClient";
 import { getUserTier } from "@/lib/getUserTier";
 import { getAcademicProfile, resolveAcademicGrade } from "@/lib/academicProfile";
 import LessonReadingBlock from "@/components/learn/LessonReadingBlock";
+import LearnLessonHelp from "@/components/learn/LearnLessonHelp";
 import { isLearnSoundOn, playLearnSound, setLearnSoundOn } from "@/lib/learnSound";
 
 type Lesson = { id: string; topic_id: string; title: string; sequence_number: number; learning_objectives: string[]; estimated_minutes: number | null; content: Record<string, any>; source_reference: string; version: number };
@@ -366,6 +367,7 @@ export default function LearnLessonPage() {
         <motion.div className="h-full rounded-full bg-primary" animate={{width:`${progress}%`}} transition={reduceMotion?{duration:0}:{type:"spring",stiffness:120,damping:20}}/>
       </div>
       <span className="w-10 text-right text-xs font-bold tabular-nums text-muted-foreground">{step+1}/{visible.length||1}</span>
+      <LearnLessonHelp lessonTitle={lesson.title} topic={topicTitle} text={String(active?.block.prompt || active?.block.text || active?.block.body || "")} hint={!challengeMode ? active?.block.hint : undefined} explanation={result?.explanation} returnPath={`/learn/lesson/${lesson.id}`} challenge={challengeMode} />
       <Button variant="ghost" size="icon" aria-pressed={soundOn} aria-label={soundOn?"Turn sound off":"Turn sound on"} title={soundOn?"Sound on":"Sound off"} onClick={()=>{const next=!soundOn;setSoundOn(next);setLearnSoundOn(next);}}>{soundOn?<Volume2 />:<VolumeX />}</Button>
     </header>
     <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold text-muted-foreground">{challengeMode?<><span className="inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-1 font-extrabold uppercase tracking-wide text-accent-foreground"><Swords className="h-3.5 w-3.5"/>Boss Challenge</span><span>{topicTitle}</span></>:<span>{`${unitTitle?unitTitle+" · ":""}${lesson.title}`}</span>}</div>

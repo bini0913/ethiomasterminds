@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { blockWarnings } from "@/lib/learnPractice";
 
 type Block = Record<string, any> & { type: string };
 type Props = { value: string; onChange: (next: string) => void };
@@ -12,7 +13,7 @@ const BLOCK_TYPES: Array<{ type: string; label: string; icon: typeof Pilcrow; ma
   { type: "heading", label: "Heading", icon: Heading2, make: () => ({ type: "heading", text: "" }) },
   { type: "paragraph", label: "Text", icon: Pilcrow, make: () => ({ type: "paragraph", text: "" }) },
   { type: "markdown", label: "Rich text", icon: FileCode2, make: () => ({ type: "markdown", body: "" }) },
-  { type: "example", label: "Worked example", icon: NotebookPen, make: () => ({ type: "example", title: "Worked example", text: "" }) },
+  { type: "example", label: "Worked example", icon: NotebookPen, make: () => ({ type: "example", title: "Worked example", problem: "", reasoning: "", solution: "", answer: "" }) },
   { type: "formula", label: "Formula", icon: Sigma, make: () => ({ type: "formula", text: "", description: "" }) },
   { type: "callout", label: "Key note", icon: Lightbulb, make: () => ({ type: "callout", text: "" }) },
   { type: "image", label: "Image", icon: ImageIcon, make: () => ({ type: "image", url: "", alt: "", caption: "" }) },
@@ -94,6 +95,7 @@ export default function LessonBlockBuilder({ value, onChange }: Props) {
             <Button type="button" size="icon" variant="ghost" className="h-11 w-11 shrink-0 text-destructive" title="Delete block" aria-label="Delete block" onClick={() => remove(index)}><Trash2 /></Button>
           </div>
           <BlockFields block={block} onPatch={(patch) => update(index, patch)} />
+          {blockWarnings(block).length > 0 && <ul aria-label={`Block ${index + 1} needs attention`} className="mt-3 space-y-1 border-l-2 border-warning pl-3 text-xs text-muted-foreground">{blockWarnings(block).map(warning => <li key={warning}>{warning}</li>)}</ul>}
         </li>;
       })}
     </ol>
@@ -118,7 +120,7 @@ function BlockFields({ block, onPatch }: { block: Block; onPatch: (patch: Partia
     case "heading": return text("text", "Heading text");
     case "paragraph": case "callout": return text("text", block.type === "callout" ? "Note text" : "Text", true);
     case "markdown": return text("body", "Rich text (Markdown)", true);
-    case "example": return <div className="space-y-2">{text("title", "Title")}{text("text", "Steps (Markdown supported)", true)}</div>;
+    case "example": return <div className="space-y-2">{text("title", "Title")}{text("problem", "Problem", true)}{text("reasoning", "Reasoning", true)}{text("solution", "Solution", true)}{text("answer", "Final answer")}{block.text !== undefined && text("text", "Additional steps (Markdown supported)", true)}</div>;
     case "formula": return <div className="space-y-2">{text("text", "Formula", false, "a² + b² = c²")}{text("description", "What it means")}</div>;
     case "image": return <div className="space-y-2">{text("url", "Image link (https)")}{text("alt", "Description for screen readers")}{text("caption", "Caption")}</div>;
     case "divider": return <p className="text-xs text-muted-foreground">Adds a visual break between sections.</p>;
