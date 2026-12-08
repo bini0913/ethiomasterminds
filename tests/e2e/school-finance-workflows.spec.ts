@@ -38,7 +38,13 @@ async function authenticatePage(page: Page) {
   );
 }
 
-test("School Finance workflows render on desktop, tablet and mobile", async ({ page }) => {
+test("School Finance workflows render on desktop, tablet and mobile", async ({ page }, testInfo) => {
+  // This suite shares one mutable seeded invoice and already covers all three
+  // viewport sizes in one run, so execute it only in the desktop Playwright project.
+  test.skip(
+    testInfo.project.name === "mobile-chromium",
+    "Viewport coverage runs inside this test; avoid a second concurrent invoice lifecycle.",
+  );
   test.setTimeout(150_000);
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
@@ -115,7 +121,12 @@ test("School Finance workflows render on desktop, tablet and mobile", async ({ p
   expect(pageErrors, "Unexpected browser errors in School Finance desktop/tablet/mobile workflows").toEqual([]);
 });
 
-test("Finance can read its school ledger but School Manager cannot perform Finance transactions", async () => {
+test("Finance can read its school ledger but School Manager cannot perform Finance transactions", async (fixtures, testInfo) => {
+  void fixtures;
+  test.skip(
+    testInfo.project.name === "mobile-chromium",
+    "Finance integration tests share one mutable seeded invoice; run only in desktop project.",
+  );
   const finance = await signIn("ci-finance@masterminds.test");
   const manager = await signIn("ci-manager@masterminds.test");
 

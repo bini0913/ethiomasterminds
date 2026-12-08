@@ -235,6 +235,22 @@ export default function LearnLessonPage() {
     try{
       if(blocks.length===1) await saveProgress(0,false);
       await saveProgress(blocks.length-1,true);
+      // XP is claimed through a server-verified, idempotent RPC. The server
+      // checks current publication and saved completion; the browser supplies no XP amount.
+      try {
+        const { data: rewardData, error: rewardError } = await (db as any).rpc("learn_claim_lesson_xp", {
+          p_lesson_id: lesson.id,
+        });
+        if (rewardError) {
+          console.warn("Learn lesson XP claim failed:", rewardError);
+        } else if (Number(rewardData?.xp_awarded) > 0) {
+          toast.success(`You earned ${Number(rewardData.xp_awarded)} XP!`);
+        }
+      } catch (rewardError) {
+        // A reward service issue must never undo a successfully saved lesson.
+        console.warn("Learn lesson XP claim failed:", rewardError);
+      }
+
       if (!wasAlreadyCompleted && user?.id) {
         try {
           const { error: streakError } = await (db as any).rpc("update_user_streak", { p_user_id: user.id });
@@ -243,8 +259,8 @@ export default function LearnLessonPage() {
           // Lesson completion is already saved; a secondary streak failure must not undo it.
           console.warn("Learn completion streak update failed:", streakError);
         }
-        setWasAlreadyCompleted(true);
       }
+      setWasAlreadyCompleted(true);
       setDone(true);
       playLearnSound("complete");
     }catch{toast.error("Could not save lesson completion.");}finally{busyRef.current = false;setSaving(false);}
