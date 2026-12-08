@@ -12,13 +12,6 @@ test.skip(
   "School Finance integration tests require the isolated local Supabase CI environment.",
 );
 
- // This suite uses one mutable seeded invoice and already exercises desktop, tablet,
- // and mobile viewports in a single test. Run it once across Playwright projects.
-test.skip(
-  ({}, testInfo) => testInfo.project.name === "mobile-chromium",
-  "School Finance workflows share a mutable CI invoice; viewport coverage runs in the desktop project.",
-);
-
 async function signIn(email: string) {
   const client = createClient(supabaseUrl!, supabaseKey!, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -45,7 +38,13 @@ async function authenticatePage(page: Page) {
   );
 }
 
-test("School Finance workflows render on desktop, tablet and mobile", async ({ page }) => {
+test("School Finance workflows render on desktop, tablet and mobile", async ({ page }, testInfo) => {
+  // This suite shares one mutable seeded invoice and already covers all three
+  // viewport sizes in one run, so execute it only in the desktop Playwright project.
+  test.skip(
+    testInfo.project.name === "mobile-chromium",
+    "Viewport coverage runs inside this test; avoid a second concurrent invoice lifecycle.",
+  );
   test.setTimeout(150_000);
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
