@@ -151,7 +151,7 @@ test("Finance can read its school ledger but School Manager cannot perform Finan
   expect(managerPaymentError?.message).toMatch(/School Finance permission required/i);
 });
 
-test("Parent cannot see a school invoice before HR publication", async ({}, testInfo) => {
+test("Parent cannot see a school invoice before HR publication", async (_fixtures, testInfo) => {
   test.skip(
     testInfo.project.name === "mobile-chromium",
     "The shared CI invoice is mutated by the desktop lifecycle test; parent RLS is asserted once before publication on desktop.",
@@ -168,7 +168,7 @@ test("Parent cannot see a school invoice before HR publication", async ({}, test
 });
 
 
-test("HR publication unlocks parent visibility and Finance payment lifecycle stays ledger-backed", async ({}, testInfo) => {
+test("HR publication unlocks parent visibility and Finance payment lifecycle stays ledger-backed", async (_fixtures, testInfo) => {
   test.skip(
     testInfo.project.name === "mobile-chromium",
     "This database-mutating lifecycle uses the single isolated CI invoice and runs once on desktop; mobile remains covered by responsive portal smoke tests.",
