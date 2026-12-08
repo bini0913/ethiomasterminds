@@ -176,17 +176,6 @@ begin
   values (v_other_school_id, 'Master Minds CI Other School', 'CITEST02', 'active', '00000000-0000-4000-8000-000000000004', v_network_id)
   on conflict (id) do nothing;
 
-  insert into public.school_memberships(
-    id, school_id, user_id, school_role, status, grade_label, age_at_enrollment,
-    section_id, student_number, school_username, created_by
-  )
-  values (
-    v_other_student_membership, v_other_school_id, '00000000-0000-4000-8000-000000000018',
-    'student', 'active', 'Grade 9', 16, v_other_section_id, 9002,
-    'ci_other_school_student', '00000000-0000-4000-8000-000000000004'
-  )
-  on conflict (id) do nothing;
-
   insert into public.school_academic_years(id, school_id, name, starts_on, ends_on, is_current)
   values (v_year_id, v_school_id, '2026 CI Academic Year', date '2026-01-01', date '2026-12-31', true)
   on conflict (id) do nothing;
@@ -222,6 +211,17 @@ begin
 
   insert into public.school_sections(id, school_id, academic_year_id, grade_label, section_name)
   values (v_other_section_id, v_other_school_id, v_other_year_id, 'Grade 9', 'A')
+  on conflict (id) do nothing;
+
+  insert into public.school_memberships(
+    id, school_id, user_id, school_role, status, grade_label, age_at_enrollment,
+    section_id, student_number, school_username, created_by
+  )
+  values (
+    v_other_student_membership, v_other_school_id, '00000000-0000-4000-8000-000000000018',
+    'student', 'active', 'Grade 9', 16, v_other_section_id, 9002,
+    'ci_other_school_student', '00000000-0000-4000-8000-000000000004'
+  )
   on conflict (id) do nothing;
 
   insert into public.school_subjects(id, school_id, academic_year_id, grade_label, subject_name, active, created_by)
