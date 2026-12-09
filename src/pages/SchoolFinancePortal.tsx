@@ -89,6 +89,9 @@ export default function SchoolFinancePortal() {
 
   const load = useCallback(async () => {
     if (!schoolId) return;
+    setReportLoaded(false);
+    setReportInvoiceRows([]);
+    setReportPaymentRows([]);
     setLoading(true);
     try {
     const [
@@ -266,8 +269,10 @@ export default function SchoolFinancePortal() {
     }
   };
 
+  const membersById = new Map(members.map((member) => [member.id, member]));
+  const sectionsById = new Map(sections.map((section) => [section.id, section]));
   const memberName = (membershipId: string) => {
-    const member = members.find((item) => item.id === membershipId);
+    const member = membersById.get(membershipId);
     return member ? profiles[member.user_id]?.name || member.school_username || "School member" : "School member";
   };
   const invoiceFor = (invoiceId: string) => invoiceLookup[invoiceId] || invoices.find((invoice) => invoice.id === invoiceId);
@@ -300,7 +305,7 @@ export default function SchoolFinancePortal() {
     const date = String(dateValue || "").slice(0, 10);
     if (reportStartDate && date < reportStartDate) return false;
     if (reportEndDate && date > reportEndDate) return false;
-    const membership = members.find((item) => item.id === membershipId);
+    const membership = membershipId ? membersById.get(membershipId) : undefined;
     if (reportGradeFilter !== "all" && membership?.grade_label !== reportGradeFilter) return false;
     if (reportSectionFilter !== "all" && membership?.section_id !== reportSectionFilter) return false;
     return true;
@@ -342,7 +347,7 @@ export default function SchoolFinancePortal() {
     ];
     const csv = rows.map((row) => row.map((value) => {
       const text = String(value ?? "");
-      const safeText = /^[\\t\\r ]*[=+\\-@]/.test(text) ? `'${text}` : text;
+      const safeText = /^[\t\r ]*[=+\-@]/.test(text) ? `'${text}` : text;
       return `"${safeText.replace(/"/g, '""')}"`;
     }).join(",")).join("\r\n");
     const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8;" });
