@@ -16,6 +16,19 @@ import {
 } from "@/components/school/SchoolPortalPrimitives";
 
 const FINANCE_LEDGER_PAGE_SIZE = 100;
+const FINANCE_REPORT_PAGE_SIZE = 500;
+
+async function fetchAllFinancePages(queryFactory: () => any) {
+  const rows: any[] = [];
+  for (let offset = 0; ; offset += FINANCE_REPORT_PAGE_SIZE) {
+    const { data, error } = await queryFactory().range(offset, offset + FINANCE_REPORT_PAGE_SIZE - 1);
+    if (error) throw error;
+    const page = data ?? [];
+    rows.push(...page);
+    if (page.length < FINANCE_REPORT_PAGE_SIZE) break;
+  }
+  return rows;
+}
 
 const navItems: SchoolNavItem[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
@@ -69,6 +82,10 @@ export default function SchoolFinancePortal() {
   const [reportEndDate, setReportEndDate] = useState("");
   const [reportGradeFilter, setReportGradeFilter] = useState("all");
   const [reportSectionFilter, setReportSectionFilter] = useState("all");
+  const [reportInvoiceRows, setReportInvoiceRows] = useState<any[]>([]);
+  const [reportPaymentRows, setReportPaymentRows] = useState<any[]>([]);
+  const [reportLoading, setReportLoading] = useState(false);
+  const [reportLoaded, setReportLoaded] = useState(false);
 
   const load = useCallback(async () => {
     if (!schoolId) return;
@@ -135,6 +152,12 @@ export default function SchoolFinancePortal() {
 
   useEffect(() => { void load(); }, [load]);
 
+  useEffect(() => {
+    setReportLoaded(false);
+    setReportInvoiceRows([]);
+    setReportPaymentRows([]);
+  }, [schoolId]);
+
   const loadMoreInvoices = async () => {
     if (!schoolId || loadingMoreInvoices || !hasMoreInvoices) return;
     setLoadingMoreInvoices(true);
@@ -187,6 +210,62 @@ export default function SchoolFinancePortal() {
     }
   };
 
+  const loadFullReport = async () => {
+    if (!schoolId || reportLoading) return;
+    setReportLoading(true);
+    try {
+      const [allInvoices, allPayments, allMembers, allSections, allYears, allFollowups, allAuditEvents] = await Promise.all([
+        fetchAllFinancePages(() => db.from("school_student_invoices")
+          .select("id,fee_structure_id,student_membership_id,invoice_number,description,amount,paid_amount,balance,currency,due_date,status,created_at")
+          .eq("school_id", schoolId).order("created_at", { ascending: false }).order("id", { ascending: true })),
+        fetchAllFinancePages(() => db.from("school_fee_payments")
+          .select("id,invoice_id,amount,payment_method,reference,receipt_number,status,reversal_reason,received_at")
+          .eq("school_id", schoolId).order("received_at", { ascending: false }).order("id", { ascending: true })),
+        fetchAllFinancePages(() => db.from("school_memberships")
+          .select("id,user_id,school_role,status,grade_label,section_id,school_username")
+          .eq("school_id", schoolId).in("school_role", ["student", "parent", "admin", "manager", "teacher", "finance"])),
+        fetchAllFinancePages(() => db.from("school_sections")
+          .select("id,academic_year_id,grade_label,section_name").eq("school_id", schoolId)),
+        fetchAllFinancePages(() => db.from("school_academic_years")
+          .select("id,name,is_current").eq("school_id", schoolId).order("starts_on", { ascending: false })),
+        fetchAllFinancePages(() => db.from("school_finance_followups")
+          .select("id,invoice_id,student_membership_id,submitted_by_membership_id,note,status,reviewed_at,resolution_note,created_at")
+          .eq("school_id", schoolId).order("created_at", { ascending: false })),
+        fetchAllFinancePages(() => db.from("school_finance_audit_events")
+          .select("id,entity_type,entity_id,event_type,details,created_at")
+          .eq("school_id", schoolId).order("created_at", { ascending: false })),
+      ]);
+
+      const userIds = [...new Set(allMembers.map((member: any) => member.user_id).filter(Boolean))] as string[];
+      const profileBatches = await Promise.all(
+        Array.from({ length: Math.ceil(userIds.length / 200) }, (_, index) =>
+          db.from("profiles").select("id,name,username").in("id", userIds.slice(index * 200, (index + 1) * 200))
+        )
+      );
+      const profileRows: any[] = [];
+      for (const batch of profileBatches) {
+        if (batch.error) throw batch.error;
+        profileRows.push(...(batch.data ?? []));
+      }
+
+      setReportInvoiceRows(allInvoices);
+      setReportPaymentRows(allPayments);
+      setInvoiceLookup(Object.fromEntries(allInvoices.map((invoice: any) => [invoice.id, invoice])));
+      setMembers(allMembers);
+      setProfiles(Object.fromEntries(profileRows.map((profile: any) => [profile.id, profile])));
+      setSections(allSections);
+      setYears(allYears);
+      setFollowups(allFollowups);
+      setAuditEvents(allAuditEvents);
+      setReportLoaded(true);
+      toast.success(`Full report loaded across ${allInvoices.length.toLocaleString()} invoices and ${allPayments.length.toLocaleString()} payments.`);
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "The full school finance report could not be loaded.");
+    } finally {
+      setReportLoading(false);
+    }
+  };
+
   const memberName = (membershipId: string) => {
     const member = members.find((item) => item.id === membershipId);
     return member ? profiles[member.user_id]?.name || member.school_username || "School member" : "School member";
@@ -226,8 +305,8 @@ export default function SchoolFinancePortal() {
     if (reportSectionFilter !== "all" && membership?.section_id !== reportSectionFilter) return false;
     return true;
   };
-  const reportInvoices = invoices.filter((invoice) => matchesReportScope(invoice.created_at, invoice.student_membership_id));
-  const reportPayments = payments.filter((payment) => {
+  const reportInvoices = reportInvoiceRows.filter((invoice) => matchesReportScope(invoice.created_at, invoice.student_membership_id));
+  const reportPayments = reportPaymentRows.filter((payment) => {
     const invoice = invoiceFor(payment.invoice_id);
     return invoice && matchesReportScope(payment.received_at, invoice.student_membership_id);
   });
@@ -248,6 +327,7 @@ export default function SchoolFinancePortal() {
   const reportOutstandingSummary = Object.entries(reportOutstandingByCurrency)
     .map(([currency, amount]) => `${currency} ${amount.toLocaleString()}`).join(" · ") || "0";
   const exportFinanceReport = () => {
+    if (!reportLoaded) return toast.error("Generate the full report before exporting.");
     const rows = [
       ["Record type", "Date", "Invoice", "Receipt", "Student", "Grade", "Section", "Currency", "Amount", "Paid", "Balance", "Status", "Payment method", "Reference"],
       ...reportInvoices.map((invoice) => {
@@ -262,7 +342,8 @@ export default function SchoolFinancePortal() {
     ];
     const csv = rows.map((row) => row.map((value) => {
       const text = String(value ?? "");
-      return `"${text.replace(/"/g, '""')}"`;
+      const safeText = /^[\\t\\r ]*[=+\\-@]/.test(text) ? `'${text}` : text;
+      return `"${safeText.replace(/"/g, '""')}"`;
     }).join(",")).join("\r\n");
     const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
@@ -498,7 +579,7 @@ export default function SchoolFinancePortal() {
 
   const renderReports = () => (
     <div className="space-y-5">
-      <SchoolPageHeading title="Finance reports" description="Filter the school invoice and payment ledger, review totals, and export the visible report window." action={<SchoolSecondaryButton onClick={exportFinanceReport}><Download className="mr-2 h-4 w-4" />Export CSV</SchoolSecondaryButton>} />
+      <SchoolPageHeading title="Finance reports" description="Generate a complete school-wide report across every invoice and payment page, then filter and export the full result." action={<div className="flex flex-wrap gap-2"><button type="button" onClick={() => void loadFullReport()} disabled={reportLoading} className="inline-flex items-center rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 disabled:opacity-50"><RefreshCw className="mr-2 h-4 w-4" />{reportLoading ? "Generating report…" : reportLoaded ? "Refresh full report" : "Generate full report"}</button><button type="button" onClick={exportFinanceReport} disabled={!reportLoaded || reportLoading} className="inline-flex items-center rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 disabled:opacity-50"><Download className="mr-2 h-4 w-4" />Export CSV</button></div>} />
       <SchoolPanel title="Report filters">
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <SchoolField label="From date"><input aria-label="Report from date" type="date" className={schoolInputClass} value={reportStartDate} max={reportEndDate || undefined} onChange={(event) => setReportStartDate(event.target.value)} /></SchoolField>
@@ -506,16 +587,16 @@ export default function SchoolFinancePortal() {
           <SchoolField label="Grade"><select aria-label="Report grade" className={schoolSelectClass} value={reportGradeFilter} onChange={(event) => setReportGradeFilter(event.target.value)}><option value="all">All grades</option>{[...new Set(members.filter((member) => member.school_role === "student").map((member) => member.grade_label).filter(Boolean))].sort().map((grade) => <option key={grade} value={grade}>{grade}</option>)}</select></SchoolField>
           <SchoolField label="Section"><select aria-label="Report section" className={schoolSelectClass} value={reportSectionFilter} onChange={(event) => setReportSectionFilter(event.target.value)}><option value="all">All sections</option>{sections.filter((section) => reportGradeFilter === "all" || section.grade_label === reportGradeFilter).map((section) => <option key={section.id} value={section.id}>{section.grade_label} {section.section_name}</option>)}</select></SchoolField>
         </div>
-        <p className="mt-3 text-xs text-slate-500">Date, grade and section filters apply to invoice and payment rows; audit history follows the date range. The report includes up to the most recent 500 invoices and 500 payments and is not yet a paginated whole-school export.</p>
+        <p className="mt-3 text-xs text-slate-500">{reportLoaded ? `Full report loaded across ${reportInvoiceRows.length.toLocaleString()} invoices and ${reportPaymentRows.length.toLocaleString()} payments. Filters apply to the complete school data set, not just the visible ledger pages.` : "Generate the full report to load every school invoice, payment, follow-up and audit event. The report is separate from the recent-page ledger view."}</p>
       </SchoolPanel>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <SchoolMetric label="Invoices in report" value={reportInvoices.length} detail="Within selected filters" icon={Receipt} />
-        <SchoolMetric label="Outstanding invoices" value={reportOutstanding.length} detail={reportOutstandingSummary} icon={Wallet} />
-        <SchoolMetric label="Confirmed receipts" value={reportConfirmedPayments.length} detail={reportConfirmedSummary} icon={CreditCard} />
-        <SchoolMetric label="Reversed payments" value={reportPayments.filter((payment) => payment.status === "reversed").length} detail="Preserved with reasons" icon={RotateCcw} />
+        <SchoolMetric label="Invoices in report" value={reportLoaded ? reportInvoices.length : "—"} detail={reportLoaded ? "All matching invoices" : "Generate report first"} icon={Receipt} />
+        <SchoolMetric label="Outstanding invoices" value={reportLoaded ? reportOutstanding.length : "—"} detail={reportLoaded ? reportOutstandingSummary : "Full report not loaded"} icon={Wallet} />
+        <SchoolMetric label="Confirmed receipts" value={reportLoaded ? reportConfirmedPayments.length : "—"} detail={reportLoaded ? reportConfirmedSummary : "Full report not loaded"} icon={CreditCard} />
+        <SchoolMetric label="Reversed payments" value={reportLoaded ? reportPayments.filter((payment) => payment.status === "reversed").length : "—"} detail={reportLoaded ? "Preserved with reasons" : "Full report not loaded"} icon={RotateCcw} />
       </div>
       <SchoolPanel title="Recent finance audit events">
-        {auditEvents.length ? <div className="divide-y divide-slate-100">{auditEvents.filter((event) => {
+        {!reportLoaded ? <SchoolEmptyState title="Generate the full report" description="Load every school finance audit event to review the complete filtered history." /> : auditEvents.length ? <div className="divide-y divide-slate-100">{auditEvents.filter((event) => {
           const date = String(event.created_at || "").slice(0, 10);
           return (!reportStartDate || date >= reportStartDate) && (!reportEndDate || date <= reportEndDate);
         }).slice(0, 30).map((event) => <div key={event.id} className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"><div><p className="text-sm font-medium text-slate-800">{event.event_type.replace(/_/g, " ")}</p><p className="mt-1 text-xs text-slate-500">{event.entity_type} · {new Date(event.created_at).toLocaleString()}</p><p className="mt-1 text-xs text-slate-500">{typeof event.details === "string" ? event.details : JSON.stringify(event.details || {})}</p></div><SchoolStatus value={event.entity_type} /></div>)}</div> : <SchoolEmptyState title="No audit events" description="Invoice and payment activity will be recorded here." />}
