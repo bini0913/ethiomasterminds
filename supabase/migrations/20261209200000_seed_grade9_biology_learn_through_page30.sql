@@ -167,7 +167,7 @@ BEGIN
        'Which statement best describes a prokaryotic cell?',
        '[{"id":"A","text":"It always has a large membrane-bound nucleus"},{"id":"B","text":"It lacks a membrane-bound nucleus"},{"id":"C","text":"It is always part of a multicellular animal"},{"id":"D","text":"It cannot contain genetic material"}]'::jsonb,'B',
        'Prokaryotic cells have no membrane-bound nucleus; their genetic material is in the cell interior.'
-    ) AS lessons(unit_id,seq,topic_title,topic_desc,lesson_text,objectives,recall_q,recall_a,tip,q_prompt,q_options,q_answer,q_explain)
+    )) AS lessons(unit_id,seq,topic_title,topic_desc,lesson_text,objectives,recall_q,recall_a,tip,q_prompt,q_options,q_answer,q_explain)
   LOOP
     t := gen_random_uuid();
     l := gen_random_uuid();
