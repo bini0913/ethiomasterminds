@@ -186,6 +186,7 @@ test("Parent cannot see a school invoice before HR publication", async ({ page }
 
 test("HR publication unlocks parent visibility and Finance payment lifecycle stays ledger-backed", async () => {
   const finance = await signIn("ci-finance@masterminds.test");
+  const hrDirector = await signIn("ci-hr-director@masterminds.test");
   const parent = await signIn("ci-parent@masterminds.test");
 
   const { data: invoice, error: invoiceReadError } = await finance
@@ -200,11 +201,28 @@ test("HR publication unlocks parent visibility and Finance payment lifecycle sta
   expect(invoice?.published_at).toBeNull();
   expect(Number(invoice?.balance)).toBe(1000);
 
-  const { data: publication, error: publicationError } = await finance.rpc(
+  const { data: hrInvoice, error: hrInvoiceReadError } = await hrDirector
+    .from("school_student_invoices")
+    .select("id,invoice_number,published_at")
+    .eq("id", invoice!.id)
+    .single();
+  expect(hrInvoiceReadError, "HR Director can inspect the invoice before publication").toBeNull();
+  expect(hrInvoice?.invoice_number).toBe(invoiceNumber);
+
+  const { error: hrPaymentDenied } = await hrDirector.rpc("school_record_fee_payment", {
+    p_invoice_id: invoice!.id,
+    p_amount: 1,
+    p_payment_method: "cash",
+    p_reference: "CI HR separation-of-duties probe",
+  });
+  expect(hrPaymentDenied, "HR Director must not record payments").not.toBeNull();
+  expect(hrPaymentDenied?.message).toMatch(/School Finance permission required/i);
+
+  const { data: publication, error: publicationError } = await hrDirector.rpc(
     "school_hr_publish_student_invoice",
     { p_invoice_id: invoice!.id },
   );
-  expect(publicationError, "The CI Finance identity has an active HR Director appointment").toBeNull();
+  expect(publicationError, "The separate CI HR Director identity has the guarded publication appointment").toBeNull();
   expect(publication?.published).toBe(true);
   expect(publication?.already_published).toBe(false);
 
@@ -285,6 +303,13 @@ test("HR publication unlocks parent visibility and Finance payment lifecycle sta
     .eq("invoice_id", invoice!.id);
   expect(parentReceiptError).toBeNull();
   expect(parentReceipts).toHaveLength(2);
+
+  const { error: hrReverseDenied } = await hrDirector.rpc("school_reverse_fee_payment", {
+    p_payment_id: firstPaymentId,
+    p_reason: "CI HR reversal denial probe",
+  });
+  expect(hrReverseDenied, "HR Director must not reverse Finance payments").not.toBeNull();
+  expect(hrReverseDenied?.message).toMatch(/School Finance permission required/i);
 
   const { error: reverseError } = await finance.rpc("school_reverse_fee_payment", {
     p_payment_id: firstPaymentId,
