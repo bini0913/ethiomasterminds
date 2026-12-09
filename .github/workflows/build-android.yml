@@ -230,7 +230,8 @@ jobs:
           rm -f "$RUNNER_TEMP/aab-signature-check.txt"
 
   public-route-smoke:
-    runs-on: ubuntu-latest
+    # Ubuntu 22.04 retains the font packages required by Playwright's --with-deps installer.
+    runs-on: ubuntu-22.04
     timeout-minutes: 20
     env:
       CI: "true"
