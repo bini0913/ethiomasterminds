@@ -200,6 +200,7 @@ BEGIN
        'draft')
     ON CONFLICT (id) DO NOTHING;
   END LOOP;
-END $$;
+END;
+$;
 
 COMMIT;
