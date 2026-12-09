@@ -68,6 +68,7 @@ export default function SchoolParentPortal() {
   const [newMessage, setNewMessage] = useState("");
   const loadRequestRef = useRef(0);
   const loadedScopeRef = useRef<string | null>(null);
+  const contactsRequestRef = useRef(0);
 
   const load = useCallback(async () => {
     const requestId = ++loadRequestRef.current;
@@ -235,22 +236,29 @@ export default function SchoolParentPortal() {
     return child?.grade_label || "School section";
   };
 
-  const loadContactsForChild = async (student: any) => {
-    if (!student?.id) { setContacts([]); return; }
-    const { data, error } = await db.rpc("school_parent_school_contacts", { p_student_membership_id: student.id });
-    if (error) {
-      setContacts([]);
-      toast.error(error.message);
-      return;
-    }
-    setContacts(data ?? []);
-  };
-
-  useEffect(() => { if (selectedChild) void loadContactsForChild(selectedChild); else setContacts([]); }, [selectedChild?.id]);
+  useEffect(() => {
+    const requestId = ++contactsRequestRef.current;
+    if (!selectedChild?.id) { setContacts([]); return; }
+    void (async () => {
+      const { data, error } = await db.rpc("school_parent_school_contacts", { p_student_membership_id: selectedChild.id });
+      if (requestId !== contactsRequestRef.current) return;
+      if (error) {
+        setContacts([]);
+        toast.error(error.message);
+        return;
+      }
+      setContacts(data ?? []);
+    })();
+    return () => { contactsRequestRef.current += 1; };
+  }, [selectedChild?.id, db]);
 
   const markNotificationRead = async (notification: any) => {
-    const { error } = await db.from("school_parent_notifications").update({ read_at: new Date().toISOString() }).eq("id", notification.id);
-    if (error) return toast.error(error.message);
+    const { data, error } = await db.from("school_parent_notifications")
+      .update({ read_at: new Date().toISOString() })
+      .eq("id", notification.id)
+      .select("id")
+      .maybeSingle();
+    if (error || !data) return toast.error(error?.message || "This notification is no longer available for an active linked child.");
     await load();
   };
 
@@ -265,10 +273,16 @@ export default function SchoolParentPortal() {
       p_subject_name: null,
     });
     if (error) return toast.error(error.message);
+    const { data: conversation, error: conversationError } = await db
+      .from("school_conversations")
+      .select("id,conversation_type,section_id,student_membership_id,subject_name,last_message_at")
+      .eq("id", data)
+      .maybeSingle();
+    if (conversationError || !conversation) return toast.error(conversationError?.message || "The conversation was created but could not be opened.");
+    setConversations((current) => [conversation, ...current.filter((item) => item.id !== conversation.id)]);
     setNewTeacherId("");
-    toast.success("Conversation created.");
-    await load();
     setSelectedConversationId(data);
+    toast.success("Conversation created.");
   };
 
   useEffect(() => {
