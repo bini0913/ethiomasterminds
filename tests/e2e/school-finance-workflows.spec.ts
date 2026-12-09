@@ -171,7 +171,8 @@ test("Finance can read its school ledger but School Manager cannot perform Finan
   expect(managerPaymentError?.message).toMatch(/School Finance permission required/i);
 });
 
-test("Parent cannot see a school invoice before HR publication", async (_fixtures, testInfo) => {
+test("Parent cannot see a school invoice before HR publication", async ({ page: _page }, testInfo) => {
+  void _page;
   test.skip(
     testInfo.project.name === "mobile-chromium",
     "The shared CI invoice is mutated by the desktop lifecycle test; parent RLS is asserted once before publication on desktop.",
