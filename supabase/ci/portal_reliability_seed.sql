@@ -307,6 +307,27 @@ begin
     '00000000-0000-4000-8000-000000000004'
   )
   on conflict do nothing;
+
+  -- More than one 500-row page of audit events exercises the Finance full-report
+  -- paginator without inflating the invoice/payment lifecycle fixture.
+  insert into public.school_finance_audit_events(
+    id, school_id, actor_id, entity_type, entity_id, event_type, details, created_at
+  )
+  select
+    md5('ci-finance-report-' || series.sequence::text)::uuid,
+    v_school_id,
+    '00000000-0000-4000-8000-000000000005'::uuid,
+    'invoice',
+    invoice.id,
+    'ci_report_pagination',
+    jsonb_build_object('sequence', series.sequence),
+    now() - (series.sequence * interval '1 second')
+  from public.school_student_invoices invoice
+  cross join generate_series(1, 501) as series(sequence)
+  where invoice.school_id = v_school_id
+    and invoice.invoice_number = 'CI-2026-0001'
+  on conflict (id) do nothing;
+
   -- Exercise the exact authenticated RPC used by the Division Director portal.
   -- These checks catch authorization/query regressions before browser E2E runs.
   declare
