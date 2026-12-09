@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   LayoutDashboard, Wallet, Receipt, CreditCard, Bell, FileBarChart,
   RefreshCw, Plus, Send, RotateCcw, ClipboardList, CalendarDays, Download, Printer,
@@ -86,9 +86,12 @@ export default function SchoolFinancePortal() {
   const [reportPaymentRows, setReportPaymentRows] = useState<any[]>([]);
   const [reportLoading, setReportLoading] = useState(false);
   const [reportLoaded, setReportLoaded] = useState(false);
+  const reportRequestIdRef = useRef(0);
 
   const load = useCallback(async () => {
     if (!schoolId) return;
+    reportRequestIdRef.current += 1;
+    setReportLoading(false);
     setReportLoaded(false);
     setReportInvoiceRows([]);
     setReportPaymentRows([]);
@@ -156,6 +159,8 @@ export default function SchoolFinancePortal() {
   useEffect(() => { void load(); }, [load]);
 
   useEffect(() => {
+    reportRequestIdRef.current += 1;
+    setReportLoading(false);
     setReportLoaded(false);
     setReportInvoiceRows([]);
     setReportPaymentRows([]);
@@ -215,6 +220,8 @@ export default function SchoolFinancePortal() {
 
   const loadFullReport = async () => {
     if (!schoolId || reportLoading) return;
+    const requestId = ++reportRequestIdRef.current;
+    const requestedSchoolId = schoolId;
     setReportLoading(true);
     setReportLoaded(false);
     try {
@@ -239,6 +246,8 @@ export default function SchoolFinancePortal() {
           .select("id,entity_type,entity_id,event_type,details,created_at")
           .eq("school_id", schoolId).order("created_at", { ascending: false })),
       ]);
+
+      if (requestId !== reportRequestIdRef.current || requestedSchoolId !== schoolId) return;
 
       const userIds = [...new Set(allMembers.map((member: any) => member.user_id).filter(Boolean))] as string[];
       const profileBatches = await Promise.all(
@@ -267,9 +276,11 @@ export default function SchoolFinancePortal() {
       setReportLoaded(true);
       toast.success(`Full report loaded across ${allInvoices.length.toLocaleString()} invoices and ${allPayments.length.toLocaleString()} payments.`);
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : "The full school finance report could not be loaded.");
+      if (requestId === reportRequestIdRef.current) {
+        toast.error(error instanceof Error ? error.message : "The full school finance report could not be loaded.");
+      }
     } finally {
-      setReportLoading(false);
+      if (requestId === reportRequestIdRef.current) setReportLoading(false);
     }
   };
 
