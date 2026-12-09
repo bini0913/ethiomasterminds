@@ -124,7 +124,8 @@ test("School Finance workflows render on desktop, tablet and mobile", async ({ p
   expect(pageErrors, "Unexpected browser errors in School Finance desktop/tablet/mobile workflows").toEqual([]);
 });
 
-test("Finance can read its school ledger but School Manager cannot perform Finance transactions", async ({}, testInfo) => {
+test("Finance can read its school ledger but School Manager cannot perform Finance transactions", async ({ page }, testInfo) => {
+  void page;
   test.skip(
     testInfo.project.name === "mobile-chromium",
     "Finance integration tests share one mutable seeded invoice; run only in desktop project.",
