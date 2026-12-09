@@ -392,10 +392,33 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     await student.page.getByRole("button", { name: "Back to learning road", exact: true }).click();
     await expect(student.page.getByRole("heading", { name: "Learn QA Unit", exact: true })).toBeVisible();
 
-    // The challenge becomes available only after every lesson in this topic is complete.
+    // The challenge becomes available only after every published lesson in this topic is complete.
+    const challengeTopic = await student.client.from("learn_published_topics")
+      .select("id").eq("title", "Learn QA Topic").single();
+    expect(challengeTopic.error).toBeNull();
+    const challengeLessonRows = await student.client.from("learn_published_lessons")
+      .select("id,title,version,content").eq("topic_id", challengeTopic.data!.id);
+    expect(challengeLessonRows.error).toBeNull();
+    const challengeAccess = await student.client.rpc("learn_assert_topic_challenge_access", {
+      p_topic_id: challengeTopic.data!.id,
+    });
+    console.log("LEARN_CHALLENGE_PREFLIGHT", JSON.stringify({
+      topicId: challengeTopic.data!.id,
+      lessons: (challengeLessonRows.data ?? []).map((row: any) => ({
+        id: row.id, title: row.title, version: row.version,
+        questionBlocks: row.content?.blocks?.filter((block: any) => block.type === "question").length ?? 0,
+      })),
+      accessError: challengeAccess.error?.message ?? null,
+    }));
+    expect(challengeAccess.error, "The student must satisfy the server-side topic prerequisite before entering the challenge").toBeNull();
+
     await student.page.getByRole("button", { name: /Topic challenge — Ready to learn/ }).click();
     await student.page.getByRole("button", { name: "Start challenge", exact: true }).click();
     await expect(student.page.locator(".learn-boss-intro")).toHaveCount(0);
+    console.log("LEARN_CHALLENGE_PLAYER_STATE", JSON.stringify({
+      url: student.page.url(),
+      body: (await student.page.locator("body").innerText()).slice(0, 1600),
+    }));
     await expect(student.page.getByRole("heading", { name: "Which answer is correct?" })).toBeVisible({ timeout: 15_000 });
     await student.page.getByRole("radio", { name: /Correct answer/ }).click();
     await student.page.getByRole("button", { name: "Check", exact: true }).click();
