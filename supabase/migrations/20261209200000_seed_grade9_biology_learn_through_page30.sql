@@ -6,17 +6,13 @@ BEGIN;
 
 DO $$
 DECLARE
-  c_id uuid := '9f2e4c10-7b63-4c9a-9a11-000000000930';
+  c_id uuid := '9f2e4c10-7b63-4c9a-9a11-000000000901';
   u1 uuid := '9f2e4c10-7b63-4c9a-9a11-000000000931';
   u2 uuid := '9f2e4c10-7b63-4c9a-9a11-000000000932';
   t uuid;
   l uuid;
   rec record;
 BEGIN
-  IF EXISTS (SELECT 1 FROM public.learn_curricula WHERE code='oromia' AND id <> c_id) THEN
-    RAISE EXCEPTION 'Oromia Learn curriculum already exists; review it before seeding Biology.';
-  END IF;
-
   INSERT INTO public.learn_curricula
     (id,code,name,region,academic_year_label,grade_levels,status)
   VALUES (c_id,'oromia','Oromia Curriculum','Oromia','2026/27',ARRAY[9,10,11,12],'draft')
@@ -28,13 +24,13 @@ BEGIN
   VALUES
     (u1,c_id,9,'Biology','BIO-G9-U1','Introduction to Biology',
      'Biology as the scientific study of life, scientific inquiry, the tools used by biologists, the light microscope, and safe laboratory practice.',
-     1,ARRAY['Define biology and describe its scope.','Explain why biology is useful in everyday life and society.','Use the main stages of a scientific investigation.','Recognize common laboratory and field tools and their purposes.','Identify microscope parts and explain safe microscope handling.','Apply general laboratory safety principles.'],
+     2,ARRAY['Define biology and describe its scope.','Explain why biology is useful in everyday life and society.','Use the main stages of a scientific investigation.','Recognize common laboratory and field tools and their purposes.','Identify microscope parts and explain safe microscope handling.','Apply general laboratory safety principles.'],
      'Biology Student Textbook, Grade 9 (FDRE Ministry of Education, 2023)',
      'Unit 1, printed pp. 1–18. Official PDF: https://www.anrseb.gov.et/wp-content/uploads/New_Text_Books/Grade9/G9-Biology-STB-2023-ANRSEB.pdf',
      'verified','draft'),
     (u2,c_id,9,'Biology','BIO-G9-U2-P30','Characteristics and Classification of Organisms — through page 30',
      'Living characteristics, taxonomy, classification principles and hierarchy, importance of classification, binomial naming, Ethiopian examples, five-kingdom overview, and the beginning of Monera.',
-     2,ARRAY['Describe shared characteristics of living organisms.','Explain taxonomy and the principles used to group organisms.','Arrange the main taxonomic ranks.','Explain why classification and scientific names are useful.','Recognize examples of Ethiopian biodiversity.','Compare the broad features of the five kingdoms and introduce Monera.'],
+     3,ARRAY['Describe shared characteristics of living organisms.','Explain taxonomy and the principles used to group organisms.','Arrange the main taxonomic ranks.','Explain why classification and scientific names are useful.','Recognize examples of Ethiopian biodiversity.','Compare the broad features of the five kingdoms and introduce Monera.'],
      'Biology Student Textbook, Grade 9 (FDRE Ministry of Education, 2023)',
      'Unit 2, printed pp. 19–30 only. Official PDF: https://www.anrseb.gov.et/wp-content/uploads/New_Text_Books/Grade9/G9-Biology-STB-2023-ANRSEB.pdf',
      'verified','draft')
