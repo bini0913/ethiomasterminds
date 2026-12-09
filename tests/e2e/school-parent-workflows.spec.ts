@@ -107,6 +107,66 @@ test("Parent can print a reversed receipt and message an assigned teacher", asyn
   await expect(page.getByText("Parent portal CI message")).toBeVisible({ timeout: 20_000 });
 });
 
+test("Revoking a school parent-child link removes access to child records and notifications", async ({ page }, testInfo) => {
+  void page;
+  test.skip(testInfo.project.name === "mobile-chromium", "This test temporarily changes the isolated CI link and runs once.");
+  const parent = await signIn("ci-parent@masterminds.test");
+  const manager = await signIn("ci-manager@masterminds.test");
+
+  const { data: notifications, error: notificationError } = await parent
+    .from("school_parent_notifications").select("id").eq("school_id", schoolId);
+  expect(notificationError).toBeNull();
+  expect((notifications ?? []).length).toBeGreaterThan(0);
+
+  const { data: link, error: linkError } = await manager
+    .from("school_parent_student_links")
+    .select("id,status")
+    .eq("school_id", schoolId)
+    .eq("parent_membership_id", "70000000-0000-4000-8000-000000000006")
+    .eq("student_membership_id", "70000000-0000-4000-8000-000000000001")
+    .single();
+  expect(linkError).toBeNull();
+  expect(link?.status).toBe("active");
+
+  try {
+    const { error: revokeError } = await manager
+      .from("school_parent_student_links")
+      .update({ status: "deactivated", ended_at: new Date().toISOString() })
+      .eq("id", link!.id);
+    expect(revokeError).toBeNull();
+
+    const { data: hiddenNotifications, error: hiddenNotificationsError } = await parent
+      .from("school_parent_notifications").select("id").eq("school_id", schoolId);
+    expect(hiddenNotificationsError).toBeNull();
+    expect(hiddenNotifications ?? []).toHaveLength(0);
+
+    const { data: hiddenInvoices, error: hiddenInvoicesError } = await parent
+      .from("school_student_invoices").select("id")
+      .eq("school_id", schoolId).eq("invoice_number", "CI-2026-0001");
+    expect(hiddenInvoicesError).toBeNull();
+    expect(hiddenInvoices ?? []).toHaveLength(0);
+
+    const { data: hiddenPayments, error: hiddenPaymentsError } = await parent
+      .from("school_fee_payments").select("id").eq("school_id", schoolId);
+    expect(hiddenPaymentsError).toBeNull();
+    expect(hiddenPayments ?? []).toHaveLength(0);
+
+    const { data: markReadRows, error: markReadError } = await parent
+      .from("school_parent_notifications")
+      .update({ read_at: new Date().toISOString() })
+      .eq("id", notifications![0].id)
+      .select("id");
+    expect(markReadError).toBeNull();
+    expect(markReadRows ?? []).toHaveLength(0);
+  } finally {
+    const { error: restoreError } = await manager
+      .from("school_parent_student_links")
+      .update({ status: "active", ended_at: null })
+      .eq("id", link!.id);
+    expect(restoreError, "Restore the isolated CI parent link for later checks").toBeNull();
+  }
+});
+
 test("Parent A and Parent B remain isolated from each other's school fee records", async ({ page }, testInfo) => {
   void page;
   test.skip(testInfo.project.name === "mobile-chromium", "Database-only parent isolation runs once.");
