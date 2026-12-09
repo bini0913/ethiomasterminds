@@ -23,7 +23,9 @@ export default function LearnLessonPage() {
   const { lessonId = "" } = useParams();
   const { user } = useUser();
   const navigate = useNavigate();
-  const [params] = useSearchParams();
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
+  const [params, setParams] = useSearchParams();
   const challengeMode = params.get("mode") === "challenge";
   const challengeTopicId = params.get("topicId") || "";
   const reduceMotion = useReducedMotion();
@@ -93,25 +95,25 @@ export default function LearnLessonPage() {
     try {
     const client = db as any;
     const profile = await getAcademicProfile(user.id);
-    if (!profile) { navigate("/academic/setup", { replace: true }); setLoading(false); return; }
+    if (!profile) { navigateRef.current("/academic/setup", { replace: true }); setLoading(false); return; }
 
     if (challengeTopicId) {
       const { data: topic } = await client.from("learn_published_topics").select("title,unit_id").eq("id",challengeTopicId).maybeSingle();
-      if (!topic?.unit_id) { toast.error("This topic is not available as published content."); navigate("/learn",{replace:true}); setLoading(false); return; }
+      if (!topic?.unit_id) { toast.error("This topic is not available as published content."); navigateRef.current("/learn",{replace:true}); setLoading(false); return; }
       const { data: unit } = await client.from("learn_published_units").select("id,title,subject,grade_level,curriculum_id").eq("id",topic.unit_id).maybeSingle();
       const studentGrade = resolveAcademicGrade(user.grade, profile.grade, 9);
       const curriculumCode = String(profile.curriculum || "").trim().toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"");
       const { data: curriculum } = await client.from("learn_published_curricula").select("id").eq("code",curriculumCode).maybeSingle();
       if (!unit || Number(unit.grade_level) !== studentGrade || !curriculum || unit.curriculum_id !== curriculum.id) {
         toast.error("This topic does not belong to your selected grade and curriculum.");
-        navigate("/learn",{replace:true}); setLoading(false); return;
+        navigateRef.current("/learn",{replace:true}); setLoading(false); return;
       }
       const { error: challengeAccessError } = await client.rpc("learn_assert_topic_challenge_access", {
         p_topic_id: challengeTopicId,
       });
       if (challengeAccessError) {
         toast.error("Complete every published lesson in this topic before starting its challenge.");
-        navigate(`/learn?subject=${encodeURIComponent(unit.subject)}&unit=${unit.id}`, { replace: true });
+        navigateRef.current(`/learn?subject=${encodeURIComponent(unit.subject)}&unit=${unit.id}`, { replace: true });
         setLoading(false);
         return;
       }
@@ -128,7 +130,7 @@ export default function LearnLessonPage() {
       );
       if (!topicLessons.length || !questionPool.length) {
         toast.error("This topic does not have published challenge questions yet.");
-        navigate("/learn",{replace:true}); setLoading(false); return;
+        navigateRef.current("/learn",{replace:true}); setLoading(false); return;
       }
       setLesson(topicLessons[0]);
       setChallengeQuestions(questionPool);
@@ -141,16 +143,16 @@ export default function LearnLessonPage() {
     }
 
     const { data, error } = await client.from("learn_published_lessons").select("id,topic_id,title,sequence_number,learning_objectives,estimated_minutes,content,source_reference,version").eq("id",lessonId).maybeSingle();
-    if (error || !data) { toast.error("This lesson is not available as published content."); navigate("/learn",{replace:true}); setLoading(false); return; }
+    if (error || !data) { toast.error("This lesson is not available as published content."); navigateRef.current("/learn",{replace:true}); setLoading(false); return; }
     const { data: topic } = await client.from("learn_published_topics").select("title,unit_id").eq("id",data.topic_id).maybeSingle();
-    if (!topic?.unit_id) { toast.error("This lesson is not connected to a published topic."); navigate("/learn",{replace:true}); setLoading(false); return; }
+    if (!topic?.unit_id) { toast.error("This lesson is not connected to a published topic."); navigateRef.current("/learn",{replace:true}); setLoading(false); return; }
     const { data: unit } = await client.from("learn_published_units").select("id,title,subject,grade_level,curriculum_id").eq("id",topic.unit_id).maybeSingle();
     const studentGrade = resolveAcademicGrade(user.grade, profile.grade, 9);
     const curriculumCode = String(profile.curriculum || "").trim().toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"");
     const { data: curriculum } = await client.from("learn_published_curricula").select("id").eq("code",curriculumCode).maybeSingle();
     if (!unit || Number(unit.grade_level) !== studentGrade || !curriculum || unit.curriculum_id !== curriculum.id) {
       toast.error("This lesson does not belong to your selected grade and curriculum.");
-      navigate("/learn",{replace:true}); setLoading(false); return;
+      navigateRef.current("/learn",{replace:true}); setLoading(false); return;
     }
     setLesson(data as Lesson);
     setChallengeQuestions([]);
@@ -190,7 +192,7 @@ export default function LearnLessonPage() {
       setLoadError("This lesson could not be loaded. Your saved progress has not been changed.");
       setLoading(false);
     }
-  },[challengeMode,challengeTopicId,lessonId,navigate,user?.grade,user?.id]);
+  },[challengeMode,challengeTopicId,lessonId,user?.grade,user?.id]);
 
   useEffect(()=>{void load();},[load]);
 
@@ -320,7 +322,7 @@ export default function LearnLessonPage() {
         <li>• Your answers count toward this topic's Boss Challenge and mastery evidence.</li>
         <li>• You can leave at any time; answers already checked stay recorded.</li>
       </ul>
-      <Button size="lg" className="w-full font-extrabold uppercase tracking-wide" disabled={!visible.length} onClick={()=>{setChallengeStartedLocally(true);const nextUrl=new URL(window.location.href);nextUrl.searchParams.set("started","1");window.history.replaceState(window.history.state,"",nextUrl.toString());}}><Swords />Start challenge</Button>
+      <Button size="lg" className="w-full font-extrabold uppercase tracking-wide" disabled={!visible.length} onClick={()=>{setChallengeStartedLocally(true);setParams((current)=>{const next=new URLSearchParams(current);next.set("started","1");return next;},{replace:true});}}><Swords />Start challenge</Button>
     </div>;
   }
 
