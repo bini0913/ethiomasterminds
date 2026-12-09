@@ -429,6 +429,7 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     await student.page.getByRole("button", { name: /Topic challenge — Ready to learn/ }).click();
     await student.page.getByRole("button", { name: "Start challenge", exact: true }).click();
     await expect(student.page.locator(".learn-boss-intro")).toHaveCount(0);
+    await expect(student.page.getByText("Loading lesson…", { exact: true })).toHaveCount(0, { timeout: 15_000 });
     console.log("LEARN_CHALLENGE_PLAYER_STATE", JSON.stringify({
       url: student.page.url(),
       body: (await student.page.locator("body").innerText()).slice(0, 1600),
