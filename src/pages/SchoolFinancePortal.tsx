@@ -216,6 +216,7 @@ export default function SchoolFinancePortal() {
   const loadFullReport = async () => {
     if (!schoolId || reportLoading) return;
     setReportLoading(true);
+    setReportLoaded(false);
     try {
       const [allInvoices, allPayments, allMembers, allSections, allYears, allFollowups, allAuditEvents] = await Promise.all([
         fetchAllFinancePages(() => db.from("school_student_invoices")
@@ -226,7 +227,7 @@ export default function SchoolFinancePortal() {
           .eq("school_id", schoolId).order("received_at", { ascending: false }).order("id", { ascending: true })),
         fetchAllFinancePages(() => db.from("school_memberships")
           .select("id,user_id,school_role,status,grade_label,section_id,school_username")
-          .eq("school_id", schoolId).in("school_role", ["student", "parent", "admin", "manager", "teacher", "finance"])),
+          .eq("school_id", schoolId).in("school_role", ["student", "parent", "admin", "teacher", "finance"])),
         fetchAllFinancePages(() => db.from("school_sections")
           .select("id,academic_year_id,grade_label,section_name").eq("school_id", schoolId)),
         fetchAllFinancePages(() => db.from("school_academic_years")
@@ -247,7 +248,10 @@ export default function SchoolFinancePortal() {
       );
       const profileRows: any[] = [];
       for (const batch of profileBatches) {
-        if (batch.error) throw batch.error;
+        if (batch.error) {
+          console.warn("[Master Minds] Some school finance report profile names could not be loaded", batch.error);
+          continue;
+        }
         profileRows.push(...(batch.data ?? []));
       }
 
