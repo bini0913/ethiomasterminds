@@ -108,7 +108,6 @@ test("School Finance workflows render on desktop, tablet and mobile", async ({ p
       if (workflow.label === "Payments & Receipts") {
         await expect(page.getByRole("textbox", { name: "Search payments" })).toBeVisible();
         await expect(page.getByLabel("Receipt status")).toBeVisible();
-        await expect(page.getByRole("button", { name: "Print receipt" }).first()).toBeVisible();
         await expect(page.getByText(/loaded records/)).toBeVisible();
       }
       if (workflow.label === "Finance Reports") {
@@ -165,7 +164,8 @@ test("Finance can read its school ledger but School Manager cannot perform Finan
   expect(managerPaymentError?.message).toMatch(/School Finance permission required/i);
 });
 
-test("Parent cannot see a school invoice before HR publication", async (_fixtures, testInfo) => {
+test("Parent cannot see a school invoice before HR publication", async ({ page }, testInfo) => {
+  void page;
   test.skip(
     testInfo.project.name === "mobile-chromium",
     "The shared CI invoice is mutated by the desktop lifecycle test; parent RLS is asserted once before publication on desktop.",
@@ -183,8 +183,10 @@ test("Parent cannot see a school invoice before HR publication", async (_fixture
 
 
 
-test("HR publication unlocks parent visibility and Finance payment lifecycle stays ledger-backed", async () => {
+test("HR publication unlocks parent visibility and Finance payment lifecycle stays ledger-backed", async ({ browser }, testInfo) => {
+  test.skip(testInfo.project.name === "mobile-chromium", "The invoice/payment lifecycle and receipt UI verification share one mutable CI invoice; run once on desktop.");
   const finance = await signIn("ci-finance@masterminds.test");
+  const hrDirector = await signIn("ci-hr-director@masterminds.test");
   const parent = await signIn("ci-parent@masterminds.test");
 
   const { data: invoice, error: invoiceReadError } = await finance
@@ -199,11 +201,28 @@ test("HR publication unlocks parent visibility and Finance payment lifecycle sta
   expect(invoice?.published_at).toBeNull();
   expect(Number(invoice?.balance)).toBe(1000);
 
-  const { data: publication, error: publicationError } = await finance.rpc(
+  const { data: hrInvoice, error: hrInvoiceReadError } = await hrDirector
+    .from("school_student_invoices")
+    .select("id,invoice_number,published_at")
+    .eq("id", invoice!.id)
+    .single();
+  expect(hrInvoiceReadError, "HR Director can inspect the invoice before publication").toBeNull();
+  expect(hrInvoice?.invoice_number).toBe(invoiceNumber);
+
+  const { error: hrPaymentDenied } = await hrDirector.rpc("school_record_fee_payment", {
+    p_invoice_id: invoice!.id,
+    p_amount: 1,
+    p_payment_method: "cash",
+    p_reference: "CI HR separation-of-duties probe",
+  });
+  expect(hrPaymentDenied, "HR Director must not record payments").not.toBeNull();
+  expect(hrPaymentDenied?.message).toMatch(/School Finance permission required/i);
+
+  const { data: publication, error: publicationError } = await hrDirector.rpc(
     "school_hr_publish_student_invoice",
     { p_invoice_id: invoice!.id },
   );
-  expect(publicationError, "The CI Finance identity has an active HR Director appointment").toBeNull();
+  expect(publicationError, "The separate CI HR Director identity has the guarded publication appointment").toBeNull();
   expect(publication?.published).toBe(true);
   expect(publication?.already_published).toBe(false);
 
@@ -278,12 +297,38 @@ test("HR publication unlocks parent visibility and Finance payment lifecycle sta
   expect(receipts).toHaveLength(2);
   expect(receipts?.every((receipt) => Boolean(receipt.receipt_number))).toBe(true);
 
+  const { data: hrPaymentRecords, error: hrPaymentReadError } = await hrDirector
+    .from("school_fee_payments")
+    .select("id,amount,receipt_number,status")
+    .eq("invoice_id", invoice!.id);
+  expect(hrPaymentReadError, "HR Director retains read-only payment and receipt visibility").toBeNull();
+  expect(hrPaymentRecords).toHaveLength(2);
+
+  const financeContext = await browser.newContext({ baseURL: "http://127.0.0.1:4173" });
+  try {
+    const financePage = await financeContext.newPage();
+    await authenticatePage(financePage);
+    await financePage.goto("/school/finance", { waitUntil: "domcontentloaded" });
+    await expect(financePage.getByRole("heading", { name: /School finance overview/i })).toBeVisible();
+    await financePage.getByRole("button", { name: "Payments & Receipts", exact: true }).click();
+    await expect(financePage.getByRole("button", { name: "Print receipt" }).first()).toBeVisible();
+  } finally {
+    await financeContext.close();
+  }
+
   const { data: parentReceipts, error: parentReceiptError } = await parent
     .from("school_fee_payments")
     .select("id,invoice_id,amount,receipt_number,status")
     .eq("invoice_id", invoice!.id);
   expect(parentReceiptError).toBeNull();
   expect(parentReceipts).toHaveLength(2);
+
+  const { error: hrReverseDenied } = await hrDirector.rpc("school_reverse_fee_payment", {
+    p_payment_id: firstPaymentId,
+    p_reason: "CI HR reversal denial probe",
+  });
+  expect(hrReverseDenied, "HR Director must not reverse Finance payments").not.toBeNull();
+  expect(hrReverseDenied?.message).toMatch(/School Finance permission required/i);
 
   const { error: reverseError } = await finance.rpc("school_reverse_fee_payment", {
     p_payment_id: firstPaymentId,
@@ -320,7 +365,9 @@ test("HR publication unlocks parent visibility and Finance payment lifecycle sta
 });
 
 
-test("Parent B cannot read Parent A published invoice or payment receipts", async () => {
+test("Parent B cannot read Parent A published invoice or payment receipts", async ({ page }, testInfo) => {
+  void page;
+  test.skip(testInfo.project.name === "mobile-chromium", "This parent-isolation assertion depends on the desktop invoice lifecycle publication fixture.");
   const finance = await signIn("ci-finance@masterminds.test");
   const parentA = await signIn("ci-parent@masterminds.test");
   const parentB = await signIn("ci-parent-b@masterminds.test");
