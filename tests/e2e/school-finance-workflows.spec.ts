@@ -124,7 +124,7 @@ test("School Finance workflows render on desktop, tablet and mobile", async ({ p
             page.waitForEvent("download"),
             page.getByRole("button", { name: "Export CSV" }).click(),
           ]);
-          expect(reportDownload.suggestedFilename()).toMatch(/school-finance-report-\\d{4}-\\d{2}-\\d{2}\\.csv/);
+          expect(reportDownload.suggestedFilename()).toMatch(/^school-finance-report-\d{4}-\d{2}-\d{2}\.csv$/);
         }
       }
     }
