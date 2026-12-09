@@ -102,7 +102,7 @@ export default function SchoolFinancePortal() {
       sectionsRes, yearsRes, auditRes,
     ] = await Promise.all([
       db.from("school_fee_structures").select("id,academic_year_id,grade_label,fee_name,description,amount,currency,due_date,is_mandatory,active,created_at").eq("school_id", schoolId).order("created_at", { ascending: false }),
-      db.from("school_student_invoices").select("id,fee_structure_id,student_membership_id,invoice_number,description,amount,paid_amount,balance,currency,due_date,status,created_at").eq("school_id", schoolId).order("created_at", { ascending: false }).order("id", { ascending: true }).range(0, FINANCE_LEDGER_PAGE_SIZE - 1),
+      db.from("school_student_invoices").select("id,fee_structure_id,student_membership_id,invoice_number,description,amount,paid_amount,balance,currency,due_date,status,published_at,created_at").eq("school_id", schoolId).order("created_at", { ascending: false }).order("id", { ascending: true }).range(0, FINANCE_LEDGER_PAGE_SIZE - 1),
       db.from("school_fee_payments").select("id,invoice_id,amount,payment_method,reference,receipt_number,status,reversal_reason,received_at").eq("school_id", schoolId).order("received_at", { ascending: false }).order("id", { ascending: true }).range(0, FINANCE_LEDGER_PAGE_SIZE - 1),
       db.from("school_finance_followups").select("id,invoice_id,student_membership_id,submitted_by_membership_id,note,status,reviewed_at,resolution_note,created_at").eq("school_id", schoolId).order("created_at", { ascending: false }).limit(200),
       db.from("school_memberships").select("id,user_id,school_role,status,grade_label,section_id,school_username").eq("school_id", schoolId).in("school_role", ["student", "parent", "admin", "teacher", "finance"]),
@@ -125,7 +125,7 @@ export default function SchoolFinancePortal() {
     const paymentInvoiceIds = [...new Set(paymentRows.map((payment: any) => payment.invoice_id).filter((id: string) => !knownInvoiceIds.has(id)))];
     if (paymentInvoiceIds.length) {
       const { data: relatedInvoices, error: relatedInvoiceError } = await db.from("school_student_invoices")
-        .select("id,fee_structure_id,student_membership_id,invoice_number,description,amount,paid_amount,balance,currency,due_date,status,created_at")
+        .select("id,fee_structure_id,student_membership_id,invoice_number,description,amount,paid_amount,balance,currency,due_date,status,published_at,created_at")
         .eq("school_id", schoolId).in("id", paymentInvoiceIds);
       if (relatedInvoiceError) throw relatedInvoiceError;
       for (const invoice of relatedInvoices ?? []) invoiceDetailsById[invoice.id] = invoice;
@@ -171,7 +171,7 @@ export default function SchoolFinancePortal() {
     setLoadingMoreInvoices(true);
     try {
       const { data, error } = await db.from("school_student_invoices")
-        .select("id,fee_structure_id,student_membership_id,invoice_number,description,amount,paid_amount,balance,currency,due_date,status,created_at")
+        .select("id,fee_structure_id,student_membership_id,invoice_number,description,amount,paid_amount,balance,currency,due_date,status,published_at,created_at")
         .eq("school_id", schoolId)
         .order("created_at", { ascending: false }).order("id", { ascending: true })
         .range(invoiceOffset, invoiceOffset + FINANCE_LEDGER_PAGE_SIZE - 1);
@@ -203,7 +203,7 @@ export default function SchoolFinancePortal() {
       const missingInvoiceIds = [...new Set(rows.map((row: any) => row.invoice_id).filter((id: string) => !knownInvoiceIds.has(id)))];
       if (missingInvoiceIds.length) {
         const { data: relatedInvoices, error: relatedError } = await db.from("school_student_invoices")
-          .select("id,fee_structure_id,student_membership_id,invoice_number,description,amount,paid_amount,balance,currency,due_date,status,created_at")
+          .select("id,fee_structure_id,student_membership_id,invoice_number,description,amount,paid_amount,balance,currency,due_date,status,published_at,created_at")
           .eq("school_id", schoolId).in("id", missingInvoiceIds);
         if (relatedError) throw relatedError;
         setInvoiceLookup((current) => ({ ...current, ...Object.fromEntries((relatedInvoices ?? []).map((row: any) => [row.id, row])) }));
@@ -227,7 +227,7 @@ export default function SchoolFinancePortal() {
     try {
       const [allInvoices, allPayments, allMembers, allSections, allYears, allFollowups, allAuditEvents] = await Promise.all([
         fetchAllFinancePages(() => db.from("school_student_invoices")
-          .select("id,fee_structure_id,student_membership_id,invoice_number,description,amount,paid_amount,balance,currency,due_date,status,created_at")
+          .select("id,fee_structure_id,student_membership_id,invoice_number,description,amount,paid_amount,balance,currency,due_date,status,published_at,created_at")
           .eq("school_id", schoolId).order("created_at", { ascending: false }).order("id", { ascending: true })),
         fetchAllFinancePages(() => db.from("school_fee_payments")
           .select("id,invoice_id,amount,payment_method,reference,receipt_number,status,reversal_reason,received_at")
@@ -295,6 +295,7 @@ export default function SchoolFinancePortal() {
   };
   const invoiceFor = (invoiceId: string) => invoiceLookup[invoiceId] || invoices.find((invoice) => invoice.id === invoiceId);
   const outstandingInvoices = invoices.filter((invoice) => Number(invoice.balance) > 0);
+  const remindableInvoices = outstandingInvoices.filter((invoice) => Boolean(invoice.published_at));
   const outstandingByCurrency = outstandingInvoices.reduce((totals: Record<string, number>, invoice) => {
     const currency = invoice.currency || "ETB";
     totals[currency] = (totals[currency] || 0) + Number(invoice.balance || 0);
@@ -431,7 +432,9 @@ export default function SchoolFinancePortal() {
 
   const sendReminder = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!reminderInvoiceId) return toast.error("Choose an outstanding invoice.");
+    if (!reminderInvoiceId) return toast.error("Choose a published outstanding invoice.");
+    const selectedInvoice = invoices.find((invoice) => invoice.id === reminderInvoiceId);
+    if (!selectedInvoice?.published_at) return toast.error("The HR Director must publish this invoice before a parent reminder can be sent.");
     const { data, error } = await db.rpc("school_send_fee_reminder", {
       p_invoice_id: reminderInvoiceId,
       p_message: reminderMessage || null,
@@ -555,11 +558,12 @@ export default function SchoolFinancePortal() {
 
   const renderInvoices = () => (
     <div className="space-y-5">
-      <SchoolPageHeading title="Invoices & parent reminders" description="Track every invoice and send reminders to linked parent accounts." />
+      <SchoolPageHeading title="Invoices & parent reminders" description="Track every invoice; reminders are available only after HR publication." />
       <SchoolPanel title="Send payment reminder">
         <form onSubmit={sendReminder} className="grid gap-3 md:grid-cols-3">
-          <SchoolField label="Outstanding invoice"><select className={schoolSelectClass} value={reminderInvoiceId} onChange={(event) => setReminderInvoiceId(event.target.value)}><option value="">Choose invoice</option>{outstandingInvoices.map((invoice) => <option key={invoice.id} value={invoice.id}>{invoice.invoice_number} · {memberName(invoice.student_membership_id)} · {invoice.currency} {Number(invoice.balance).toLocaleString()}</option>)}</select></SchoolField>
+          <SchoolField label="Published outstanding invoice"><select className={schoolSelectClass} value={reminderInvoiceId} onChange={(event) => setReminderInvoiceId(event.target.value)}><option value="">Choose published invoice</option>{remindableInvoices.map((invoice) => <option key={invoice.id} value={invoice.id}>{invoice.invoice_number} · {memberName(invoice.student_membership_id)} · {invoice.currency} {Number(invoice.balance).toLocaleString()}</option>)}</select></SchoolField>
           <SchoolField label="Optional message"><input className={schoolInputClass} value={reminderMessage} onChange={(event) => setReminderMessage(event.target.value)} placeholder="Payment reminder…" /></SchoolField>
+          <p className="text-xs text-slate-500 md:col-span-3">Only published invoices with an active linked parent account can receive reminders.</p>
           <div className="flex items-end"><SchoolPrimaryButton type="submit"><Send className="mr-2 h-4 w-4" />Send reminder</SchoolPrimaryButton></div>
         </form>
       </SchoolPanel>
@@ -569,7 +573,7 @@ export default function SchoolFinancePortal() {
           <SchoolField label="Payment status"><select className={schoolSelectClass} value={invoiceStatusFilter} onChange={(event) => setInvoiceStatusFilter(event.target.value)}><option value="all">All statuses</option><option value="unpaid">Unpaid</option><option value="partial">Partially paid</option><option value="paid">Paid</option></select></SchoolField>
         </div>
         <p className="mb-3 text-xs text-slate-500">Showing {filteredInvoices.length} matching invoices across {invoices.length} loaded records{hasMoreInvoices ? " · more records available" : " · all records loaded"}.</p>
-        {filteredInvoices.length ? <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Invoice</th><th className="pb-2">Student</th><th className="pb-2">Description</th><th className="pb-2">Amount</th><th className="pb-2">Paid</th><th className="pb-2">Balance</th><th className="pb-2">Status</th></tr></thead><tbody className="divide-y divide-slate-100">{filteredInvoices.map((invoice) => <tr key={invoice.id}><td className="py-3 font-medium text-slate-800">{invoice.invoice_number}</td><td className="py-3 text-slate-600">{memberName(invoice.student_membership_id)}</td><td className="py-3 text-slate-600">{invoice.description}</td><td className="py-3 text-slate-600">{invoice.currency} {Number(invoice.amount).toLocaleString()}</td><td className="py-3 text-slate-600">{invoice.currency} {Number(invoice.paid_amount).toLocaleString()}</td><td className="py-3 font-medium text-slate-800">{invoice.currency} {Number(invoice.balance).toLocaleString()}</td><td className="py-3"><SchoolStatus value={invoice.status} /></td></tr>)}</tbody></table></div> : <SchoolEmptyState title={invoices.length ? "No matching invoices" : "No invoices generated"} description={invoices.length ? "Try a different search term or payment status." : "Generate invoices from active fee structures."} />}
+        {filteredInvoices.length ? <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Invoice</th><th className="pb-2">Student</th><th className="pb-2">Description</th><th className="pb-2">Amount</th><th className="pb-2">Paid</th><th className="pb-2">Balance</th><th className="pb-2">Status</th></tr></thead><tbody className="divide-y divide-slate-100">{filteredInvoices.map((invoice) => <tr key={invoice.id}><td className="py-3 font-medium text-slate-800">{invoice.invoice_number}<span className="mt-1 block text-xs font-normal text-slate-500">{invoice.published_at ? "Published to parents" : "Awaiting HR publication"}</span></td><td className="py-3 text-slate-600">{memberName(invoice.student_membership_id)}</td><td className="py-3 text-slate-600">{invoice.description}</td><td className="py-3 text-slate-600">{invoice.currency} {Number(invoice.amount).toLocaleString()}</td><td className="py-3 text-slate-600">{invoice.currency} {Number(invoice.paid_amount).toLocaleString()}</td><td className="py-3 font-medium text-slate-800">{invoice.currency} {Number(invoice.balance).toLocaleString()}</td><td className="py-3"><SchoolStatus value={invoice.status} /></td></tr>)}</tbody></table></div> : <SchoolEmptyState title={invoices.length ? "No matching invoices" : "No invoices generated"} description={invoices.length ? "Try a different search term or payment status." : "Generate invoices from active fee structures."} />}
         {hasMoreInvoices && <div className="mt-4 flex justify-center"><button type="button" onClick={() => void loadMoreInvoices()} disabled={loadingMoreInvoices} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 disabled:opacity-50">{loadingMoreInvoices ? "Loading invoices…" : "Load more invoices"}</button></div>}
       </SchoolPanel>
     </div>
