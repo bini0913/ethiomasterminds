@@ -29,9 +29,9 @@ BEGIN
     sequence_number, learning_objectives, source_title, source_reference,
     source_verification, status
   ) VALUES (
-    v_unit_id, v_curriculum_id, 9, 'General Science',
+    v_unit_id, v_curriculum_id, 9, 'Saayinsii Waliigalaa',
     'G9-SAMPLE-CHEM-01',
-    'Organic and Inorganic Compounds — Bridge Sample',
+    'Kompaawundoota Orgaanikiifi Inorgaanikii — Fakkeenya Ce’umsaa',
     'A short Grade 9 bridge sample adapted from a Grade 8 SWG textbook section. It is for testing the Learn student experience and is not official Grade 9 curriculum.',
     1,
     ARRAY[
@@ -49,7 +49,7 @@ BEGIN
     id, unit_id, title, description, sequence_number, source_reference, status
   ) VALUES (
     v_topic_id, v_unit_id,
-    'Introduction to Organic and Inorganic Compounds',
+    'Seensa Kompaawundoota Orgaanikiifi Inorgaanikii',
     'Distinguish the two broad introductory groups and recognize common examples.',
     1,
     'Grade 8 SWG textbook, Unit 3, section 3.1, pp. 49–51; adapted for a Grade 9 sample experience.',
@@ -62,7 +62,7 @@ BEGIN
   ) VALUES (
     v_lesson_id,
     v_topic_id,
-    'What Are Organic and Inorganic Compounds?',
+    'Kompaawundoonni Orgaanikiifi Inorgaanikii Maali?',
     1,
     ARRAY[
       'Describe the introductory meaning of organic and inorganic compounds.',
@@ -77,124 +77,124 @@ BEGIN
       "blocks": [
         {
           "type": "callout",
-          "text": "GRADE 9 BRIDGE SAMPLE — This lesson is adapted from the Grade 8 SWG textbook for previewing the Learn experience. It is not an official Grade 9 curriculum lesson."
+          "text": "FAKKEENYA CE’UMSAA KUTAA 9 — Barumsi kun kitaaba SWG Kutaa 8 irraa fudhatamee muuxannoo Learn agarsiisuuf qophaa’e. Qabiyyee mootummaa Kutaa 9 keessatti mirkanaa’e miti."
         },
         {
           "type": "heading",
-          "text": "1. What is a compound?"
+          "text": "1. Kompaawundii jechuun maali?"
         },
         {
           "type": "paragraph",
-          "text": "A compound is a pure substance formed when two or more different elements chemically combine in a fixed proportion. Compounds can be grouped in different ways. One introductory way is to study organic and inorganic compounds."
+          "text": "Kompaawundiin wanta qulqulluu elementoota garaagaraa lamaa ol ta’an reeshiyoo murtaa’een walnyaatinsa keemikaalaa keessa seenanii uumamu dha. Kompaawundoonni karaa adda addaatiin ramadamuu danda’u. Ramaddii bu’uuraa tokko kompaawundoota orgaanikii fi inorgaanikii jedhaman qo’achuu dha."
         },
         {
           "type": "heading",
-          "text": "2. Organic compounds"
+          "text": "2. Kompaawundoota orgaanikii"
         },
         {
           "type": "paragraph",
-          "text": "Organic compounds are commonly studied as carbon-containing compounds, especially those with carbon–hydrogen bonds. Many are found in living things, but they can also be made in laboratories. Examples include methane, glucose and ethanol."
+          "text": "Kompaawundoonni orgaanikii yeroo baay’ee kompaawundoota kaarboon of keessaa qaban, keessumaa kanneen hidhaa kaarboonii-hayidiroojiinii qaban jedhamanii baratamu. Isaan keessaa hedduun lubbu-qabeeyyii keessatti argamu; garuu laaboraatoorii keessattis qophaa’uu danda’u. Fakkeenyonni isaanii meetaanii, gilukoosii fi etaanaalii dha."
         },
         {
           "type": "example",
-          "text": "Examples: methane (CH₄), glucose (C₆H₁₂O₆) and ethanol (C₂H₅OH)."
+          "text": "Fakkeenya: meetaanii (CH₄), gilukoosii (C₆H₁₂O₆) fi etaanaalii (C₂H₅OH)."
         },
         {
           "type": "heading",
-          "text": "3. Inorganic compounds"
+          "text": "3. Kompaawundoota inorgaanikii"
         },
         {
           "type": "paragraph",
-          "text": "Inorganic compounds are generally considered separately from the usual organic compounds. They include many salts, minerals, acids and oxides. Examples include sodium chloride, water and calcium carbonate."
+          "text": "Kompaawundoonni inorgaanikii kompaawundoota orgaanikii irraa adda baafamanii ilaalamu. Isaan keessaa soogiddoota, albuudota, asiidota fi oksaayidota hedduutu jira. Fakkeenyonni isaanii soodiyem kilooraayidii, bishaanii fi kaalsiyeem kaarbooneetii dha."
         },
         {
           "type": "example",
-          "text": "Examples: sodium chloride (NaCl), water (H₂O) and calcium carbonate (CaCO₃)."
+          "text": "Fakkeenya: soodiyem kilooraayidii (NaCl), bishaan (H₂O) fi kaalsiyeem kaarbooneetii (CaCO₃)."
         },
         {
           "type": "callout",
-          "text": "Important: Not every compound that contains carbon is classified as organic. Carbon dioxide (CO₂), carbon monoxide (CO) and carbonates such as CaCO₃ are commonly classified as inorganic."
+          "text": "Hubadhu: Kompaawundii kaarboon qabu hundi orgaanikii miti. Kaarboon daayoksaayidii (CO₂), kaarboon monoksaayidii (CO) fi kaarbooneetota akka CaCO₃ yeroo baay’ee inorgaanikii jedhanii ramadu."
         },
         {
           "type": "heading",
-          "text": "4. Wöhler’s urea experiment"
+          "text": "4. Qorannoo Yuuriyaa Wöhler"
         },
         {
           "type": "paragraph",
-          "text": "In 1828, Friedrich Wöhler prepared urea in a laboratory from ammonium cyanate, an inorganic compound. This result challenged the old idea that organic substances could only be produced by living organisms. It became an important event in the development of organic chemistry."
+          "text": "Bara 1828, Friedrich Wöhler yuuriyaa kompaawundii inorgaanikii ammooniyeem saaynaate irraa laaboraatoorii keessatti qopheesse. Bu’aan kun yaada durii, wantoonni orgaanikii lubbu-qabeeyyii qofaan uumamuu danda’u jedhu, morme. Kunis guddina keemistirii orgaanikii keessatti taatee guddaa ta’e."
         },
         {
           "type": "example",
-          "text": "Historical idea: a substance associated with living organisms could also be prepared by a chemical process in a laboratory."
+          "text": "Yaadannoo seenaa: wanti lubbu-qabeeyyii waliin walqabatu adeemsa keemikaalaa fayyadamuun laaboraatoorii keessatti qophaa’uu danda’a."
         },
         {
           "type": "heading",
-          "text": "5. Check your understanding"
+          "text": "5. Hubannoo kee mirkaneessi"
         },
         {
           "type": "question",
-          "prompt": "Which of the following is commonly classified as an organic compound?",
+          "prompt": "Kan armaan gadii keessaa kamtu yeroo baay’ee kompaawundii orgaanikii jedhamee ramadama?",
           "options": [
-            {"id":"A","text":"Sodium chloride (NaCl)"},
-            {"id":"B","text":"Methane (CH₄)"},
-            {"id":"C","text":"Water (H₂O)"},
-            {"id":"D","text":"Calcium carbonate (CaCO₃)"}
+            {"id":"A","text":"Soodiyem kilooraayidii (NaCl)"},
+            {"id":"B","text":"Meetaanii (CH₄)"},
+            {"id":"C","text":"Bishaan (H₂O)"},
+            {"id":"D","text":"Kaalsiyeem kaarbooneetii (CaCO₃)"}
           ],
           "answerKey": "B",
-          "hint": "Look for the familiar carbon–hydrogen compound.",
-          "explanation": "Methane (CH₄) is a simple organic compound. The other options are commonly classified as inorganic."
+          "hint": "Kompaawundii hidhaa kaarboonii-hayidiroojiinii qabu barbaadi.",
+          "explanation": "Meetaaniin (CH₄) kompaawundii orgaanikii salphaa dha. Filannoowwan hafan yeroo baay’ee inorgaanikii jedhanii ramadu."
         },
         {
           "type": "question",
-          "prompt": "Which statement about organic compounds is most accurate?",
+          "prompt": "Himni kompaawundoota orgaanikii ilaalchisee sirrii ta’e kami?",
           "options": [
-            {"id":"A","text":"Every compound containing carbon is organic."},
-            {"id":"B","text":"Organic compounds can only be found in plants."},
-            {"id":"C","text":"Many organic compounds contain carbon–hydrogen bonds."},
-            {"id":"D","text":"Organic compounds never occur in laboratories."}
+            {"id":"A","text":"Kompaawundii kaarboon qabu hundi orgaanikii dha."},
+            {"id":"B","text":"Kompaawundoonni orgaanikii biqiltoota keessatti qofa argamu."},
+            {"id":"C","text":"Kompaawundoonni orgaanikii hedduun hidhaa kaarboonii-hayidiroojiinii qabu."},
+            {"id":"D","text":"Kompaawundoonni orgaanikii laaboraatoorii keessatti hin argaman."}
           ],
           "answerKey": "C",
-          "hint": "Remember that some carbon-containing compounds are still inorganic.",
-          "explanation": "Many organic compounds contain carbon–hydrogen bonds. Carbon dioxide and carbonates are examples of carbon-containing inorganic compounds."
+          "hint": "Kompaawundoonni kaarboon qaban tokko tokko ammas inorgaanikii ta’uu yaadadhu.",
+          "explanation": "Kompaawundoonni orgaanikii hedduun hidhaa kaarboonii-hayidiroojiinii qabu. Kaarboon daayoksaayidii fi kaarbooneetonni fakkeenya kompaawundoota inorgaanikii kaarboon qaban ti."
         },
         {
           "type": "question",
-          "prompt": "Which one is commonly classified as inorganic?",
+          "prompt": "Kan armaan gadii keessaa kamtu yeroo baay’ee inorgaanikii jedhamee ramadama?",
           "options": [
-            {"id":"A","text":"Glucose"},
-            {"id":"B","text":"Ethanol"},
-            {"id":"C","text":"Methane"},
-            {"id":"D","text":"Carbon dioxide"}
+            {"id":"A","text":"Gilukoosii"},
+            {"id":"B","text":"Etaanaalii"},
+            {"id":"C","text":"Meetaanii"},
+            {"id":"D","text":"Kaarboon daayoksaayidii"}
           ],
           "answerKey": "D",
-          "hint": "It is a carbon oxide.",
-          "explanation": "Carbon dioxide (CO₂) contains carbon, but it is commonly classified as an inorganic compound."
+          "hint": "Inni oksaayidii kaarboonii dha.",
+          "explanation": "Kaarboon daayoksaayidiin (CO₂) kaarboon qaba; garuu yeroo baay’ee kompaawundii inorgaanikii jedhamee ramadama."
         },
         {
           "type": "question",
-          "prompt": "What did Wöhler prepare in his 1828 experiment?",
+          "prompt": "Wöhler qorannoo isaa bara 1828 keessatti maal qopheesse?",
           "options": [
-            {"id":"A","text":"Urea from ammonium cyanate"},
-            {"id":"B","text":"Glucose from water"},
-            {"id":"C","text":"Sodium chloride from methane"},
-            {"id":"D","text":"Ethanol from calcium carbonate"}
+            {"id":"A","text":"Yuuriyaa ammooniyeem saaynaate irraa"},
+            {"id":"B","text":"Gilukoosii bishaan irraa"},
+            {"id":"C","text":"Soodiyem kilooraayidii meetaanii irraa"},
+            {"id":"D","text":"Etaanaalii kaalsiyeem kaarbooneetii irraa"}
           ],
           "answerKey": "A",
-          "hint": "The experiment is associated with the history of organic chemistry.",
-          "explanation": "Wöhler prepared urea from ammonium cyanate, showing that a substance associated with living organisms could be synthesized in a laboratory."
+          "hint": "Qorannoon kun seenaa keemistirii orgaanikii waliin walqabata.",
+          "explanation": "Wöhler yuuriyaa ammooniyeem saaynaate irraa qopheesse; kunis wanti lubbu-qabeeyyii waliin walqabatu laaboraatoorii keessatti qophaa’uu akka danda’u agarsiise."
         },
         {
           "type": "question",
-          "prompt": "Why was Wöhler’s experiment historically important?",
+          "prompt": "Qorannoon Wöhler seenaa keessatti maaliif barbaachisaa ture?",
           "options": [
-            {"id":"A","text":"It proved that all compounds are organic."},
-            {"id":"B","text":"It showed that organic substances could be synthesized in a laboratory."},
-            {"id":"C","text":"It showed that carbon is not an element."},
-            {"id":"D","text":"It proved that water is an organic compound."}
+            {"id":"A","text":"Kompaawundoonni hundi orgaanikii ta’uu mirkaneesse."},
+            {"id":"B","text":"Wantoonni orgaanikii laaboraatoorii keessatti qophaa’uu akka danda’an agarsiise."},
+            {"id":"C","text":"Kaarboon elementii akka hin taane agarsiise."},
+            {"id":"D","text":"Bishaan kompaawundii orgaanikii ta’uu mirkaneesse."}
           ],
           "answerKey": "B",
-          "hint": "Think about the old belief that organic substances needed living organisms to be made.",
-          "explanation": "The synthesis challenged the idea that organic substances could only be formed by living organisms and helped the development of organic chemistry."
+          "hint": "Yaada durii, wantoonni orgaanikii lubbu-qabeeyyii qofaan uumamu jedhu yaadadhu.",
+          "explanation": "Qophiin kun yaada wantoonni orgaanikii lubbu-qabeeyyii qofaan uumamu jedhu mormuun guddina keemistirii orgaanikii gargaare."
         }
       ]
     }
@@ -203,19 +203,8 @@ BEGIN
     'draft'
   ) ON CONFLICT (id) DO NOTHING;
 
-  -- Publish in dependency order so immutable snapshots expose the full student path.
-  UPDATE public.learn_curricula
-    SET status = 'published', published_at = COALESCE(published_at, now())
-    WHERE id = v_curriculum_id AND status <> 'published';
-  UPDATE public.learn_units
-    SET status = 'published', published_at = COALESCE(published_at, now())
-    WHERE id = v_unit_id AND status <> 'published';
-  UPDATE public.learn_topics
-    SET status = 'published', published_at = COALESCE(published_at, now())
-    WHERE id = v_topic_id AND status <> 'published';
-  UPDATE public.learn_lessons
-    SET status = 'published', published_at = COALESCE(published_at, now())
-    WHERE id = v_lesson_id AND status <> 'published';
+  -- Keep all seeded records in draft. The normal teacher-review workflow must approve
+  -- each exact content version before any curriculum path can be published.
 END $$;
 
 COMMIT;
