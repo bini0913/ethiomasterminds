@@ -42,6 +42,8 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -320,20 +322,15 @@ jobs:
         continue-on-error: true
         shell: bash
         run: |
-          # Default to running the Learn suite if change detection cannot be completed.
-          echo "changed=true" >> "$GITHUB_OUTPUT"
-          if ! git fetch origin "${{ github.base_ref }}" --depth=1; then
-            echo "Base branch fetch failed; running Learn tests defensively."
-            exit 0
-          fi
-          if ! changed_files="$(git diff --name-only FETCH_HEAD...HEAD)"; then
+          # Compare the PR's explicit base and head commits; avoid relying on FETCH_HEAD.
+          echo "changed=false" >> "$GITHUB_OUTPUT"
+          if ! changed_files="$(git diff --name-only "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}")"; then
             echo "Base/head diff failed; running Learn tests defensively."
+            echo "changed=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           if echo "$changed_files" | grep -Eq '^(src/pages/Learn[^/]*[.]tsx|src/components/learn/|src/components/upper-tier/|src/hooks/useLearn[^/]*[.]tsx?|src/lib/learn/|tests/e2e/learn-[^/]*[.]spec[.]ts|supabase/migrations/[^/]*(learn|learning)[^/]*[.]sql)'; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "changed=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Test Learn Content Studio lifecycle in isolation
