@@ -288,6 +288,7 @@ export default function SchoolFinancePortal() {
 
   const membersById = new Map(members.map((member) => [member.id, member]));
   const sectionsById = new Map(sections.map((section) => [section.id, section]));
+  const reportPaymentsById = new Map(reportPaymentRows.map((payment) => [payment.id, payment]));
   const memberName = (membershipId: string) => {
     const member = membersById.get(membershipId);
     return member ? profiles[member.user_id]?.name || member.school_username || "School member" : "School member";
@@ -332,6 +333,10 @@ export default function SchoolFinancePortal() {
     const invoice = invoiceFor(payment.invoice_id);
     return invoice && matchesReportScope(payment.received_at, invoice.student_membership_id);
   });
+  const reportAuditEvents = auditEvents.filter((event) => {
+    const date = String(event.created_at || "").slice(0, 10);
+    return (!reportStartDate || date >= reportStartDate) && (!reportEndDate || date <= reportEndDate);
+  });
   const reportOutstanding = reportInvoices.filter((invoice) => Number(invoice.balance) > 0);
   const reportConfirmedPayments = reportPayments.filter((payment) => payment.status === "confirmed");
   const reportConfirmedByCurrency = reportConfirmedPayments.reduce((totals: Record<string, number>, payment) => {
@@ -362,6 +367,15 @@ export default function SchoolFinancePortal() {
         const member = invoice?.student_membership_id ? membersById.get(invoice.student_membership_id) : undefined;
         const section = member?.section_id ? sectionsById.get(member.section_id) : undefined;
         return ["Payment", payment.received_at, invoice?.invoice_number || "", payment.receipt_number, memberName(invoice?.student_membership_id || ""), member?.grade_label || "", section?.section_name || "", invoice?.currency || "", payment.amount, "", "", payment.status, payment.payment_method, payment.reference || ""];
+      }),
+      ...reportAuditEvents.map((event) => {
+        const relatedPayment = event.entity_type === "payment" ? reportPaymentsById.get(event.entity_id) : undefined;
+        const relatedInvoice = event.entity_type === "invoice"
+          ? invoiceLookup[event.entity_id]
+          : relatedPayment ? invoiceFor(relatedPayment.invoice_id) : undefined;
+        const member = relatedInvoice?.student_membership_id ? membersById.get(relatedInvoice.student_membership_id) : undefined;
+        const section = member?.section_id ? sectionsById.get(member.section_id) : undefined;
+        return ["Audit event", event.created_at, relatedInvoice?.invoice_number || "", relatedPayment?.receipt_number || "", memberName(relatedInvoice?.student_membership_id || ""), member?.grade_label || "", section?.section_name || "", relatedInvoice?.currency || "", relatedPayment?.amount ?? "", relatedInvoice?.paid_amount ?? "", relatedInvoice?.balance ?? "", event.event_type, relatedPayment?.payment_method || "", JSON.stringify(event.details || {})];
       }),
     ];
     const csv = rows.map((row) => row.map((value) => {
