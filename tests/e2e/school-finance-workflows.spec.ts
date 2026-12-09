@@ -70,6 +70,12 @@ test("School Finance workflows render on desktop, tablet and mobile", async ({ p
   ]) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await page.goto("/school/finance", { waitUntil: "domcontentloaded" });
+    // The seeded Finance identity also has an HR Director appointment, so the
+    // app intentionally lands it in the leadership shell. Enter the actual
+    // Finance Operations workspace before checking its navigation contract.
+    if (new URL(page.url()).pathname === "/school/admin") {
+      await page.getByRole("button", { name: "Finance operations", exact: true }).click();
+    }
     const overviewHeading = page.getByRole("heading", { name: /School finance overview/i });
     try {
       await expect(overviewHeading).toBeVisible({ timeout: 25_000 });
@@ -165,7 +171,7 @@ test("Finance can read its school ledger but School Manager cannot perform Finan
   expect(managerPaymentError?.message).toMatch(/School Finance permission required/i);
 });
 
-test("Parent cannot see a school invoice before HR publication", async ({}, testInfo) => {
+test("Parent cannot see a school invoice before HR publication", async (_fixtures, testInfo) => {
   test.skip(
     testInfo.project.name === "mobile-chromium",
     "The shared CI invoice is mutated by the desktop lifecycle test; parent RLS is asserted once before publication on desktop.",
