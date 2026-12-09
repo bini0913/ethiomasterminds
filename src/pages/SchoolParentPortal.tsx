@@ -236,11 +236,13 @@ export default function SchoolParentPortal() {
     return child?.grade_label || "School section";
   };
 
+  const selectedChildMembershipId = selectedChild?.id;
+
   useEffect(() => {
     const requestId = ++contactsRequestRef.current;
-    if (!selectedChild?.id) { setContacts([]); return; }
+    if (!selectedChildMembershipId) { setContacts([]); return; }
     void (async () => {
-      const { data, error } = await db.rpc("school_parent_school_contacts", { p_student_membership_id: selectedChild.id });
+      const { data, error } = await db.rpc("school_parent_school_contacts", { p_student_membership_id: selectedChildMembershipId });
       if (requestId !== contactsRequestRef.current) return;
       if (error) {
         setContacts([]);
@@ -250,7 +252,7 @@ export default function SchoolParentPortal() {
       setContacts(data ?? []);
     })();
     return () => { contactsRequestRef.current += 1; };
-  }, [selectedChild?.id, db]);
+  }, [selectedChildMembershipId, db]);
 
   const markNotificationRead = async (notification: any) => {
     const { data, error } = await db.from("school_parent_notifications")
