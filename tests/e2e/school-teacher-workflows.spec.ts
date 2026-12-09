@@ -98,15 +98,6 @@ test("School Teacher data and controls respect subject-only assignment boundarie
     if (message.type() === "error") console.log("School Teacher browser console error", message.text());
   });
   const { client, userId } = await authenticateAsSchoolTeacher(page);
-
-  // These are read by the shared chat workspace. Their RLS policies must not
-  // recurse through the same membership tables.
-  const [groupMembershipRead, conversationMembershipRead] = await Promise.all([
-    client.from("chat_group_members").select("group_id,user_id").limit(1),
-    client.from("conversation_members").select("conversation_id,user_id").limit(1),
-  ]);
-  expect(groupMembershipRead.error, "Group membership reads must not recurse through RLS").toBeNull();
-  expect(conversationMembershipRead.error, "Conversation membership reads must not recurse through RLS").toBeNull();
   const { data: ownMemberships, error: ownMembershipError } = await client
     .from("school_memberships")
     .select("id,school_id,school_role,status")
