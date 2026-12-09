@@ -118,7 +118,7 @@ test("School Finance workflows render on desktop, tablet and mobile", async ({ p
         await expect(page.getByRole("button", { name: "Export CSV" })).toBeVisible();
         if (viewport.name === "desktop") {
           await page.getByRole("button", { name: "Generate full report" }).click();
-          await expect(page.getByText(/Full report loaded across \d+ invoices and \d+ payments\./).first()).toBeVisible({ timeout: 30_000 });
+          await expect(page.getByText(/Full report loaded across \d+ invoices and \d+ payments and (?:50[1-9]|5[1-9]\d|[6-9]\d{2,}|\d{4,}) audit events\./).first()).toBeVisible({ timeout: 30_000 });
           await expect(page.getByRole("button", { name: "Export CSV" })).toBeEnabled();
         }
       }
