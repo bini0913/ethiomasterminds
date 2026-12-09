@@ -23,7 +23,7 @@ export default function LearnLessonPage() {
   const { lessonId = "" } = useParams();
   const { user } = useUser();
   const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const challengeMode = params.get("mode") === "challenge";
   const challengeTopicId = params.get("topicId") || "";
   const reduceMotion = useReducedMotion();
@@ -320,7 +320,7 @@ export default function LearnLessonPage() {
         <li>• Your answers count toward this topic's Boss Challenge and mastery evidence.</li>
         <li>• You can leave at any time; answers already checked stay recorded.</li>
       </ul>
-      <Button size="lg" className="w-full font-extrabold uppercase tracking-wide" disabled={!visible.length} onClick={()=>{setChallengeStartedLocally(true);setParams((current)=>{const next=new URLSearchParams(current);next.set("started","1");return next;},{replace:true});}}><Swords />Start challenge</Button>
+      <Button size="lg" className="w-full font-extrabold uppercase tracking-wide" disabled={!visible.length} onClick={()=>{setStep(0);setChoices({});setResults({});setDone(false);setChallengeStartedLocally(true);}}><Swords />Start challenge</Button>
     </div>;
   }
 
