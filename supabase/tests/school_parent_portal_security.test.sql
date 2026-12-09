@@ -15,8 +15,7 @@ SELECT ok(
   'notification read access checks the school parent-child link'
 );
 SELECT ok(
-  position('link.status' in lower(pg_get_functiondef('public.school_can_view_parent_notification(uuid)'::regprocedure))) > 0
-  AND position('active' in lower(pg_get_functiondef('public.school_can_view_parent_notification(uuid)'::regprocedure))) > 0,
+  position('link.status = ''active''' in lower(pg_get_functiondef('public.school_can_view_parent_notification(uuid)'::regprocedure))) > 0,
   'notification read access requires an active parent-child link'
 );
 SELECT ok(
@@ -24,8 +23,7 @@ SELECT ok(
   'mark-read access checks the school parent-child link'
 );
 SELECT ok(
-  position('link.status' in lower(pg_get_functiondef('public.school_can_mark_parent_notification_read(uuid)'::regprocedure))) > 0
-  AND position('active' in lower(pg_get_functiondef('public.school_can_mark_parent_notification_read(uuid)'::regprocedure))) > 0,
+  position('link.status = ''active''' in lower(pg_get_functiondef('public.school_can_mark_parent_notification_read(uuid)'::regprocedure))) > 0,
   'mark-read access requires an active parent-child link'
 );
 SELECT ok(
