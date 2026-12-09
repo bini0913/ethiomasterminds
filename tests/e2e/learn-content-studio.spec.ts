@@ -413,10 +413,15 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     });
     console.log("LEARN_CHALLENGE_PREFLIGHT", JSON.stringify({
       topicId: challengeTopic.data!.id,
-      lessons: (challengeLessonRows.data ?? []).map((row: any) => ({
-        id: row.id, title: row.title, version: row.version,
-        questionBlocks: row.content?.blocks?.filter((block: any) => block.type === "question").length ?? 0,
-      })),
+      lessons: (challengeLessonRows.data ?? []).map((row) => {
+        const content = row.content as { blocks?: unknown[] } | null;
+        const questionBlocks = Array.isArray(content?.blocks)
+          ? content.blocks.filter((block) =>
+              typeof block === "object" && block !== null && "type" in block && block.type === "question"
+            ).length
+          : 0;
+        return { id: row.id, title: row.title, version: row.version, questionBlocks };
+      }),
       accessError: challengeAccess.error?.message ?? null,
     }));
     expect(challengeAccess.error, "The student must satisfy the server-side topic prerequisite before entering the challenge").toBeNull();
