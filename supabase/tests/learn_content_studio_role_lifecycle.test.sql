@@ -100,8 +100,8 @@ INSERT INTO public.user_roles (user_id, role) VALUES
   ('a1000000-0000-4000-8000-000000000004', 'student');
 
 -- The student-facing lesson view is scoped to the student's real academic setup.
--- Give the disposable student fixture Grade 9 / Oromia context so the test exercises
--- the same grade-and-curriculum filter as the production Learn reader.
+-- Give the disposable student fixture a unique Grade 9 curriculum code so this test
+-- remains isolated from curricula seeded by migrations or other tests.
 INSERT INTO public.academic_profiles (user_id, grade, study_goal, curriculum, subjects)
 VALUES ('a1000000-0000-4000-8000-000000000004', 9, 'class', 'oromia', ARRAY['Mathematics']);
 
@@ -113,29 +113,28 @@ SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000001
 SELECT set_config('request.jwt.claim.role', 'authenticated', true);
 SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
 
-INSERT INTO public.learn_curricula (id, code, name, grade_levels, status)
-VALUES ('b1000000-0000-4000-8000-000000000001', 'oromia', 'QA Curriculum', ARRAY[9], 'draft');
-UPDATE public.learn_curricula SET status = 'in_review' WHERE id = 'b1000000-0000-4000-8000-000000000001';
+-- Reuse the draft Oromia curriculum inserted by the sample migration.
+UPDATE public.learn_curricula SET status = 'in_review' WHERE id = '9f2e4c10-7b63-4c9a-9a11-000000000901';
 
 SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000003', true);
 SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000003","role":"authenticated"}', true);
-SELECT is((SELECT count(*)::integer FROM public.learn_curricula WHERE id = 'b1000000-0000-4000-8000-000000000001'), 1, 'independent teacher reviewer can see curriculum submitted for review');
+SELECT is((SELECT count(*)::integer FROM public.learn_curricula WHERE id = '9f2e4c10-7b63-4c9a-9a11-000000000901'), 1, 'independent teacher reviewer can see curriculum submitted for review');
 INSERT INTO public.learn_content_reviews (entity_type, entity_id, reviewed_version, decision, review_note)
 SELECT 'curriculum', id, version, 'approved', 'Curriculum scope and grade alignment checked.'
-FROM public.learn_curricula WHERE id = 'b1000000-0000-4000-8000-000000000001';
+FROM public.learn_curricula WHERE id = '9f2e4c10-7b63-4c9a-9a11-000000000901';
 
 SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000001', true);
 SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
-UPDATE public.learn_curricula SET status = 'approved' WHERE id = 'b1000000-0000-4000-8000-000000000001';
-UPDATE public.learn_curricula SET status = 'published' WHERE id = 'b1000000-0000-4000-8000-000000000001';
-SELECT is((SELECT count(*)::integer FROM public.learn_published_curricula WHERE id = 'b1000000-0000-4000-8000-000000000001'), 1, 'approved curriculum is published to the curated student view');
+UPDATE public.learn_curricula SET status = 'approved' WHERE id = '9f2e4c10-7b63-4c9a-9a11-000000000901';
+UPDATE public.learn_curricula SET status = 'published' WHERE id = '9f2e4c10-7b63-4c9a-9a11-000000000901';
+SELECT is((SELECT count(*)::integer FROM public.learn_published_curricula WHERE id = '9f2e4c10-7b63-4c9a-9a11-000000000901'), 1, 'approved curriculum is published to the curated student view');
 
 -- Administrator creates and publishes a source-verified unit and topic.
 INSERT INTO public.learn_units (
   id, curriculum_id, grade_level, subject, unit_code, title, sequence_number,
   learning_objectives, source_title, source_reference, source_verification, status
 ) VALUES (
-  'b2000000-0000-4000-8000-000000000001', 'b1000000-0000-4000-8000-000000000001',
+  'b2000000-0000-4000-8000-000000000001', '9f2e4c10-7b63-4c9a-9a11-000000000901',
   9, 'Mathematics', 'U1', 'QA Unit', 1, ARRAY['Explain the key idea'],
   'QA Textbook', 'Pages 1–3', 'verified', 'draft'
 );

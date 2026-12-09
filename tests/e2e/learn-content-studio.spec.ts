@@ -154,22 +154,18 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     await expect(reviewer.page.getByRole("button", { name: "Review queue", exact: true })).toBeVisible();
 
     console.log("LEARN_STUDIO_QA: curriculum workflow");
-    // Administrator creates a curriculum; an independent teacher reviews it.
+    // The migration supplies the draft Oromia curriculum for this test. Review and
+    // publish that fixture instead of creating a duplicate "oromia" code.
     await admin.page.getByRole("button", { name: "Curricula", exact: true }).click();
-    await admin.page.getByLabel("Curriculum code").fill("oromia");
-    await admin.page.getByLabel("Curriculum name").fill("Learn QA Curriculum");
-    await admin.page.getByLabel("Region / jurisdiction").fill("Oromia");
-    await admin.page.getByLabel("Grades (comma-separated: 9, 10, 11, 12)").fill("9");
-    await admin.page.getByRole("button", { name: "Create draft", exact: true }).click();
-    await expect(contentCard(admin.page, "Learn QA Curriculum")).toBeVisible();
-    await submitForReview(admin.page, "Learn QA Curriculum");
-    await reviewAsTeacher(reviewer.page, "Learn QA Curriculum");
-    await publishAsAdmin(admin.page, "Curricula", "Learn QA Curriculum");
+    await expect(contentCard(admin.page, "Oromia Curriculum")).toBeVisible();
+    await submitForReview(admin.page, "Oromia Curriculum");
+    await reviewAsTeacher(reviewer.page, "Oromia Curriculum");
+    await publishAsAdmin(admin.page, "Curricula", "Oromia Curriculum");
 
     console.log("LEARN_STUDIO_QA: unit workflow");
     // A source-grounded unit must be verified before it can be approved and published.
     await admin.page.getByRole("button", { name: "Units", exact: true }).click();
-    await admin.page.getByLabel("Curriculum").selectOption({ label: "Learn QA Curriculum" });
+    await admin.page.getByLabel("Curriculum").selectOption({ label: "Oromia Curriculum" });
     await admin.page.getByLabel("Subject").fill("Mathematics");
     await admin.page.getByLabel("Unit code").fill("U1");
     await admin.page.getByLabel("Unit title").fill("Learn QA Unit");
