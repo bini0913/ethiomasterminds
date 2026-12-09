@@ -265,10 +265,10 @@ export default function SchoolParentPortal() {
       p_subject_name: null,
     });
     if (error) return toast.error(error.message);
-    setSelectedConversationId(data);
     setNewTeacherId("");
     toast.success("Conversation created.");
     await load();
+    setSelectedConversationId(data);
   };
 
   useEffect(() => {
