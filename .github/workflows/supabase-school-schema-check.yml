@@ -22,8 +22,8 @@ on:
       - ".github/workflows/supabase-school-schema-check.yml"
 
 concurrency:
-  group: school-schema-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: local-supabase-ci-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   database-tests:
