@@ -108,7 +108,6 @@ test("School Finance workflows render on desktop, tablet and mobile", async ({ p
       if (workflow.label === "Payments & Receipts") {
         await expect(page.getByRole("textbox", { name: "Search payments" })).toBeVisible();
         await expect(page.getByLabel("Receipt status")).toBeVisible();
-        await expect(page.getByRole("button", { name: "Print receipt" }).first()).toBeVisible();
         await expect(page.getByText(/loaded records/)).toBeVisible();
       }
       if (workflow.label === "Finance Reports") {
@@ -184,7 +183,8 @@ test("Parent cannot see a school invoice before HR publication", async ({ page }
 
 
 
-test("HR publication unlocks parent visibility and Finance payment lifecycle stays ledger-backed", async () => {
+test("HR publication unlocks parent visibility and Finance payment lifecycle stays ledger-backed", async ({ browser }, testInfo) => {
+  test.skip(testInfo.project.name === "mobile-chromium", "The invoice/payment lifecycle and receipt UI verification share one mutable CI invoice; run once on desktop.");
   const finance = await signIn("ci-finance@masterminds.test");
   const hrDirector = await signIn("ci-hr-director@masterminds.test");
   const parent = await signIn("ci-parent@masterminds.test");
@@ -304,6 +304,18 @@ test("HR publication unlocks parent visibility and Finance payment lifecycle sta
   expect(hrPaymentReadError, "HR Director retains read-only payment and receipt visibility").toBeNull();
   expect(hrPaymentRecords).toHaveLength(2);
 
+  const financeContext = await browser.newContext({ baseURL: "http://127.0.0.1:4173" });
+  try {
+    const financePage = await financeContext.newPage();
+    await authenticatePage(financePage);
+    await financePage.goto("/school/finance", { waitUntil: "domcontentloaded" });
+    await expect(financePage.getByRole("heading", { name: /School finance overview/i })).toBeVisible();
+    await financePage.getByRole("button", { name: "Payments & Receipts", exact: true }).click();
+    await expect(financePage.getByRole("button", { name: "Print receipt" }).first()).toBeVisible();
+  } finally {
+    await financeContext.close();
+  }
+
   const { data: parentReceipts, error: parentReceiptError } = await parent
     .from("school_fee_payments")
     .select("id,invoice_id,amount,receipt_number,status")
@@ -353,7 +365,8 @@ test("HR publication unlocks parent visibility and Finance payment lifecycle sta
 });
 
 
-test("Parent B cannot read Parent A published invoice or payment receipts", async () => {
+test("Parent B cannot read Parent A published invoice or payment receipts", async (_fixtures, testInfo) => {
+  test.skip(testInfo.project.name === "mobile-chromium", "This parent-isolation assertion depends on the desktop invoice lifecycle publication fixture.");
   const finance = await signIn("ci-finance@masterminds.test");
   const parentA = await signIn("ci-parent@masterminds.test");
   const parentB = await signIn("ci-parent-b@masterminds.test");
