@@ -9,6 +9,7 @@ declare
   v_teacher_membership uuid := '70000000-0000-4000-8000-000000000002';
   v_student_membership uuid := '70000000-0000-4000-8000-000000000001';
   v_finance_membership uuid := '70000000-0000-4000-8000-000000000005';
+  v_hr_director_membership uuid := '70000000-0000-4000-8000-000000000019';
   v_parent_membership uuid := '70000000-0000-4000-8000-000000000006';
   v_parent_b_membership uuid := '70000000-0000-4000-8000-000000000017';
   v_academic_membership uuid := '70000000-0000-4000-8000-000000000009';
@@ -43,6 +44,7 @@ begin
       ('00000000-0000-4000-8000-000000000006'::uuid, 'ci-parent@masterminds.test', 'ci_parent', 'CI Parent', 35, null, null, 'parent'::public.app_role),
       ('00000000-0000-4000-8000-000000000017'::uuid, 'ci-parent-b@masterminds.test', 'ci_parent_b', 'CI Parent B', 35, null, null, 'parent'::public.app_role),
       ('00000000-0000-4000-8000-000000000018'::uuid, 'ci-other-school-student@masterminds.test', 'ci_other_school_student', 'CI Other School Student', 16, '9', 'guardian-ci@masterminds.test', 'student'::public.app_role),
+      ('00000000-0000-4000-8000-000000000019'::uuid, 'ci-hr-director@masterminds.test', 'ci_hr_director', 'CI HR Director', 30, null, null, 'finance'::public.app_role),
       ('00000000-0000-4000-8000-000000000007'::uuid, 'ci-super-admin@masterminds.test', 'ci_super_admin', 'CI Super Admin', 30, null, null, 'super_admin'::public.app_role),
       ('00000000-0000-4000-8000-000000000008'::uuid, 'ci-extreme-admin@masterminds.test', 'ci_extreme_admin', 'CI Extreme Admin', 30, null, null, 'extreme_admin'::public.app_role),
       ('00000000-0000-4000-8000-000000000009'::uuid, 'ci-academic-director@masterminds.test', 'ci_academic_director', 'CI Academic Director', 30, null, null, 'teacher'::public.app_role),
@@ -185,6 +187,7 @@ begin
     (v_manager_membership, v_school_id, '00000000-0000-4000-8000-000000000004', 'manager', 'active', 25, 'ci_manager', '00000000-0000-4000-8000-000000000004'),
     (v_teacher_membership, v_school_id, '00000000-0000-4000-8000-000000000002', 'teacher', 'active', 25, 'ci_teacher', '00000000-0000-4000-8000-000000000004'),
     (v_finance_membership, v_school_id, '00000000-0000-4000-8000-000000000005', 'finance', 'active', 25, 'ci_finance', '00000000-0000-4000-8000-000000000004'),
+    (v_hr_director_membership, v_school_id, '00000000-0000-4000-8000-000000000019', 'finance', 'active', 30, 'ci_hr_director', '00000000-0000-4000-8000-000000000004'),
     (v_parent_membership, v_school_id, '00000000-0000-4000-8000-000000000006', 'parent', 'active', 35, 'ci_parent', '00000000-0000-4000-8000-000000000004'),
     (v_parent_b_membership, v_school_id, '00000000-0000-4000-8000-000000000017', 'parent', 'active', 35, 'ci_parent_b', '00000000-0000-4000-8000-000000000004'),
     (v_academic_membership, v_school_id, '00000000-0000-4000-8000-000000000009', 'teacher', 'active', 30, 'ci_academic_director', '00000000-0000-4000-8000-000000000004'),
@@ -272,7 +275,7 @@ begin
     (v_school_id, v_elementary_membership, 'elementary_director', 'elementary', array['view_students','view_staff','view_attendance','review_attendance','view_academics','review_assessments','review_results','view_curriculum','view_reports'], 'active', current_date, v_manager_membership, 'CI fixture'),
     (v_school_id, v_middle_membership, 'middle_school_director', 'middle_school', array['view_students','view_staff','view_attendance','review_attendance','view_academics','review_assessments','review_results','view_curriculum','view_reports'], 'active', current_date, v_manager_membership, 'CI fixture'),
     (v_school_id, v_high_membership, 'high_school_director', 'high_school', array['view_students','view_staff','view_attendance','review_attendance','view_academics','review_assessments','review_results','view_curriculum','view_reports'], 'active', current_date, v_manager_membership, 'CI fixture'),
-    (v_school_id, v_finance_membership, 'hr_director', null, array['view_finance_summary','view_reports','manage_staff_attendance','review_staff_leave'], 'active', current_date, v_manager_membership, 'CI fixture')
+    (v_school_id, v_hr_director_membership, 'hr_director', null, array['view_finance_summary','view_reports','manage_staff_attendance','review_staff_leave'], 'active', current_date, v_manager_membership, 'CI fixture')
   on conflict do nothing;
 
   insert into public.school_fee_structures(id, school_id, academic_year_id, grade_label, fee_name, amount, currency, due_date, is_mandatory, active, created_by)
