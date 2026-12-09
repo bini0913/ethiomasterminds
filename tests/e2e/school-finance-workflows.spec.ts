@@ -124,8 +124,7 @@ test("School Finance workflows render on desktop, tablet and mobile", async ({ p
   expect(pageErrors, "Unexpected browser errors in School Finance desktop/tablet/mobile workflows").toEqual([]);
 });
 
-test("Finance can read its school ledger but School Manager cannot perform Finance transactions", async (fixtures, testInfo) => {
-  void fixtures;
+test("Finance can read its school ledger but School Manager cannot perform Finance transactions", async ({}, testInfo) => {
   test.skip(
     testInfo.project.name === "mobile-chromium",
     "Finance integration tests share one mutable seeded invoice; run only in desktop project.",
@@ -165,7 +164,7 @@ test("Finance can read its school ledger but School Manager cannot perform Finan
   expect(managerPaymentError?.message).toMatch(/School Finance permission required/i);
 });
 
-test("Parent cannot see a school invoice before HR publication", async (_fixtures, testInfo) => {
+test("Parent cannot see a school invoice before HR publication", async ({}, testInfo) => {
   test.skip(
     testInfo.project.name === "mobile-chromium",
     "The shared CI invoice is mutated by the desktop lifecycle test; parent RLS is asserted once before publication on desktop.",
