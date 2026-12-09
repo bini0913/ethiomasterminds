@@ -174,7 +174,7 @@ test("School Teacher data and controls respect subject-only assignment boundarie
 
   await navigateToTeacherWorkflow(page, "Behavior Reports", mobile);
   await expect(page.getByRole("heading", { name: "Student behavior reports" })).toBeVisible();
-  const behaviorForm = page.locator("form").filter({ has: page.getByRole("button", { name: "Submit to homeroom teacher" }) });
+  const behaviorForm = page.locator("form").filter({ hasText: "Submit to homeroom teacher" });
   const behaviorStudent = behaviorForm.getByLabel("Student", { exact: true });
   expect(await behaviorStudent.locator("option").count()).toBeGreaterThan(1);
   await expect(behaviorStudent.locator("option").nth(1)).toContainText("CI Student");
@@ -182,7 +182,7 @@ test("School Teacher data and controls respect subject-only assignment boundarie
 
   await navigateToTeacherWorkflow(page, "Messages", mobile);
   await expect(page.getByRole("heading", { name: "Class and parent communication" })).toBeVisible();
-  const messageForm = page.locator("form").filter({ has: page.getByRole("button", { name: "Create conversation" }) });
+  const messageForm = page.locator("form").filter({ hasText: "Create conversation" });
   const messageStudent = messageForm.getByLabel("Student", { exact: true });
   expect(await messageStudent.locator("option").count()).toBeGreaterThan(1);
   await expect(messageStudent.locator("option").nth(1)).toContainText("CI Student");
