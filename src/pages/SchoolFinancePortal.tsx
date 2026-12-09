@@ -353,13 +353,15 @@ export default function SchoolFinancePortal() {
     const rows = [
       ["Record type", "Date", "Invoice", "Receipt", "Student", "Grade", "Section", "Currency", "Amount", "Paid", "Balance", "Status", "Payment method", "Reference"],
       ...reportInvoices.map((invoice) => {
-        const member = members.find((item) => item.id === invoice.student_membership_id);
-        return ["Invoice", invoice.created_at, invoice.invoice_number, "", memberName(invoice.student_membership_id), member?.grade_label || "", sections.find((item) => item.id === member?.section_id)?.section_name || "", invoice.currency, invoice.amount, invoice.paid_amount, invoice.balance, invoice.status, "", ""];
+        const member = membersById.get(invoice.student_membership_id);
+        const section = member?.section_id ? sectionsById.get(member.section_id) : undefined;
+        return ["Invoice", invoice.created_at, invoice.invoice_number, "", memberName(invoice.student_membership_id), member?.grade_label || "", section?.section_name || "", invoice.currency, invoice.amount, invoice.paid_amount, invoice.balance, invoice.status, "", ""];
       }),
       ...reportPayments.map((payment) => {
         const invoice = invoiceFor(payment.invoice_id);
-        const member = members.find((item) => item.id === invoice?.student_membership_id);
-        return ["Payment", payment.received_at, invoice?.invoice_number || "", payment.receipt_number, memberName(invoice?.student_membership_id || ""), member?.grade_label || "", sections.find((item) => item.id === member?.section_id)?.section_name || "", invoice?.currency || "", payment.amount, "", "", payment.status, payment.payment_method, payment.reference || ""];
+        const member = invoice?.student_membership_id ? membersById.get(invoice.student_membership_id) : undefined;
+        const section = member?.section_id ? sectionsById.get(member.section_id) : undefined;
+        return ["Payment", payment.received_at, invoice?.invoice_number || "", payment.receipt_number, memberName(invoice?.student_membership_id || ""), member?.grade_label || "", section?.section_name || "", invoice?.currency || "", payment.amount, "", "", payment.status, payment.payment_method, payment.reference || ""];
       }),
     ];
     const csv = rows.map((row) => row.map((value) => {
