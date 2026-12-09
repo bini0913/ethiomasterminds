@@ -467,7 +467,9 @@ test("HR publication unlocks parent visibility and Finance payment lifecycle sta
   expect(duplicateReversalError?.message).toMatch(/confirmed payment/i);
 });
 
-test("Concurrent payments cannot over-collect an invoice", async () => {
+test("Concurrent payments cannot over-collect an invoice", async ({ page }, testInfo) => {
+  void page;
+  test.skip(testInfo.project.name === "mobile-chromium", "The concurrent payment assertion depends on the desktop-only invoice lifecycle fixture.");
   const finance = await signIn("ci-finance@masterminds.test");
   const { data: invoice, error: invoiceError } = await finance
     .from("school_student_invoices")
