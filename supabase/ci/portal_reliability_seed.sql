@@ -10,6 +10,7 @@ declare
   v_student_membership uuid := '70000000-0000-4000-8000-000000000001';
   v_finance_membership uuid := '70000000-0000-4000-8000-000000000005';
   v_parent_membership uuid := '70000000-0000-4000-8000-000000000006';
+  v_parent_b_membership uuid := '70000000-0000-4000-8000-000000000017';
   v_academic_membership uuid := '70000000-0000-4000-8000-000000000009';
   v_kg_membership uuid := '70000000-0000-4000-8000-000000000010';
   v_elementary_membership uuid := '70000000-0000-4000-8000-000000000011';
@@ -18,6 +19,7 @@ declare
   v_unassigned_membership uuid := '70000000-0000-4000-8000-000000000014';
   v_suspended_membership uuid := '70000000-0000-4000-8000-000000000015';
   v_cross_school_membership uuid := '70000000-0000-4000-8000-000000000016';
+  v_other_student_membership uuid := '70000000-0000-4000-8000-000000000018';
   v_school_id uuid := '20000000-0000-4000-8000-000000000001';
   v_network_id uuid;
   v_year_id uuid := '30000000-0000-4000-8000-000000000001';
@@ -25,6 +27,7 @@ declare
   v_term_id uuid := '50000000-0000-4000-8000-000000000001';
   v_subject_id uuid := '60000000-0000-4000-8000-000000000001';
   v_fee_id uuid := '80000000-0000-4000-8000-000000000001';
+  v_other_fee_id uuid := '80000000-0000-4000-8000-000000000002';
   v_other_school_id uuid := '20000000-0000-4000-8000-000000000002';
   v_other_year_id uuid := '30000000-0000-4000-8000-000000000002';
   v_other_section_id uuid := '40000000-0000-4000-8000-000000000002';
@@ -38,6 +41,8 @@ begin
       ('00000000-0000-4000-8000-000000000004'::uuid, 'ci-manager@masterminds.test', 'ci_manager', 'CI Manager', 25, null, null, 'manager'::public.app_role),
       ('00000000-0000-4000-8000-000000000005'::uuid, 'ci-finance@masterminds.test', 'ci_finance', 'CI Finance', 25, null, null, 'finance'::public.app_role),
       ('00000000-0000-4000-8000-000000000006'::uuid, 'ci-parent@masterminds.test', 'ci_parent', 'CI Parent', 35, null, null, 'parent'::public.app_role),
+      ('00000000-0000-4000-8000-000000000017'::uuid, 'ci-parent-b@masterminds.test', 'ci_parent_b', 'CI Parent B', 35, null, null, 'parent'::public.app_role),
+      ('00000000-0000-4000-8000-000000000018'::uuid, 'ci-other-school-student@masterminds.test', 'ci_other_school_student', 'CI Other School Student', 16, '9', null, 'student'::public.app_role),
       ('00000000-0000-4000-8000-000000000007'::uuid, 'ci-super-admin@masterminds.test', 'ci_super_admin', 'CI Super Admin', 30, null, null, 'super_admin'::public.app_role),
       ('00000000-0000-4000-8000-000000000008'::uuid, 'ci-extreme-admin@masterminds.test', 'ci_extreme_admin', 'CI Extreme Admin', 30, null, null, 'extreme_admin'::public.app_role),
       ('00000000-0000-4000-8000-000000000009'::uuid, 'ci-academic-director@masterminds.test', 'ci_academic_director', 'CI Academic Director', 30, null, null, 'teacher'::public.app_role),
@@ -181,6 +186,7 @@ begin
     (v_teacher_membership, v_school_id, '00000000-0000-4000-8000-000000000002', 'teacher', 'active', 25, 'ci_teacher', '00000000-0000-4000-8000-000000000004'),
     (v_finance_membership, v_school_id, '00000000-0000-4000-8000-000000000005', 'finance', 'active', 25, 'ci_finance', '00000000-0000-4000-8000-000000000004'),
     (v_parent_membership, v_school_id, '00000000-0000-4000-8000-000000000006', 'parent', 'active', 35, 'ci_parent', '00000000-0000-4000-8000-000000000004'),
+    (v_parent_b_membership, v_school_id, '00000000-0000-4000-8000-000000000017', 'parent', 'active', 35, 'ci_parent_b', '00000000-0000-4000-8000-000000000004'),
     (v_academic_membership, v_school_id, '00000000-0000-4000-8000-000000000009', 'teacher', 'active', 30, 'ci_academic_director', '00000000-0000-4000-8000-000000000004'),
     (v_kg_membership, v_school_id, '00000000-0000-4000-8000-000000000010', 'teacher', 'active', 30, 'ci_kg_director', '00000000-0000-4000-8000-000000000004'),
     (v_elementary_membership, v_school_id, '00000000-0000-4000-8000-000000000011', 'teacher', 'active', 30, 'ci_elementary_director', '00000000-0000-4000-8000-000000000004'),
@@ -205,6 +211,17 @@ begin
 
   insert into public.school_sections(id, school_id, academic_year_id, grade_label, section_name)
   values (v_other_section_id, v_other_school_id, v_other_year_id, 'Grade 9', 'A')
+  on conflict (id) do nothing;
+
+  insert into public.school_memberships(
+    id, school_id, user_id, school_role, status, grade_label, age_at_enrollment,
+    section_id, student_number, school_username, created_by
+  )
+  values (
+    v_other_student_membership, v_other_school_id, '00000000-0000-4000-8000-000000000018',
+    'student', 'active', 'Grade 9', 16, v_other_section_id, 9002,
+    'ci_other_school_student', '00000000-0000-4000-8000-000000000004'
+  )
   on conflict (id) do nothing;
 
   insert into public.school_subjects(id, school_id, academic_year_id, grade_label, subject_name, active, created_by)
@@ -262,6 +279,10 @@ begin
   values (v_fee_id, v_school_id, v_year_id, 'Grade 9', 'CI Tuition Fee', 1000, 'ETB', date '2026-12-31', true, true, '00000000-0000-4000-8000-000000000004')
   on conflict (id) do nothing;
 
+  insert into public.school_fee_structures(id, school_id, academic_year_id, grade_label, fee_name, amount, currency, due_date, is_mandatory, active, created_by)
+  values (v_other_fee_id, v_other_school_id, v_other_year_id, 'Grade 9', 'CI Other School Fee', 500, 'ETB', date '2026-12-31', true, true, '00000000-0000-4000-8000-000000000004')
+  on conflict (id) do nothing;
+
   insert into public.school_student_invoices(
     school_id, fee_structure_id, student_membership_id, academic_year_id,
     invoice_number, description, amount, paid_amount, balance, currency, due_date, status, created_by
@@ -269,6 +290,17 @@ begin
   values (
     v_school_id, v_fee_id, v_student_membership, v_year_id,
     'CI-2026-0001', 'CI test tuition invoice', 1000, 0, 1000, 'ETB', date '2026-12-31', 'unpaid',
+    '00000000-0000-4000-8000-000000000004'
+  )
+  on conflict do nothing;
+
+  insert into public.school_student_invoices(
+    school_id, fee_structure_id, student_membership_id, academic_year_id,
+    invoice_number, description, amount, paid_amount, balance, currency, due_date, status, created_by
+  )
+  values (
+    v_other_school_id, v_other_fee_id, v_other_student_membership, v_other_year_id,
+    'CI-OTHER-2026-0001', 'CI other school invoice', 500, 0, 500, 'ETB', date '2026-12-31', 'unpaid',
     '00000000-0000-4000-8000-000000000004'
   )
   on conflict do nothing;

@@ -6,6 +6,9 @@ const supabaseKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 const testPassword = process.env.CI_TEST_PASSWORD ?? "Local-Only-Test-Password-2026!";
 const schoolId = "20000000-0000-4000-8000-000000000001";
 const invoiceNumber = "CI-2026-0001";
+const otherSchoolId = "20000000-0000-4000-8000-000000000002";
+
+test.describe.configure({ mode: "serial" });
 
 test.skip(
   !supabaseUrl || !supabaseKey,
@@ -179,11 +182,8 @@ test("Parent cannot see a school invoice before HR publication", async (_fixture
 });
 
 
-test("HR publication unlocks parent visibility and Finance payment lifecycle stays ledger-backed", async (_fixtures, testInfo) => {
-  test.skip(
-    testInfo.project.name === "mobile-chromium",
-    "This database-mutating lifecycle uses the single isolated CI invoice and runs once on desktop; mobile remains covered by responsive portal smoke tests.",
-  );
+
+test("HR publication unlocks parent visibility and Finance payment lifecycle stays ledger-backed", async () => {
   const finance = await signIn("ci-finance@masterminds.test");
   const parent = await signIn("ci-parent@masterminds.test");
 
@@ -317,4 +317,51 @@ test("HR publication unlocks parent visibility and Finance payment lifecycle sta
   });
   expect(duplicateReversalError).not.toBeNull();
   expect(duplicateReversalError?.message).toMatch(/confirmed payment/i);
+});
+
+
+test("Parent B cannot read Parent A published invoice or payment receipts", async () => {
+  const finance = await signIn("ci-finance@masterminds.test");
+  const parentA = await signIn("ci-parent@masterminds.test");
+  const parentB = await signIn("ci-parent-b@masterminds.test");
+
+  const { data: invoice, error: invoiceError } = await finance
+    .from("school_student_invoices")
+    .select("id,invoice_number")
+    .eq("school_id", schoolId)
+    .eq("invoice_number", invoiceNumber)
+    .single();
+  expect(invoiceError).toBeNull();
+  expect(invoice).toBeTruthy();
+
+  const { data: parentAInvoices, error: parentAError } = await parentA
+    .from("school_student_invoices")
+    .select("id,invoice_number")
+    .eq("id", invoice!.id);
+  expect(parentAError).toBeNull();
+  expect(parentAInvoices).toHaveLength(1);
+
+  const { data: parentBInvoices, error: parentBError } = await parentB
+    .from("school_student_invoices")
+    .select("id,invoice_number")
+    .eq("id", invoice!.id);
+  expect(parentBError).toBeNull();
+  expect(parentBInvoices ?? []).toHaveLength(0);
+
+  const { data: parentBPayments, error: parentBPaymentsError } = await parentB
+    .from("school_fee_payments")
+    .select("id,invoice_id,receipt_number")
+    .eq("invoice_id", invoice!.id);
+  expect(parentBPaymentsError).toBeNull();
+  expect(parentBPayments ?? []).toHaveLength(0);
+});
+
+test("Finance cannot read invoices belonging to another school", async () => {
+  const finance = await signIn("ci-finance@masterminds.test");
+  const { data, error } = await finance
+    .from("school_student_invoices")
+    .select("id,school_id,invoice_number")
+    .eq("school_id", otherSchoolId);
+  expect(error).toBeNull();
+  expect(data ?? []).toHaveLength(0);
 });

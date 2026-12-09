@@ -97,3 +97,9 @@ These are observations from the current UI/schema, not permission to invent busi
 - Do not add destructive migrations, delete tables/data, disable RLS, or weaken role checks.
 - Do not merge the pull request automatically; owner reviews and merges after CI.
 - Keep school fee finance distinct from individual subscription finance.
+
+
+## Additional CI isolation coverage
+- A second active parent account without a student link must not read the first parent's published invoices or receipts.
+- Finance in School A must not read invoice records scoped to School B.
+- Finance lifecycle and publication tests run serially because publication mutates the shared CI invoice fixture; do not allow the unpublished-invoice assertion to race the publication workflow.
