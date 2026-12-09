@@ -105,6 +105,13 @@ test("Parent can print a reversed receipt and message an assigned teacher", asyn
   await composer.fill("Parent portal CI message");
   await page.locator("form").last().getByRole("button").click();
   await expect(page.getByText("Parent portal CI message")).toBeVisible({ timeout: 20_000 });
+
+  await page.getByRole("button", { name: "Notifications", exact: true }).click();
+  const markReadButtons = page.getByRole("button", { name: "Mark read" });
+  const unreadBefore = await markReadButtons.count();
+  expect(unreadBefore).toBeGreaterThan(0);
+  await markReadButtons.first().click();
+  await expect(markReadButtons).toHaveCount(unreadBefore - 1);
 });
 
 test("Revoking a school parent-child link removes access to child records and notifications", async ({ page }, testInfo) => {
