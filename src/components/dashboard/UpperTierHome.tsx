@@ -161,7 +161,7 @@ const UpperTierHome: React.FC = () => {
   const planProgress = studyPlans.length ? Math.round((completedPlans / studyPlans.length) * 100) : 0;
   const resumeItems = topics.slice(0, 3).map((topic) => ({
     label: topic.topic,
-    subject: topic.subject,
+    subject: topic.subject || "Subject not recorded",
     progress: Math.max(0, Math.min(100, Number(topic.accuracy_percentage) || 0)),
     href: "/academic/topics",
   }));

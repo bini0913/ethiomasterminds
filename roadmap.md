@@ -4,6 +4,12 @@
 - [x] Update shared button, card, and input primitives.
 - [x] Verify before/after screens and grade mapping.
 
+# Screen-only completion and reliability
+- [ ] Complete local exercise interactions, structured authoring, validation, and mathematical reading.
+- [ ] Add contextual lesson help through the existing tutor without changing connected services.
+- [ ] Fix confirmed frontend safety issues and inspect portal navigation; preserve current role gates.
+- [ ] Run focused regression checks and device-level frontend QA; document any access-dependent verification limits.
+
 # Learn interactive frontend upgrade
 - [ ] Improve winding road, topic navigation, lesson previews, and textbook guidebook across devices.
 - [ ] Improve lesson selection, hints, feedback, exit/resume, and completion interactions using existing operations only.

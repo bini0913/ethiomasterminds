@@ -76,6 +76,8 @@
   "dependencies": {
     "@capacitor/android": "^8.5.2",
     "@capacitor/core": "^8.5.2",
+    "@capacitor/local-notifications": "^8.0.0",
+    "@capacitor/push-notifications": "^8.0.0",
     "@hookform/resolvers": "^3.9.0",
     "@lovable.dev/cloud-auth-js": "^1.0.0",
     "@radix-ui/react-accordion": "^1.2.0",
@@ -114,6 +116,8 @@
     "embla-carousel-react": "^8.3.0",
     "framer-motion": "^12.11.4",
     "input-otp": "^1.2.4",
+    "katex": "^0.19.1",
+    "livekit-client": "^2.15.6",
     "lovable-tagger": "^1.1.13",
     "lucide-react": "^0.462.0",
     "next-themes": "^0.3.0",
@@ -130,16 +134,14 @@
     "tailwind-merge": "^2.5.2",
     "tailwindcss-animate": "^1.0.7",
     "vaul": "^0.9.3",
-    "zod": "^3.23.8",
-    "@capacitor/push-notifications": "^8.0.0",
-    "@capacitor/local-notifications": "^8.0.0",
-    "livekit-client": "^2.15.6"
+    "zod": "^3.23.8"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.5.2",
     "@electron/packager": "^18.4.4",
     "@eslint/js": "^9.9.0",
     "@tailwindcss/typography": "^0.5.15",
+    "@types/katex": "^0.16.8",
     "@types/node": "^22.5.5",
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",

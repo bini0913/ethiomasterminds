@@ -15,6 +15,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { getAcademicProfile, resolveAcademicGrade } from '@/lib/academicProfile';
 import ReportAIResponseButton from '@/components/ai/ReportAIResponseButton';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -43,9 +44,13 @@ const starterPrompts = [
 
 const AITutor: React.FC = () => {
   const { user } = useUser();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const lessonContext = location.state as { learnPrompt?: string; learnReturnPath?: string } | null;
+  const lessonReturnPath = lessonContext?.learnReturnPath?.startsWith('/learn/lesson/') ? lessonContext.learnReturnPath : null;
   const upperStudent = getUserTier(user?.grade) === 'upper';
   const [messages, setMessages] = useState<Message[]>([]);
-  const [input, setInput] = useState('');
+  const [input, setInput] = useState(typeof lessonContext?.learnPrompt === 'string' ? lessonContext.learnPrompt.slice(0, 4000) : '');
   const [isLoading, setIsLoading] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [conversations, setConversations] = useState<Conversation[]>([]);

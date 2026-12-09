@@ -10,6 +10,7 @@ import { db } from "@/integrations/untypedClient";
 import { getUserTier } from "@/lib/getUserTier";
 import { getAcademicProfile, resolveAcademicGrade } from "@/lib/academicProfile";
 import LessonReadingBlock from "@/components/learn/LessonReadingBlock";
+import LearnLessonHelp from "@/components/learn/LearnLessonHelp";
 import { isLearnSoundOn, playLearnSound, setLearnSoundOn } from "@/lib/learnSound";
 
 type Lesson = { id: string; topic_id: string; title: string; sequence_number: number; learning_objectives: string[]; estimated_minutes: number | null; content: Record<string, any>; source_reference: string; version: number };
@@ -235,6 +236,22 @@ export default function LearnLessonPage() {
     try{
       if(blocks.length===1) await saveProgress(0,false);
       await saveProgress(blocks.length-1,true);
+      // XP is claimed through a server-verified, idempotent RPC. The server
+      // checks current publication and saved completion; the browser supplies no XP amount.
+      try {
+        const { data: rewardData, error: rewardError } = await (db as any).rpc("learn_claim_lesson_xp", {
+          p_lesson_id: lesson.id,
+        });
+        if (rewardError) {
+          console.warn("Learn lesson XP claim failed:", rewardError);
+        } else if (Number(rewardData?.xp_awarded) > 0) {
+          toast.success(`You earned ${Number(rewardData.xp_awarded)} XP!`);
+        }
+      } catch (rewardError) {
+        // A reward service issue must never undo a successfully saved lesson.
+        console.warn("Learn lesson XP claim failed:", rewardError);
+      }
+
       if (!wasAlreadyCompleted && user?.id) {
         try {
           const { error: streakError } = await (db as any).rpc("update_user_streak", { p_user_id: user.id });
@@ -243,8 +260,8 @@ export default function LearnLessonPage() {
           // Lesson completion is already saved; a secondary streak failure must not undo it.
           console.warn("Learn completion streak update failed:", streakError);
         }
-        setWasAlreadyCompleted(true);
       }
+      setWasAlreadyCompleted(true);
       setDone(true);
       playLearnSound("complete");
     }catch{toast.error("Could not save lesson completion.");}finally{busyRef.current = false;setSaving(false);}
@@ -350,6 +367,7 @@ export default function LearnLessonPage() {
         <motion.div className="h-full rounded-full bg-primary" animate={{width:`${progress}%`}} transition={reduceMotion?{duration:0}:{type:"spring",stiffness:120,damping:20}}/>
       </div>
       <span className="w-10 text-right text-xs font-bold tabular-nums text-muted-foreground">{step+1}/{visible.length||1}</span>
+      <LearnLessonHelp lessonTitle={lesson.title} topic={topicTitle} text={String(active?.block.prompt || active?.block.text || active?.block.body || "")} hint={!challengeMode ? active?.block.hint : undefined} explanation={result?.explanation} returnPath={`/learn/lesson/${lesson.id}`} challenge={challengeMode} />
       <Button variant="ghost" size="icon" aria-pressed={soundOn} aria-label={soundOn?"Turn sound off":"Turn sound on"} title={soundOn?"Sound on":"Sound off"} onClick={()=>{const next=!soundOn;setSoundOn(next);setLearnSoundOn(next);}}>{soundOn?<Volume2 />:<VolumeX />}</Button>
     </header>
     <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold text-muted-foreground">{challengeMode?<><span className="inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-1 font-extrabold uppercase tracking-wide text-accent-foreground"><Swords className="h-3.5 w-3.5"/>Boss Challenge</span><span>{topicTitle}</span></>:<span>{`${unitTitle?unitTitle+" · ":""}${lesson.title}`}</span>}</div>

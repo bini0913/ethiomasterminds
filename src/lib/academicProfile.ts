@@ -28,8 +28,8 @@ export function resolveAcademicGrade(
   return normalizeGrade(userGrade ?? academicGrade, fallback);
 }
 
-export function normalizeSubject(value: string) {
-  const key = value.trim().toLowerCase();
+export function normalizeSubject(value: string | null | undefined) {
+  const key = (value ?? "").trim().toLowerCase();
   const aliases: Record<string, string> = {
     mathematics: "math",
     maths: "math",
