@@ -44,6 +44,15 @@ function contentCard(page: Page, title: string) {
   return page.locator("div.rounded-xl.border.p-3").filter({ hasText: title }).first();
 }
 
+async function saveDraftAndRefresh(page: Page, title: string) {
+  await page.getByRole("button", { name: "Save draft", exact: true }).click();
+  await expect(page.getByText("Draft updated and a new version recorded.", { exact: true })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole("button", { name: "Save draft", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expectStudioReady(page);
+  await expect(contentCard(page, title)).toContainText("draft");
+}
+
 async function submitForReview(page: Page, title: string) {
   const card = contentCard(page, title);
   await expect(card).toBeVisible();
@@ -209,7 +218,7 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     await expect(rejectedDraft).toContainText("The source alignment is insufficient");
     await rejectedDraft.getByRole("button", { name: "Edit draft", exact: true }).click();
     await admin.page.getByLabel("Topic title").fill("Learn QA Resubmitted Topic");
-    await admin.page.getByRole("button", { name: "Save draft", exact: true }).click();
+    await saveDraftAndRefresh(admin.page, "Learn QA Resubmitted Topic");
     await submitForReview(admin.page, "Learn QA Resubmitted Topic");
     await reviewAsTeacher(reviewer.page, "Learn QA Resubmitted Topic");
     await publishAsAdmin(admin.page, "Topics", "Learn QA Resubmitted Topic");
@@ -250,7 +259,7 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     await expect(returnedDraft).toContainText("Please clarify the main explanation");
     await returnedDraft.getByRole("button", { name: "Edit draft", exact: true }).click();
     await author.page.getByLabel("Heading text").fill("Revised main idea");
-    await author.page.getByRole("button", { name: "Save draft", exact: true }).click();
+    await saveDraftAndRefresh(author.page, "Learn QA Lesson");
     await submitForReview(author.page, "Learn QA Lesson");
     await reviewAsTeacher(reviewer.page, "Learn QA Lesson");
     await publishAsAdmin(admin.page, "Lessons", "Learn QA Lesson");
@@ -275,7 +284,7 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     await admin.page.getByRole("button", { name: "Create draft version", exact: true }).click();
     await expect(admin.page.getByLabel("Lesson title")).toHaveValue("Learn QA Lesson");
     await admin.page.getByLabel("Lesson title").fill("Learn QA Lesson v2");
-    await admin.page.getByRole("button", { name: "Save draft", exact: true }).click();
+    await saveDraftAndRefresh(admin.page, "Learn QA Lesson v2");
     await submitForReview(admin.page, "Learn QA Lesson v2");
 
     const liveSnapshotDuringRevision = await student.client
