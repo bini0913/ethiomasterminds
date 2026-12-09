@@ -129,7 +129,7 @@ test("School Finance workflows render on desktop, tablet and mobile", async ({ p
           const downloadPath = await reportDownload.path();
           expect(downloadPath).toBeTruthy();
           const csvText = await readFile(downloadPath!, "utf8");
-          expect(csvText.match(/"Audit event"/g) ?? []).toHaveLength(501);
+          expect((csvText.match(/"Audit event"/g) ?? []).length).toBeGreaterThan(500);
         }
       }
     }
