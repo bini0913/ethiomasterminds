@@ -47,9 +47,9 @@ SELECT ok(
 );
 
 SELECT ok(
-  position('session_user = ''postgres'' AND tg_op = ''INSERT''' IN pg_get_functiondef('public.learn_validate_content_parent_scope()'::regprocedure)) > 0
-  AND position('v_curriculum_status IN (''draft'', ''published'')' IN pg_get_functiondef('public.learn_validate_content_parent_scope()'::regprocedure)) > 0
-  AND position('NEW.status = ''draft''' IN pg_get_functiondef('public.learn_validate_content_parent_scope()'::regprocedure)) > 0,
+  position('session_user = ''postgres'' and tg_op = ''insert''' IN lower(pg_get_functiondef('public.learn_validate_content_parent_scope()'::regprocedure))) > 0
+  AND position('v_curriculum_status in (''draft'', ''published'')' IN lower(pg_get_functiondef('public.learn_validate_content_parent_scope()'::regprocedure))) > 0
+  AND position('new.status = ''draft''' IN lower(pg_get_functiondef('public.learn_validate_content_parent_scope()'::regprocedure))) > 0,
   'trusted migrations may add only draft child content under a draft chain in a published curriculum'
 );
 
