@@ -297,6 +297,13 @@ test("HR publication unlocks parent visibility and Finance payment lifecycle sta
   expect(receipts).toHaveLength(2);
   expect(receipts?.every((receipt) => Boolean(receipt.receipt_number))).toBe(true);
 
+  const { data: hrPaymentRecords, error: hrPaymentReadError } = await hrDirector
+    .from("school_fee_payments")
+    .select("id,amount,receipt_number,status")
+    .eq("invoice_id", invoice!.id);
+  expect(hrPaymentReadError, "HR Director retains read-only payment and receipt visibility").toBeNull();
+  expect(hrPaymentRecords).toHaveLength(2);
+
   const { data: parentReceipts, error: parentReceiptError } = await parent
     .from("school_fee_payments")
     .select("id,invoice_id,amount,receipt_number,status")
