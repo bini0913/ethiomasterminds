@@ -365,7 +365,8 @@ test("HR publication unlocks parent visibility and Finance payment lifecycle sta
 });
 
 
-test("Parent B cannot read Parent A published invoice or payment receipts", async (_fixtures, testInfo) => {
+test("Parent B cannot read Parent A published invoice or payment receipts", async ({ page }, testInfo) => {
+  void page;
   test.skip(testInfo.project.name === "mobile-chromium", "This parent-isolation assertion depends on the desktop invoice lifecycle publication fixture.");
   const finance = await signIn("ci-finance@masterminds.test");
   const parentA = await signIn("ci-parent@masterminds.test");
