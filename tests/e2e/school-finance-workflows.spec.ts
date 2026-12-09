@@ -182,7 +182,9 @@ test("Finance can read its school ledger but School Manager cannot perform Finan
   expect(managerPaymentError?.message).toMatch(/School Finance permission required/i);
 });
 
-test("Invoice generation is idempotent, unpublished reminders are blocked, and Manager resolves follow-ups", async () => {
+test("Invoice generation is idempotent, unpublished reminders are blocked, and Manager resolves follow-ups", async ({ page }, testInfo) => {
+  void page;
+  test.skip(testInfo.project.name === "mobile-chromium", "This test mutates the shared CI follow-up fixture; run it once in the desktop project.");
   const finance = await signIn("ci-finance@masterminds.test");
   const manager = await signIn("ci-manager@masterminds.test");
   const { data: invoice, error: invoiceError } = await finance
