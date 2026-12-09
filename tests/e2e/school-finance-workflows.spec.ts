@@ -116,6 +116,11 @@ test("School Finance workflows render on desktop, tablet and mobile", async ({ p
         await expect(page.getByLabel("Report grade")).toBeVisible();
         await expect(page.getByLabel("Report section")).toBeVisible();
         await expect(page.getByRole("button", { name: "Export CSV" })).toBeVisible();
+        if (viewport.name === "desktop") {
+          await page.getByRole("button", { name: "Generate full report" }).click();
+          await expect(page.getByText(/Full report loaded across \\d+ invoices and \\d+ payments\\./)).toBeVisible({ timeout: 30_000 });
+          await expect(page.getByRole("button", { name: "Export CSV" })).toBeEnabled();
+        }
       }
     }
   }
@@ -162,6 +167,83 @@ test("Finance can read its school ledger but School Manager cannot perform Finan
 
   expect(managerPaymentError, "School Manager must not record Finance transactions").not.toBeNull();
   expect(managerPaymentError?.message).toMatch(/School Finance permission required/i);
+});
+
+test("Finance invoice generation is idempotent, reminders reach linked parents, and Manager resolves follow-ups", async () => {
+  const finance = await signIn("ci-finance@masterminds.test");
+  const manager = await signIn("ci-manager@masterminds.test");
+  const parent = await signIn("ci-parent@masterminds.test");
+
+  const { data: invoice, error: invoiceError } = await finance
+    .from("school_student_invoices")
+    .select("id,fee_structure_id,balance")
+    .eq("school_id", schoolId)
+    .eq("invoice_number", invoiceNumber)
+    .single();
+  expect(invoiceError).toBeNull();
+  expect(invoice).toBeTruthy();
+  expect(Number(invoice?.balance)).toBeGreaterThan(0);
+
+  const { data: generatedCount, error: generationError } = await finance.rpc("school_generate_student_invoices", {
+    p_fee_structure_id: invoice!.fee_structure_id,
+    p_section_id: null,
+  });
+  expect(generationError, "Re-running invoice generation must be idempotent").toBeNull();
+  expect(generatedCount).toBe(0);
+
+  const { data: reminderCount, error: reminderError } = await finance.rpc("school_send_fee_reminder", {
+    p_invoice_id: invoice!.id,
+    p_message: "CI reminder delivery verification",
+  });
+  expect(reminderError).toBeNull();
+  expect(reminderCount).toBeGreaterThan(0);
+
+  const { data: reminderNotices, error: noticeError } = await parent
+    .from("school_parent_notifications")
+    .select("id,title,message")
+    .eq("school_id", schoolId)
+    .eq("title", "School fee payment reminder")
+    .ilike("message", "%CI reminder delivery verification%");
+  expect(noticeError).toBeNull();
+  expect(reminderNotices?.length).toBeGreaterThan(0);
+
+  const { data: followupId, error: followupError } = await finance.rpc("school_report_unpaid_invoice_to_admin", {
+    p_invoice_id: invoice!.id,
+    p_note: "CI verify manager review and resolution workflow",
+  });
+  expect(followupError).toBeNull();
+  expect(followupId).toBeTruthy();
+
+  const { data: managerFollowup, error: managerReadError } = await manager
+    .from("school_finance_followups")
+    .select("id,status")
+    .eq("id", followupId)
+    .single();
+  expect(managerReadError).toBeNull();
+  expect(managerFollowup?.status).toBe("pending");
+
+  const { data: resolved, error: resolutionError } = await manager.rpc("school_resolve_finance_followup", {
+    p_followup_id: followupId,
+    p_note: "CI Manager reviewed the unpaid account.",
+  });
+  expect(resolutionError).toBeNull();
+  expect(resolved).toBe(true);
+
+  const { data: resolvedFollowup, error: resolvedReadError } = await manager
+    .from("school_finance_followups")
+    .select("status,resolution_note")
+    .eq("id", followupId)
+    .single();
+  expect(resolvedReadError).toBeNull();
+  expect(resolvedFollowup?.status).toBe("resolved");
+  expect(resolvedFollowup?.resolution_note).toBe("CI Manager reviewed the unpaid account.");
+
+  const { error: financeResolveDenied } = await finance.rpc("school_resolve_finance_followup", {
+    p_followup_id: followupId,
+    p_note: "Finance must not resolve its own escalation",
+  });
+  expect(financeResolveDenied).not.toBeNull();
+  expect(financeResolveDenied?.message).toMatch(/School Admin or Manager permission required/i);
 });
 
 test("Parent cannot see a school invoice before HR publication", async ({ page }, testInfo) => {
@@ -217,6 +299,12 @@ test("HR publication unlocks parent visibility and Finance payment lifecycle sta
   });
   expect(hrPaymentDenied, "HR Director must not record payments").not.toBeNull();
   expect(hrPaymentDenied?.message).toMatch(/School Finance permission required/i);
+
+  const { error: financePublishDenied } = await finance.rpc("school_hr_publish_student_invoice", {
+    p_invoice_id: invoice!.id,
+  });
+  expect(financePublishDenied, "Finance must not publish its own invoices").not.toBeNull();
+  expect(financePublishDenied?.message).toMatch(/active HR Director appointment/i);
 
   const { data: publication, error: publicationError } = await hrDirector.rpc(
     "school_hr_publish_student_invoice",
