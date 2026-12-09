@@ -44,6 +44,15 @@ function contentCard(page: Page, title: string) {
   return page.locator("div.rounded-xl.border.p-3").filter({ hasText: title }).first();
 }
 
+async function saveDraftAndRefresh(page: Page, title: string) {
+  await page.getByRole("button", { name: "Save draft", exact: true }).click();
+  await expect(page.getByText("Draft updated and a new version recorded.", { exact: true })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole("button", { name: "Save draft", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expectStudioReady(page);
+  await expect(contentCard(page, title)).toContainText("draft");
+}
+
 async function submitForReview(page: Page, title: string) {
   const card = contentCard(page, title);
   await expect(card).toBeVisible();
@@ -209,7 +218,7 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     await expect(rejectedDraft).toContainText("The source alignment is insufficient");
     await rejectedDraft.getByRole("button", { name: "Edit draft", exact: true }).click();
     await admin.page.getByLabel("Topic title").fill("Learn QA Resubmitted Topic");
-    await admin.page.getByRole("button", { name: "Save draft", exact: true }).click();
+    await saveDraftAndRefresh(admin.page, "Learn QA Resubmitted Topic");
     await submitForReview(admin.page, "Learn QA Resubmitted Topic");
     await reviewAsTeacher(reviewer.page, "Learn QA Resubmitted Topic");
     await publishAsAdmin(admin.page, "Topics", "Learn QA Resubmitted Topic");
@@ -250,7 +259,7 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     await expect(returnedDraft).toContainText("Please clarify the main explanation");
     await returnedDraft.getByRole("button", { name: "Edit draft", exact: true }).click();
     await author.page.getByLabel("Heading text").fill("Revised main idea");
-    await author.page.getByRole("button", { name: "Save draft", exact: true }).click();
+    await saveDraftAndRefresh(author.page, "Learn QA Lesson");
     await submitForReview(author.page, "Learn QA Lesson");
     await reviewAsTeacher(reviewer.page, "Learn QA Lesson");
     await publishAsAdmin(admin.page, "Lessons", "Learn QA Lesson");
@@ -275,7 +284,7 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     await admin.page.getByRole("button", { name: "Create draft version", exact: true }).click();
     await expect(admin.page.getByLabel("Lesson title")).toHaveValue("Learn QA Lesson");
     await admin.page.getByLabel("Lesson title").fill("Learn QA Lesson v2");
-    await admin.page.getByRole("button", { name: "Save draft", exact: true }).click();
+    await saveDraftAndRefresh(admin.page, "Learn QA Lesson v2");
     await submitForReview(admin.page, "Learn QA Lesson v2");
 
     const liveSnapshotDuringRevision = await student.client
@@ -392,10 +401,39 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     await student.page.getByRole("button", { name: "Back to learning road", exact: true }).click();
     await expect(student.page.getByRole("heading", { name: "Learn QA Unit", exact: true })).toBeVisible();
 
-    // The challenge becomes available only after every lesson in this topic is complete.
+    // The challenge becomes available only after every published lesson in this topic is complete.
+    const challengeTopic = await student.client.from("learn_published_topics")
+      .select("id").eq("title", "Learn QA Topic").single();
+    expect(challengeTopic.error).toBeNull();
+    const challengeLessonRows = await student.client.from("learn_published_lessons")
+      .select("id,title,version,content").eq("topic_id", challengeTopic.data!.id);
+    expect(challengeLessonRows.error).toBeNull();
+    const challengeAccess = await student.client.rpc("learn_assert_topic_challenge_access", {
+      p_topic_id: challengeTopic.data!.id,
+    });
+    console.log("LEARN_CHALLENGE_PREFLIGHT", JSON.stringify({
+      topicId: challengeTopic.data!.id,
+      lessons: (challengeLessonRows.data ?? []).map((row) => {
+        const content = row.content as { blocks?: unknown[] } | null;
+        const questionBlocks = Array.isArray(content?.blocks)
+          ? content.blocks.filter((block) =>
+              typeof block === "object" && block !== null && "type" in block && block.type === "question"
+            ).length
+          : 0;
+        return { id: row.id, title: row.title, version: row.version, questionBlocks };
+      }),
+      accessError: challengeAccess.error?.message ?? null,
+    }));
+    expect(challengeAccess.error, "The student must satisfy the server-side topic prerequisite before entering the challenge").toBeNull();
+
     await student.page.getByRole("button", { name: /Topic challenge — Ready to learn/ }).click();
     await student.page.getByRole("button", { name: "Start challenge", exact: true }).click();
     await expect(student.page.locator(".learn-boss-intro")).toHaveCount(0);
+    await expect(student.page.getByText("Loading lesson…", { exact: true })).toHaveCount(0, { timeout: 15_000 });
+    console.log("LEARN_CHALLENGE_PLAYER_STATE", JSON.stringify({
+      url: student.page.url(),
+      body: (await student.page.locator("body").innerText()).slice(0, 1600),
+    }));
     await expect(student.page.getByRole("heading", { name: "Which answer is correct?" })).toBeVisible({ timeout: 15_000 });
     await student.page.getByRole("radio", { name: /Correct answer/ }).click();
     await student.page.getByRole("button", { name: "Check", exact: true }).click();
