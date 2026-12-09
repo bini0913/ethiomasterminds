@@ -578,7 +578,7 @@ test("Finance cannot read invoices belonging to another school", async () => {
 });
 
 
-test("An unpaid school invoice does not block student access to Learn", async ({ page }) => {
+test("Outstanding school fees never gate student Learn access", async ({ page }) => {
   const finance = await signIn("ci-finance@masterminds.test");
   const { data: invoice, error } = await finance
     .from("school_student_invoices")
