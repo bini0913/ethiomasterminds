@@ -29,8 +29,8 @@ async function signIn(email: string) {
   return client;
 }
 
-async function authenticatePage(page: Page) {
-  const client = await signIn("ci-finance@masterminds.test");
+async function authenticatePage(page: Page, email = "ci-finance@masterminds.test") {
+  const client = await signIn(email);
   const { data } = await client.auth.getSession();
   const session = data.session;
   if (!session) throw new Error("CI School Finance session was not created.");
@@ -169,7 +169,7 @@ test("Finance can read its school ledger but School Manager cannot perform Finan
   expect(managerPaymentError?.message).toMatch(/School Finance permission required/i);
 });
 
-test("Finance invoice generation is idempotent, reminders reach linked parents, and Manager resolves follow-ups", async () => {
+test("Invoice generation is idempotent, unpublished reminders are blocked, and Manager resolves follow-ups", async () => {
   const finance = await signIn("ci-finance@masterminds.test");
   const manager = await signIn("ci-manager@masterminds.test");
   const { data: invoice, error: invoiceError } = await finance
@@ -467,6 +467,44 @@ test("HR publication unlocks parent visibility and Finance payment lifecycle sta
   expect(duplicateReversalError?.message).toMatch(/confirmed payment/i);
 });
 
+test("Concurrent payments cannot over-collect an invoice", async () => {
+  const finance = await signIn("ci-finance@masterminds.test");
+  const { data: invoice, error: invoiceError } = await finance
+    .from("school_student_invoices")
+    .select("id,balance")
+    .eq("school_id", schoolId)
+    .eq("invoice_number", invoiceNumber)
+    .single();
+  expect(invoiceError).toBeNull();
+  expect(Number(invoice?.balance)).toBe(400);
+
+  const attempts = await Promise.all([
+    finance.rpc("school_record_fee_payment", {
+      p_invoice_id: invoice!.id,
+      p_amount: 300,
+      p_payment_method: "cash",
+      p_reference: "CI concurrent payment A",
+    }),
+    finance.rpc("school_record_fee_payment", {
+      p_invoice_id: invoice!.id,
+      p_amount: 300,
+      p_payment_method: "bank_transfer",
+      p_reference: "CI concurrent payment B",
+    }),
+  ]);
+  expect(attempts.filter((attempt) => !attempt.error)).toHaveLength(1);
+  expect(attempts.filter((attempt) => attempt.error)).toHaveLength(1);
+
+  const { data: afterConcurrent, error: concurrentReadError } = await finance
+    .from("school_student_invoices")
+    .select("paid_amount,balance,status")
+    .eq("id", invoice!.id)
+    .single();
+  expect(concurrentReadError).toBeNull();
+  expect(Number(afterConcurrent?.paid_amount)).toBe(900);
+  expect(Number(afterConcurrent?.balance)).toBe(100);
+  expect(afterConcurrent?.status).toBe("partial");
+});
 
 test("Parent B cannot read Parent A published invoice or payment receipts", async ({ page }, testInfo) => {
   void page;
@@ -514,4 +552,28 @@ test("Finance cannot read invoices belonging to another school", async () => {
     .eq("school_id", otherSchoolId);
   expect(error).toBeNull();
   expect(data ?? []).toHaveLength(0);
+  const { data: payments, error: paymentError } = await finance
+    .from("school_fee_payments")
+    .select("id,school_id,receipt_number")
+    .eq("school_id", otherSchoolId);
+  expect(paymentError).toBeNull();
+  expect(payments ?? []).toHaveLength(0);
+});
+
+
+test("An unpaid school invoice does not block student access to Learn", async ({ page }) => {
+  const finance = await signIn("ci-finance@masterminds.test");
+  const { data: invoice, error } = await finance
+    .from("school_student_invoices")
+    .select("balance")
+    .eq("school_id", schoolId)
+    .eq("invoice_number", invoiceNumber)
+    .single();
+  expect(error).toBeNull();
+  expect(Number(invoice?.balance)).toBeGreaterThan(0);
+
+  await authenticatePage(page, "ci-student@masterminds.test");
+  await page.goto("/learn", { waitUntil: "domcontentloaded" });
+  await expect(page).not.toHaveURL(/(?:billing|finance|payment)/i);
+  await expect(page.locator("body")).not.toContainText(/payment required|pay (?:your )?school fees to continue|access blocked due to unpaid fees/i);
 });
