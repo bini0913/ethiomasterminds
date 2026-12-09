@@ -42,7 +42,7 @@ begin
       ('00000000-0000-4000-8000-000000000005'::uuid, 'ci-finance@masterminds.test', 'ci_finance', 'CI Finance', 25, null, null, 'finance'::public.app_role),
       ('00000000-0000-4000-8000-000000000006'::uuid, 'ci-parent@masterminds.test', 'ci_parent', 'CI Parent', 35, null, null, 'parent'::public.app_role),
       ('00000000-0000-4000-8000-000000000017'::uuid, 'ci-parent-b@masterminds.test', 'ci_parent_b', 'CI Parent B', 35, null, null, 'parent'::public.app_role),
-      ('00000000-0000-4000-8000-000000000018'::uuid, 'ci-other-school-student@masterminds.test', 'ci_other_school_student', 'CI Other School Student', 16, '9', null, 'student'::public.app_role),
+      ('00000000-0000-4000-8000-000000000018'::uuid, 'ci-other-school-student@masterminds.test', 'ci_other_school_student', 'CI Other School Student', 16, '9', 'guardian-ci@masterminds.test', 'student'::public.app_role),
       ('00000000-0000-4000-8000-000000000007'::uuid, 'ci-super-admin@masterminds.test', 'ci_super_admin', 'CI Super Admin', 30, null, null, 'super_admin'::public.app_role),
       ('00000000-0000-4000-8000-000000000008'::uuid, 'ci-extreme-admin@masterminds.test', 'ci_extreme_admin', 'CI Extreme Admin', 30, null, null, 'extreme_admin'::public.app_role),
       ('00000000-0000-4000-8000-000000000009'::uuid, 'ci-academic-director@masterminds.test', 'ci_academic_director', 'CI Academic Director', 30, null, null, 'teacher'::public.app_role),
