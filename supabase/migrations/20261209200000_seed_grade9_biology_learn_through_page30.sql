@@ -201,6 +201,6 @@ BEGIN
     ON CONFLICT (id) DO NOTHING;
   END LOOP;
 END;
-$;
+$$;
 
 COMMIT;
