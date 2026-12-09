@@ -264,6 +264,8 @@ export default function SchoolFinancePortal() {
         profileRows.push(...(batch.data ?? []));
       }
 
+      if (requestId !== reportRequestIdRef.current || requestedSchoolId !== schoolId) return;
+
       setReportInvoiceRows(allInvoices);
       setReportPaymentRows(allPayments);
       setInvoiceLookup(Object.fromEntries(allInvoices.map((invoice: any) => [invoice.id, invoice])));
