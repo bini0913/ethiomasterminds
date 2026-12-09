@@ -30,8 +30,8 @@ The portal must use the active school membership and existing Supabase schema/RP
 
 3. **Invoice register and reminders**
    - Finance can inspect invoice amount, paid amount, balance, due date, status and student.
-   - Finance can send a reminder to active parent links for an invoice with a positive balance.
-   - Reminder RPC rejects a paid invoice and rejects an invoice with no active linked parent.
+   - Finance can send a reminder only after HR publication, and only to currently active parent memberships with active links.
+   - Reminder RPC rejects unpublished or paid invoices and rejects invoices with no active linked parent account.
 
 4. **Payment ledger and receipts**
    - Finance records a positive payment no greater than the invoice balance.
