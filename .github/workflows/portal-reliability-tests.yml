@@ -29,8 +29,8 @@ on:
       - ".github/workflows/portal-reliability-tests.yml"
 
 concurrency:
-  group: portal-reliability-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: local-supabase-ci-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
