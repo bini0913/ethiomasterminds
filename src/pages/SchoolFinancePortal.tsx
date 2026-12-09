@@ -276,7 +276,7 @@ export default function SchoolFinancePortal() {
       setFollowups(allFollowups);
       setAuditEvents(allAuditEvents);
       setReportLoaded(true);
-      toast.success(`Full report loaded across ${allInvoices.length.toLocaleString()} invoices and ${allPayments.length.toLocaleString()} payments.`);
+      toast.success(`Full report loaded across ${allInvoices.length.toLocaleString()} invoices and ${allPayments.length.toLocaleString()} payments and ${allAuditEvents.length.toLocaleString()} audit events.`);
     } catch (error: unknown) {
       if (requestId === reportRequestIdRef.current) {
         toast.error(error instanceof Error ? error.message : "The full school finance report could not be loaded.");
@@ -611,7 +611,7 @@ export default function SchoolFinancePortal() {
           <SchoolField label="Grade"><select aria-label="Report grade" className={schoolSelectClass} value={reportGradeFilter} onChange={(event) => setReportGradeFilter(event.target.value)}><option value="all">All grades</option>{[...new Set(members.filter((member) => member.school_role === "student").map((member) => member.grade_label).filter(Boolean))].sort().map((grade) => <option key={grade} value={grade}>{grade}</option>)}</select></SchoolField>
           <SchoolField label="Section"><select aria-label="Report section" className={schoolSelectClass} value={reportSectionFilter} onChange={(event) => setReportSectionFilter(event.target.value)}><option value="all">All sections</option>{sections.filter((section) => reportGradeFilter === "all" || section.grade_label === reportGradeFilter).map((section) => <option key={section.id} value={section.id}>{section.grade_label} {section.section_name}</option>)}</select></SchoolField>
         </div>
-        <p className="mt-3 text-xs text-slate-500">{reportLoaded ? `Full report loaded across ${reportInvoiceRows.length.toLocaleString()} invoices and ${reportPaymentRows.length.toLocaleString()} payments. Filters apply to the complete school data set, not just the visible ledger pages.` : "Generate the full report to load every school invoice, payment, follow-up and audit event. The report is separate from the recent-page ledger view."}</p>
+        <p className="mt-3 text-xs text-slate-500">{reportLoaded ? `Full report loaded across ${reportInvoiceRows.length.toLocaleString()} invoices and ${reportPaymentRows.length.toLocaleString()} payments and ${auditEvents.length.toLocaleString()} audit events. Filters apply to the complete school data set, not just the visible ledger pages.` : "Generate the full report to load every school invoice, payment, follow-up and audit event. The report is separate from the recent-page ledger view."}</p>
       </SchoolPanel>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <SchoolMetric label="Invoices in report" value={reportLoaded ? reportInvoices.length : "—"} detail={reportLoaded ? "All matching invoices" : "Generate report first"} icon={Receipt} />
