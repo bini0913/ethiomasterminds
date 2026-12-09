@@ -172,8 +172,6 @@ test("Finance can read its school ledger but School Manager cannot perform Finan
 test("Finance invoice generation is idempotent, reminders reach linked parents, and Manager resolves follow-ups", async () => {
   const finance = await signIn("ci-finance@masterminds.test");
   const manager = await signIn("ci-manager@masterminds.test");
-  const parent = await signIn("ci-parent@masterminds.test");
-
   const { data: invoice, error: invoiceError } = await finance
     .from("school_student_invoices")
     .select("id,fee_structure_id,balance")
@@ -191,21 +189,12 @@ test("Finance invoice generation is idempotent, reminders reach linked parents, 
   expect(generationError, "Re-running invoice generation must be idempotent").toBeNull();
   expect(generatedCount).toBe(0);
 
-  const { data: reminderCount, error: reminderError } = await finance.rpc("school_send_fee_reminder", {
+  const { error: prematureReminderError } = await finance.rpc("school_send_fee_reminder", {
     p_invoice_id: invoice!.id,
-    p_message: "CI reminder delivery verification",
+    p_message: "CI pre-publication reminder must be rejected",
   });
-  expect(reminderError).toBeNull();
-  expect(reminderCount).toBeGreaterThan(0);
-
-  const { data: reminderNotices, error: noticeError } = await parent
-    .from("school_parent_notifications")
-    .select("id,title,message")
-    .eq("school_id", schoolId)
-    .eq("title", "School fee payment reminder")
-    .ilike("message", "%CI reminder delivery verification%");
-  expect(noticeError).toBeNull();
-  expect(reminderNotices?.length).toBeGreaterThan(0);
+  expect(prematureReminderError, "An unpublished invoice must not be disclosed through a parent reminder").not.toBeNull();
+  expect(prematureReminderError?.message).toMatch(/published before parent reminders/i);
 
   const { data: followupId, error: followupError } = await finance.rpc("school_report_unpaid_invoice_to_admin", {
     p_invoice_id: invoice!.id,
@@ -331,6 +320,32 @@ test("HR publication unlocks parent visibility and Finance payment lifecycle sta
     .ilike("message", "%" + invoiceNumber + "%");
   expect(publicationNoticeError).toBeNull();
   expect(publicationNotices?.length).toBeGreaterThan(0);
+
+  const { data: reminderCount, error: reminderError } = await finance.rpc("school_send_fee_reminder", {
+    p_invoice_id: invoice!.id,
+    p_message: "CI published invoice reminder",
+  });
+  expect(reminderError).toBeNull();
+  expect(reminderCount).toBe(1);
+
+  const { data: parentReminderNotices, error: parentReminderError } = await parent
+    .from("school_parent_notifications")
+    .select("id,title,message")
+    .eq("school_id", schoolId)
+    .eq("title", "School fee payment reminder")
+    .ilike("message", "%CI published invoice reminder%");
+  expect(parentReminderError).toBeNull();
+  expect(parentReminderNotices?.length).toBe(1);
+
+  const parentB = await signIn("ci-parent-b@masterminds.test");
+  const { data: unrelatedParentReminders, error: unrelatedReminderError } = await parentB
+    .from("school_parent_notifications")
+    .select("id")
+    .eq("school_id", schoolId)
+    .eq("title", "School fee payment reminder")
+    .ilike("message", "%CI published invoice reminder%");
+  expect(unrelatedReminderError).toBeNull();
+  expect(unrelatedParentReminders ?? []).toHaveLength(0);
 
   const { data: firstPaymentId, error: partialPaymentError } = await finance.rpc(
     "school_record_fee_payment",
