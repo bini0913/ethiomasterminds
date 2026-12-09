@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 
 const supabaseUrl = process.env.VITE_SUPABASE_URL;
@@ -125,6 +126,10 @@ test("School Finance workflows render on desktop, tablet and mobile", async ({ p
             page.getByRole("button", { name: "Export CSV" }).click(),
           ]);
           expect(reportDownload.suggestedFilename()).toMatch(/^school-finance-report-\d{4}-\d{2}-\d{2}\.csv$/);
+          const downloadPath = await reportDownload.path();
+          expect(downloadPath).toBeTruthy();
+          const csvText = await readFile(downloadPath!, "utf8");
+          expect(csvText.match(/"Audit event"/g) ?? []).toHaveLength(501);
         }
       }
     }
