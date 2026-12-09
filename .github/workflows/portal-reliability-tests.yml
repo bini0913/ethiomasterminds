@@ -281,6 +281,9 @@ jobs:
       - name: Seed isolated school and role fixtures
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/ci/portal_reliability_seed.sql
 
+      - name: Verify School Parent notification link scope
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/school_parent_portal_security.test.sql
+
       - name: Verify Learn lesson progression database integrity
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/learn_lesson_progression_integrity.test.sql
 
@@ -343,6 +346,13 @@ jobs:
           npm install --no-save --legacy-peer-deps @playwright/test
           npx playwright install chromium
           npx playwright test tests/e2e/school-finance-workflows.spec.ts --project=desktop-chromium --project=mobile-chromium
+
+      - name: Test School Parent responsive workflows and privacy
+        if: success()
+        run: |
+          npm install --no-save --legacy-peer-deps @playwright/test
+          npx playwright install chromium
+          npx playwright test tests/e2e/school-parent-workflows.spec.ts --project=desktop-chromium --workers=1
 
       - name: Diagnose Supabase Auth failure
         if: failure() && env.DB_URL != ''
