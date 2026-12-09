@@ -98,6 +98,9 @@ test("School Finance workflows render on desktop, tablet and mobile", async ({ p
         `${viewport.name}: ${workflow.label} should render its own Finance workspace`,
       ).toBeVisible({ timeout: 20_000 });
       if (workflow.label === "Invoices") {
+        const reminderInvoiceSelect = page.getByLabel("Published outstanding invoice");
+        await expect(reminderInvoiceSelect.locator("option")).toHaveCount(1);
+        await expect(page.getByText("Awaiting HR publication").first()).toBeVisible();
         const search = page.getByRole("textbox", { name: "Search invoices" });
         await expect(search).toBeVisible();
         await search.fill(invoiceNumber);
