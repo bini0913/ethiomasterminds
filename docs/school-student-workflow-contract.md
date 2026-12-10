@@ -54,7 +54,7 @@ School fees are handled by School Finance and parent-facing finance views. An un
 - Show only published announcements whose audience matches the student's school, grade, section or student audience.
 - Conversation lists and message reads must be participant-scoped by RLS. Students may start direct conversations only with teachers assigned to their active section or their School Manager, returned by a trusted RPC that validates the exact active student membership.
 - A student can send messages only as their own active membership and only to participants authorized by the conversation contract. A School Manager can reply only when explicitly included in that direct conversation.
-- Message reads, notifications and school changes must not reveal another student's conversations.
+- Message reads, incoming-message realtime updates, notifications and school changes must not reveal another student's conversations.
 
 ## Responsive and operational quality
 
