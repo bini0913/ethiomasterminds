@@ -43,6 +43,11 @@ export default function LearnLessonPage() {
   const busyRef = useRef(false);
   const feedbackRef = useRef<HTMLDivElement>(null);
   const [feedbackHeight, setFeedbackHeight] = useState(100);
+  const [step, setStep] = useState(0);
+  const [choices, setChoices] = useState<Record<string,string>>({});
+  const [done, setDone] = useState(false);
+  const [wasAlreadyCompleted, setWasAlreadyCompleted] = useState(false);
+  const [results, setResults] = useState<Record<string,{is_correct:boolean;correct_option:string;explanation:string}>>({});
   useEffect(() => {
     const tray = feedbackRef.current;
     if (!tray) return;
@@ -52,11 +57,6 @@ export default function LearnLessonPage() {
     observer.observe(tray);
     return () => observer.disconnect();
   }, [loading, done, challengeStarted, lessonStarted]);
-  const [step, setStep] = useState(0);
-  const [choices, setChoices] = useState<Record<string,string>>({});
-  const [done, setDone] = useState(false);
-  const [wasAlreadyCompleted, setWasAlreadyCompleted] = useState(false);
-  const [results, setResults] = useState<Record<string,{is_correct:boolean;correct_option:string;explanation:string}>>({});
   const routeKey = `${lessonId}:${challengeMode ? "challenge" : "lesson"}:${challengeTopicId}`;
   const previousRouteKey = useRef(routeKey);
   const loadGeneration = useRef(0);
