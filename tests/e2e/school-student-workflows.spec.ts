@@ -108,22 +108,36 @@ test("School Student Portal workspaces render on desktop, tablet and mobile", as
   expect(visibleReplyError).toBeNull();
   expect(visibleReply).toHaveLength(1);
 
-  const { data: teacherConversationId, error: teacherConversationError } = await studentClient.rpc("school_create_conversation", {
-    p_school_id: schoolId,
-    p_conversation_type: "direct",
-    p_student_membership_id: studentMembershipId,
-    p_participant_membership_ids: [studentMembershipId, "70000000-0000-4000-8000-000000000002"],
-    p_subject_name: null,
-  });
+  await page.getByLabel("Teacher or School Manager").selectOption("70000000-0000-4000-8000-000000000002");
+  await page.getByRole("button", { name: "Start conversation" }).click();
+  await expect(page.getByRole("button", { name: /CI Teacher/ })).toBeVisible();
+  await page.getByPlaceholder("Write a message…").fill("Teacher conversation switching test");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect(page.getByText("Teacher conversation switching test")).toBeVisible();
+  await expect(page.getByText("School Manager reply integration test")).toHaveCount(0);
+
+  const { data: teacherConversation, error: teacherConversationError } = await managerClient
+    .from("school_conversations")
+    .select("id")
+    .eq("school_id", schoolId)
+    .eq("student_membership_id", studentMembershipId)
+    .eq("subject_name", "CI Teacher · teacher")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .single();
   expect(teacherConversationError).toBeNull();
 
   const managerNonParticipantSend = await managerClient.from("school_messages").insert({
     school_id: schoolId,
-    conversation_id: teacherConversationId,
+    conversation_id: teacherConversation!.id,
     sender_membership_id: "70000000-0000-4000-8000-000000000004",
     body: "This manager is not a participant",
   });
   expect(managerNonParticipantSend.error).not.toBeNull();
+
+  await page.getByRole("button", { name: /CI Manager/ }).click();
+  await expect(page.getByText("School Manager reply integration test")).toBeVisible();
+  await expect(page.getByText("Teacher conversation switching test")).toHaveCount(0);
 
 
   expect(pageErrors, "Unexpected browser errors in School Student desktop/tablet/mobile workspaces").toEqual([]);
