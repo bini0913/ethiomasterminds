@@ -84,13 +84,14 @@ export function SchoolEmptyState({
 }
 
 export function SchoolPrimaryButton({
-  children, onClick, disabled, type = "button",
-}: { children: React.ReactNode; onClick?: () => void; disabled?: boolean; type?: "button" | "submit" }) {
+  children, onClick, disabled, type = "button", ariaLabel,
+}: { children: React.ReactNode; onClick?: () => void; disabled?: boolean; type?: "button" | "submit"; ariaLabel?: string }) {
   return (
     <button
       type={type}
       onClick={onClick}
       disabled={disabled}
+      aria-label={ariaLabel}
       className="inline-flex min-h-10 items-center justify-center rounded-md bg-blue-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
     >
       {children}
