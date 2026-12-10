@@ -42,6 +42,8 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -281,6 +283,9 @@ jobs:
       - name: Seed isolated school and role fixtures
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/ci/portal_reliability_seed.sql
 
+      - name: Verify School Parent notification link scope
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/school_parent_portal_security.test.sql
+
       - name: Verify Learn lesson progression database integrity
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/learn_lesson_progression_integrity.test.sql
 
@@ -314,20 +319,25 @@ jobs:
       - name: Detect Learn-related changes
         id: learn_changes
         if: github.event_name == 'pull_request'
+        continue-on-error: true
         shell: bash
         run: |
-          git fetch origin "${{ github.base_ref }}" --depth=1
-          changed_files="$(git diff --name-only FETCH_HEAD...HEAD)"
+          # Compare the PR's explicit base and head commits; avoid relying on FETCH_HEAD.
+          echo "changed=false" >> "$GITHUB_OUTPUT"
+          if ! changed_files="$(git diff --name-only "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}")"; then
+            echo "Base/head diff failed; running Learn tests defensively."
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if echo "$changed_files" | grep -Eq '^(src/pages/Learn[^/]*[.]tsx|src/components/learn/|src/components/upper-tier/|src/hooks/useLearn[^/]*[.]tsx?|src/lib/learn/|tests/e2e/learn-[^/]*[.]spec[.]ts|supabase/migrations/[^/]*(learn|learning)[^/]*[.]sql)'; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "changed=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Test Learn Content Studio lifecycle in isolation
         if: github.event_name != 'pull_request' || steps.learn_changes.outputs.changed == 'true'
         run: npx playwright test tests/e2e/learn-content-studio.spec.ts --project=desktop-chromium --workers=1
       - name: Test existing signed-in portals on desktop and mobile
+        if: always() && !cancelled()
         run: npx playwright test tests/e2e/signed-in-portals.spec.ts --project=desktop-chromium --project=mobile-chromium --workers=2
 
       - name: Test School Teacher responsive and identity-scoped workflows
@@ -338,69 +348,19 @@ jobs:
           npx playwright test tests/e2e/school-teacher-workflows.spec.ts --project=desktop-chromium --project=mobile-chromium
 
       - name: Test School Finance responsive workflows and role boundaries
+        id: school_finance_workflows
         if: always() && !cancelled()
         run: |
           npm install --no-save --legacy-peer-deps @playwright/test
           npx playwright install chromium
           npx playwright test tests/e2e/school-finance-workflows.spec.ts --project=desktop-chromium --project=mobile-chromium
 
-      - name: Diagnose Supabase Auth failure
-        if: failure() && env.DB_URL != ''
-        shell: bash
-        run: |
-          echo "=== Auth containers ==="
-          docker ps --format '{{.Names}} {{.Image}}' | grep -E 'auth|supabase' || true
-          AUTH_CONTAINER="$(docker ps --format '{{.Names}}' | grep -E 'supabase_auth|auth' | head -n 1 || true)"
-          if [ -n "$AUTH_CONTAINER" ]; then
-            docker logs "$AUTH_CONTAINER" --tail 250 2>&1 || true
-          fi
-          echo "=== Auth fixture records ==="
-          psql "$DB_URL" -v ON_ERROR_STOP=1 -c "select u.id,u.email,u.instance_id,u.aud,u.role,u.email_confirmed_at,i.provider,i.provider_id,i.identity_data from auth.users u left join auth.identities i on i.user_id=u.id where u.email like 'ci-%@masterminds.test' order by u.email;" || true
-
-      - name: Stop local Supabase
-        if: always()
-        shell: bash
-        run: |
-          if command -v supabase >/dev/null 2>&1; then
-            supabase stop --no-backup
-          else
-            echo "Supabase CLI was not installed in this job; nothing to stop."
-          fi
-
-      - name: Upload local Playwright failure traces
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: portal-reliability-playwright-failures
-          path: test-results/
-          if-no-files-found: ignore
-          retention-days: 3
-; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Test Learn Content Studio lifecycle in isolation
-        if: github.event_name != 'pull_request' || steps.learn_changes.outputs.changed == 'true'
-        run: npx playwright test tests/e2e/learn-content-studio.spec.ts --project=desktop-chromium --workers=1
-
-      - name: Test existing signed-in portals on desktop and mobile
-        run: npx playwright test tests/e2e/signed-in-portals.spec.ts --project=desktop-chromium --project=mobile-chromium --workers=2
-
-      - name: Test School Teacher responsive and identity-scoped workflows
-        if: always() && !cancelled()
+      - name: Test School Parent responsive workflows and privacy
+        if: always() && !cancelled() && steps.school_finance_workflows.outcome == 'success'
         run: |
           npm install --no-save --legacy-peer-deps @playwright/test
           npx playwright install chromium
-          npx playwright test tests/e2e/school-teacher-workflows.spec.ts --project=desktop-chromium --project=mobile-chromium
-
-      - name: Test School Finance responsive workflows and role boundaries
-        if: always() && !cancelled()
-        run: |
-          npm install --no-save --legacy-peer-deps @playwright/test
-          npx playwright install chromium
-          npx playwright test tests/e2e/school-finance-workflows.spec.ts --project=desktop-chromium --project=mobile-chromium
+          npx playwright test tests/e2e/school-parent-workflows.spec.ts --project=desktop-chromium --workers=1
 
       - name: Diagnose Supabase Auth failure
         if: failure() && env.DB_URL != ''
