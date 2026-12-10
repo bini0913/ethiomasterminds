@@ -394,7 +394,17 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
 
     // The challenge becomes available only after every lesson in this topic is complete.
     await student.page.getByRole("button", { name: /Topic challenge — Ready to learn/ }).click();
-    await student.page.getByRole("button", { name: "Start challenge", exact: true }).click();
+    const startChallenge = student.page.getByRole("button", { name: "Start challenge", exact: true });
+    console.log("LEARN_START_CONTROL_BEFORE", await startChallenge.evaluateAll((elements) => elements.map((element) => ({
+      tag: element.tagName,
+      href: element.getAttribute("href"),
+      role: element.getAttribute("role"),
+      disabled: (element as HTMLButtonElement).disabled,
+      rect: element.getBoundingClientRect().toJSON(),
+      outerHTML: element.outerHTML.slice(0, 1000),
+    }))));
+    await startChallenge.click();
+    console.log("LEARN_START_CONTROL_AFTER", { url: student.page.url(), storage: await student.page.evaluate(() => ({ ...sessionStorage })) });
     await expect(student.page.locator(".learn-boss-intro")).toHaveCount(0);
     try {
       await expect(student.page.getByRole("heading", { name: "Which answer is correct?" })).toBeVisible({ timeout: 15_000 });
