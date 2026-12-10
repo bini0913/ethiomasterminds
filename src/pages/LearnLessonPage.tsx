@@ -12,18 +12,16 @@ import { getAcademicProfile, resolveAcademicGrade } from "@/lib/academicProfile"
 import LessonReadingBlock from "@/components/learn/LessonReadingBlock";
 import LearnLessonHelp from "@/components/learn/LearnLessonHelp";
 import { isLearnSoundOn, playLearnSound, setLearnSoundOn } from "@/lib/learnSound";
-
 type Lesson = { id: string; topic_id: string; title: string; sequence_number: number; learning_objectives: string[]; estimated_minutes: number | null; content: Record<string, any>; source_reference: string; version: number };
 type Block = Record<string, any> & { type: string };
 type ChallengeQuestion = { block: Block; index: number; lessonId: string; sourceReference: string };
 type NextLesson = { id: string; title: string };
 const getBlocks = (content: Record<string, any>): Block[] => content.schemaVersion === 2 && Array.isArray(content.blocks) ? content.blocks : content.schemaVersion === 1 && typeof content.body === "string" ? [{ type: "markdown", body: content.body }] : [];
-
 export default function LearnLessonPage() {
   const { lessonId = "" } = useParams();
   const { user } = useUser();
   const navigate = useNavigate();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const challengeMode = params.get("mode") === "challenge";
   const challengeTopicId = params.get("topicId") || "";
   const reduceMotion = useReducedMotion();
@@ -35,8 +33,7 @@ export default function LearnLessonPage() {
   const [saving, setSaving] = useState(false);
   const [exitOpen, setExitOpen] = useState(false);
   const [hintOpen, setHintOpen] = useState(false);
-  const [challengeStartedLocally, setChallengeStartedLocally] = useState(false);
-  const challengeStarted = params.get("started") === "1" || challengeStartedLocally;
+  const challengeStarted = params.get("started") === "1";
   const [lessonStarted, setLessonStarted] = useState(false);
   const [soundOn, setSoundOn] = useState(isLearnSoundOn());
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -46,6 +43,11 @@ export default function LearnLessonPage() {
   const busyRef = useRef(false);
   const feedbackRef = useRef<HTMLDivElement>(null);
   const [feedbackHeight, setFeedbackHeight] = useState(100);
+  const [step, setStep] = useState(0);
+  const [choices, setChoices] = useState<Record<string,string>>({});
+  const [done, setDone] = useState(false);
+  const [wasAlreadyCompleted, setWasAlreadyCompleted] = useState(false);
+  const [results, setResults] = useState<Record<string,{is_correct:boolean;correct_option:string;explanation:string}>>({});
   useEffect(() => {
     const tray = feedbackRef.current;
     if (!tray) return;
@@ -54,12 +56,7 @@ export default function LearnLessonPage() {
     const observer = new ResizeObserver(update);
     observer.observe(tray);
     return () => observer.disconnect();
-  });
-  const [step, setStep] = useState(0);
-  const [choices, setChoices] = useState<Record<string,string>>({});
-  const [done, setDone] = useState(false);
-  const [wasAlreadyCompleted, setWasAlreadyCompleted] = useState(false);
-  const [results, setResults] = useState<Record<string,{is_correct:boolean;correct_option:string;explanation:string}>>({});
+  }, [loading, done, challengeStarted, lessonStarted]);
   const routeKey = `${lessonId}:${challengeMode ? "challenge" : "lesson"}:${challengeTopicId}`;
   const previousRouteKey = useRef(routeKey);
   const loadGeneration = useRef(0);
@@ -76,14 +73,12 @@ export default function LearnLessonPage() {
     setWasAlreadyCompleted(false);
     setHintOpen(false);
     setLessonStarted(false);
-    setChallengeStartedLocally(false);
   }, [routeKey]);
   const blocks = useMemo(() => lesson ? getBlocks(lesson.content) : [], [lesson]);
   const visible = useMemo(() => challengeTopicId
     ? challengeQuestions.map((question) => ({ ...question, key: `${question.lessonId}:${question.index}` }))
     : blocks.map((block,index)=>({block,index,lessonId:lesson?.id || "",sourceReference:lesson?.source_reference || "",key:String(index)})).filter(({block})=>!challengeMode || block.type==="question"),
   [blocks,challengeMode,challengeQuestions,challengeTopicId,lesson]);
-
   const load = useCallback(async () => {
     if (!user?.id || (!lessonId && !challengeTopicId)) return;
     const generation = ++loadGeneration.current;
@@ -97,7 +92,6 @@ export default function LearnLessonPage() {
     const profile = await getAcademicProfile(user.id);
     if (!isCurrentLoad()) return;
     if (!profile) { navigate("/academic/setup", { replace: true }); setLoading(false); return; }
-
     if (challengeTopicId) {
       const { data: topic } = await client.from("learn_published_topics").select("title,unit_id").eq("id",challengeTopicId).maybeSingle();
       if (!isCurrentLoad()) return;
@@ -147,7 +141,6 @@ export default function LearnLessonPage() {
       setLoading(false);
       return;
     }
-
     const { data, error } = await client.from("learn_published_lessons").select("id,topic_id,title,sequence_number,learning_objectives,estimated_minutes,content,source_reference,version").eq("id",lessonId).maybeSingle();
     if (!isCurrentLoad()) return;
     if (error || !data) { toast.error("This lesson is not available as published content."); navigate("/learn",{replace:true}); setLoading(false); return; }
@@ -205,9 +198,7 @@ export default function LearnLessonPage() {
       setLoading(false);
     }
   },[challengeMode,challengeTopicId,lessonId,navigate,user?.grade,user?.id]);
-
   useEffect(()=>{void load();},[load]);
-
   const saveProgress=async(position:number,completed=false)=>{
     if(!lesson)return;
     const {error}=await (db as any).rpc("learn_save_lesson_progress",{p_lesson_id:lesson.id,p_lesson_version:lesson.version,p_current_block:position,p_completed:completed});
@@ -265,7 +256,6 @@ export default function LearnLessonPage() {
         // A reward service issue must never undo a successfully saved lesson.
         console.warn("Learn lesson XP claim failed:", rewardError);
       }
-
       if (!wasAlreadyCompleted && user?.id) {
         try {
           const { error: streakError } = await (db as any).rpc("update_user_streak", { p_user_id: user.id });
@@ -280,7 +270,6 @@ export default function LearnLessonPage() {
       playLearnSound("complete");
     }catch{toast.error("Could not save lesson completion.");}finally{busyRef.current = false;setSaving(false);}
   };
-
   if(getUserTier(user?.grade)!=="upper")return null;
   if(loading)return <div className="flex min-h-[55vh] items-center justify-center gap-3 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin"/>Loading lesson…</div>;
   if(loadError)return <div className="mx-auto max-w-xl space-y-4 px-5 py-16"><BookOpen className="h-10 w-10 text-primary"/><h1 className="text-2xl font-bold">Lesson unavailable</h1><p className="text-muted-foreground">{loadError}</p><div className="flex gap-3"><Button onClick={()=>void load()}>Try again</Button><Button variant="outline" onClick={()=>navigate(returnPath)}>Back to Learn</Button></div></div>;
@@ -295,7 +284,6 @@ export default function LearnLessonPage() {
   const letters=["A","B","C","D","E","F"];
   const resetQuestion=(key:string)=>{setResults(c=>{const n={...c};delete n[key];return n;});setChoices(c=>{const n={...c};delete n[key];return n;});};
   const goNext=()=>{ if(saving || busyRef.current) return; if(step<visible.length-1) void move(step+1); else if(challengeMode) setDone(true); else void finish(); };
-
   const renderBlock=({block,index,key}:{block:Block;index:number;key:string})=>{
     if(block.type==="question"){
       const r=results[key];
@@ -318,7 +306,6 @@ export default function LearnLessonPage() {
     }
     return <LessonReadingBlock block={block} />;
   };
-
   if(challengeMode&&!challengeStarted&&!done){
     const lessonsCovered=new Set(visible.map(v=>v.lessonId)).size;
     return <div className="learn-boss-intro mx-auto flex min-h-[80vh] max-w-lg flex-col justify-center gap-6 px-4 py-10">
@@ -339,14 +326,12 @@ export default function LearnLessonPage() {
         setChoices({});
         setResults({});
         setDone(false);
-        setChallengeStartedLocally(true);
         const nextParams = new URLSearchParams(params);
         nextParams.set("started", "1");
-        window.history.replaceState(window.history.state, "", `${window.location.pathname}?${nextParams.toString()}`);
+        setParams(nextParams, { replace: true });
       }}><Swords />Start challenge</Button>
     </div>;
   }
-
   if(!challengeMode&&!lessonStarted&&!done&&step===0){
     const practiceCount=visible.filter(v=>v.block.type==="question").length;
     return <div className="learn-lesson-intro mx-auto flex min-h-[80svh] max-w-lg flex-col justify-center gap-6 px-4 py-10">
@@ -363,7 +348,6 @@ export default function LearnLessonPage() {
       <Button size="lg" className="w-full font-extrabold uppercase tracking-wide" disabled={!visible.length} onClick={()=>{setLessonStarted(true);requestAnimationFrame(()=>contentRef.current?.focus());}}><PlayCircle />Start lesson</Button>
     </div>;
   }
-
   if(done){
     const total=questionResults.length;
     const acc=total?Math.round((correctCount/total)*100):null;
@@ -382,7 +366,6 @@ export default function LearnLessonPage() {
       <Button size="lg" variant={nextLesson && !challengeMode ? "outline" : "default"} className="w-full font-extrabold uppercase tracking-wide" onClick={()=>navigate(returnPath)}>Back to learning road</Button>
     </div>;
   }
-
   return <div className="learn-lesson-shell mx-auto flex min-h-[100svh] max-w-3xl flex-col px-4 sm:px-6" style={{ paddingBottom: feedbackHeight + 24 }}>
     <header className="learn-lesson-header sticky top-0 z-20 -mx-3 flex items-center gap-3 border-b border-border/70 bg-background/90 px-3 py-3 backdrop-blur-xl sm:-mx-4 sm:px-4">
       <Button variant="ghost" size="icon" aria-label="Close lesson" onClick={()=>setExitOpen(true)}><X /></Button>
@@ -402,7 +385,6 @@ export default function LearnLessonPage() {
       </AnimatePresence>
       {active?.sourceReference&&<p className="mt-10 border-t border-border pt-4 text-xs text-muted-foreground">Source: {active.sourceReference}</p>}
     </div>
-
     <div ref={feedbackRef} className={`learn-lesson-feedback fixed inset-x-0 bottom-0 z-30 border-t border-border/80 shadow-[0_-12px_32px_hsl(var(--foreground)/.08)] transition-colors ${result?(result.is_correct?"border-success/30 bg-background":"border-destructive/30 bg-background"):"border-border bg-background"} backdrop-blur`}>
       <div className="mx-auto max-w-2xl px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <AnimatePresence>
