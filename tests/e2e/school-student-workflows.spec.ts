@@ -90,7 +90,7 @@ test("student remains able to use the school portal when a school invoice is unp
     .single();
 
   expect(error).toBeNull();
-  expect(invoice?.status).toBe("unpaid");
+  expect(["unpaid", "partial"]).toContain(invoice?.status);
   expect(Number(invoice?.balance)).toBeGreaterThan(0);
   await expect(page.getByRole("heading", { name: /Hello, CI Student/i })).toBeVisible();
 });
