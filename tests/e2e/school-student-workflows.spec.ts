@@ -67,7 +67,6 @@ test("School Student Portal workspaces render on desktop, tablet and mobile", as
       await expect(page.getByRole("heading", { name: heading }).first()).toBeVisible({ timeout: 15_000 });
     }
 
-    await navigate(page, "Messages", viewport.mobile);
     const contact = page.getByLabel("Teacher or School Manager");
     await expect(contact.locator("option").filter({ hasText: "CI Teacher" })).toHaveCount(1);
   }
