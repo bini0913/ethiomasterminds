@@ -9,7 +9,7 @@ const schoolId = "20000000-0000-4000-8000-000000000001";
 const invoiceNumber = "CI-2026-0001";
 const otherSchoolId = "20000000-0000-4000-8000-000000000002";
 
-test.describe.configure({ mode: "serial" });
+test.describe.configure({ mode: "serial", retries: 0 });
 
 test.skip(
   !supabaseUrl || !supabaseKey,
@@ -215,8 +215,7 @@ test("Parent cannot see a school invoice before HR publication", async ({ page: 
 
 
 
-test("HR publication unlocks parent visibility and Finance payment lifecycle stays ledger-backed", async ({ page: _page }, testInfo) => {
-  void _page;
+test("HR publication unlocks parent visibility and Finance payment lifecycle stays ledger-backed", async ({ browser }, testInfo) => {
   test.skip(
     testInfo.project.name === "mobile-chromium",
     "The shared CI invoice is mutated by the desktop lifecycle test; run the publication/payment lifecycle once.",
@@ -528,7 +527,11 @@ test("Finance cannot read invoices belonging to another school", async () => {
 });
 
 
-test("Outstanding school fees never gate student Learn access", async ({ page }) => {
+test("Outstanding school fees never gate student Learn access", async ({ page }, testInfo) => {
+  test.skip(
+    testInfo.project.name === "mobile-chromium",
+    "This assertion depends on the shared mutable invoice lifecycle; run it once after the desktop payment/reversal sequence.",
+  );
   const finance = await signIn("ci-finance@masterminds.test");
   const { data: invoice, error } = await finance
     .from("school_student_invoices")
