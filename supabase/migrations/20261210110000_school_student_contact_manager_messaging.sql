@@ -195,7 +195,7 @@ BEGIN
   IF v_student.id IS NULL THEN RAISE EXCEPTION 'Student is not active in this school'; END IF;
 
   SELECT array_agg(DISTINCT participants.participant_id) INTO v_ids
-  FROM unnest(coalesce(p_participant_membership_ids, '{}'::uuid[]) || ARRAY[v_creator_id]) AS participants(participant_id);
+  FROM unnest(coalesce(p_participant_membership_ids, '{}'::uuid[]) || ARRAY[v_creator_id, p_student_membership_id]) AS participants(participant_id);
   IF coalesce(cardinality(v_ids), 0) < 2 OR cardinality(v_ids) > 6 THEN RAISE EXCEPTION 'Direct conversations require 2 to 6 participants'; END IF;
 
   IF EXISTS (
