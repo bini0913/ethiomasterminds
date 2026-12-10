@@ -80,7 +80,7 @@ test("student remains able to use the school portal when a school invoice is unp
   await page.goto("/school/student", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: /Hello, CI Student/i })).toBeVisible({ timeout: 30_000 });
 
-  const { client } = await signIn();
+  const { client } = await signIn("ci-manager@masterminds.test");
   const { data: invoice, error } = await client
     .from("school_student_invoices")
     .select("id,status,balance")
