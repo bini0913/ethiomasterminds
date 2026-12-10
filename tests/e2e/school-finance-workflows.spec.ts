@@ -108,7 +108,9 @@ test("School Finance workflows render on desktop, tablet and mobile", async ({ p
       if (workflow.label === "Invoices") {
         const reminderInvoiceSelect = page.getByLabel("Published outstanding invoice");
         await expect(reminderInvoiceSelect.locator("option")).toHaveCount(1);
-        await expect(page.getByText("Awaiting HR publication").first()).toBeVisible();
+        // The invoice lifecycle test may publish this same seeded invoice later in this serial suite.
+        // Verify the register row rather than coupling responsive rendering to its mutable publication state.
+        await expect(page.getByText(invoiceNumber, { exact: true }).first()).toBeVisible();
         const search = page.getByRole("textbox", { name: "Search invoices" });
         await expect(search).toBeVisible();
         await search.fill(invoiceNumber);
@@ -215,8 +217,24 @@ test("Parent cannot see a school invoice before HR publication", async ({ page: 
 
 
 
-test("HR publication unlocks parent visibility and Finance payment lifecycle stays ledger-backed", async ({ page: _page }, testInfo) => {
-  void _page;
+test("Outstanding school fees never gate student Learn access", async ({ page }) => {
+  const finance = await signIn("ci-finance@masterminds.test");
+  const { data: invoice, error } = await finance
+    .from("school_student_invoices")
+    .select("balance")
+    .eq("school_id", schoolId)
+    .eq("invoice_number", invoiceNumber)
+    .single();
+  expect(error).toBeNull();
+  expect(Number(invoice?.balance)).toBeGreaterThan(0);
+
+  await authenticatePage(page, "ci-student@masterminds.test");
+  await page.goto("/learn", { waitUntil: "domcontentloaded" });
+  await expect(page).not.toHaveURL(/(?:billing|finance|payment)/i);
+  await expect(page.locator("body")).not.toContainText(/payment required|pay (?:your )?school fees to continue|access blocked due to unpaid fees/i);
+});
+
+test("HR publication unlocks parent visibility and Finance payment lifecycle stays ledger-backed", async ({ browser }, testInfo) => {
   test.skip(
     testInfo.project.name === "mobile-chromium",
     "The shared CI invoice is mutated by the desktop lifecycle test; run the publication/payment lifecycle once.",
@@ -525,22 +543,4 @@ test("Finance cannot read invoices belonging to another school", async () => {
     .eq("school_id", otherSchoolId);
   expect(paymentError).toBeNull();
   expect(payments ?? []).toHaveLength(0);
-});
-
-
-test("Outstanding school fees never gate student Learn access", async ({ page }) => {
-  const finance = await signIn("ci-finance@masterminds.test");
-  const { data: invoice, error } = await finance
-    .from("school_student_invoices")
-    .select("balance")
-    .eq("school_id", schoolId)
-    .eq("invoice_number", invoiceNumber)
-    .single();
-  expect(error).toBeNull();
-  expect(Number(invoice?.balance)).toBeGreaterThan(0);
-
-  await authenticatePage(page, "ci-student@masterminds.test");
-  await page.goto("/learn", { waitUntil: "domcontentloaded" });
-  await expect(page).not.toHaveURL(/(?:billing|finance|payment)/i);
-  await expect(page.locator("body")).not.toContainText(/payment required|pay (?:your )?school fees to continue|access blocked due to unpaid fees/i);
 });
