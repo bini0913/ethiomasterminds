@@ -40,6 +40,7 @@ export default function LearnLessonPage() {
   const challengeStarted = params.get("started") === "1"
     || challengeStartedLocally
     || (typeof window !== "undefined" && window.sessionStorage.getItem(challengeStartStorageKey) === "1");
+  const challengeStartHref = `${window.location.pathname}?${new URLSearchParams({ ...Object.fromEntries(params.entries()), started: "1" }).toString()}`;
   const [lessonStarted, setLessonStarted] = useState(false);
   const [soundOn, setSoundOn] = useState(isLearnSoundOn());
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -81,6 +82,18 @@ export default function LearnLessonPage() {
     setLessonStarted(false);
     setChallengeStartedLocally(false);
   }, [routeKey]);
+  useEffect(() => {
+    if (!challengeMode || challengeStarted) return;
+    const startOnNativeClick = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target?.closest("[data-learn-start-challenge]")) return;
+      event.preventDefault();
+      window.sessionStorage.setItem(challengeStartStorageKey, "1");
+      window.location.assign(challengeStartHref);
+    };
+    document.addEventListener("click", startOnNativeClick, true);
+    return () => document.removeEventListener("click", startOnNativeClick, true);
+  }, [challengeMode, challengeStarted, challengeStartHref, challengeStartStorageKey]);
   const blocks = useMemo(() => lesson ? getBlocks(lesson.content) : [], [lesson]);
   const visible = useMemo(() => challengeTopicId
     ? challengeQuestions.map((question) => ({ ...question, key: `${question.lessonId}:${question.index}` }))
@@ -339,8 +352,9 @@ export default function LearnLessonPage() {
       </ul>
       <Button asChild size="lg" className="w-full font-extrabold uppercase tracking-wide">
         <a
-          href={`${window.location.pathname}?${new URLSearchParams({ ...Object.fromEntries(params.entries()), started: "1" }).toString()}`}
+          href={challengeStartHref}
           role="button"
+          data-learn-start-challenge
           onClick={() => window.sessionStorage.setItem(challengeStartStorageKey, "1")}
         ><Swords />Start challenge</a>
       </Button>
