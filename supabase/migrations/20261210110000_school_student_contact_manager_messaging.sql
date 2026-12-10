@@ -43,7 +43,7 @@ REVOKE ALL ON FUNCTION public.school_student_school_contacts_for_membership(uuid
 GRANT EXECUTE ON FUNCTION public.school_student_school_contacts_for_membership(uuid) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.school_can_access_conversation(p_conversation_id uuid)
-RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $access$
   SELECT auth.uid() IS NOT NULL AND EXISTS (
     SELECT 1 FROM public.school_conversations conversation
     WHERE conversation.id = p_conversation_id
@@ -107,7 +107,7 @@ RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
         )
       )
   );
-$;
+$access$;
 
 CREATE OR REPLACE FUNCTION public.school_can_send_message(p_conversation_id uuid)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
