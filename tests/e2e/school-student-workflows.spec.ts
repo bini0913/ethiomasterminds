@@ -96,6 +96,7 @@ test("School Student Portal workspaces render on desktop, tablet and mobile", as
     body: "School Manager reply integration test",
   });
   expect(managerReply.error).toBeNull();
+  await expect(page.getByText("School Manager reply integration test")).toBeVisible();
 
   const { client: studentClient } = await signIn();
   const { data: visibleReply, error: visibleReplyError } = await studentClient
