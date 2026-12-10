@@ -78,6 +78,52 @@ test("School Student Portal workspaces render on desktop, tablet and mobile", as
   await page.getByPlaceholder("Write a message…").fill("Student portal manager connection test");
   await page.getByRole("button", { name: "Send message" }).click();
   await expect(page.getByText("Student portal manager connection test")).toBeVisible();
+  const { client: managerClient } = await signIn("ci-manager@masterminds.test");
+  const { data: managerConversation, error: managerConversationError } = await managerClient
+    .from("school_conversations")
+    .select("id")
+    .eq("school_id", schoolId)
+    .eq("student_membership_id", studentMembershipId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .single();
+  expect(managerConversationError).toBeNull();
+
+  const managerReply = await managerClient.from("school_messages").insert({
+    school_id: schoolId,
+    conversation_id: managerConversation!.id,
+    sender_membership_id: "70000000-0000-4000-8000-000000000004",
+    body: "School Manager reply integration test",
+  });
+  expect(managerReply.error).toBeNull();
+
+  const { client: studentClient } = await signIn();
+  const { data: visibleReply, error: visibleReplyError } = await studentClient
+    .from("school_messages")
+    .select("id")
+    .eq("school_id", schoolId)
+    .eq("conversation_id", managerConversation!.id)
+    .eq("body", "School Manager reply integration test");
+  expect(visibleReplyError).toBeNull();
+  expect(visibleReply).toHaveLength(1);
+
+  const { data: teacherConversationId, error: teacherConversationError } = await studentClient.rpc("school_create_conversation", {
+    p_school_id: schoolId,
+    p_conversation_type: "direct",
+    p_student_membership_id: studentMembershipId,
+    p_participant_membership_ids: [studentMembershipId, "70000000-0000-4000-8000-000000000002"],
+    p_subject_name: null,
+  });
+  expect(teacherConversationError).toBeNull();
+
+  const managerNonParticipantSend = await managerClient.from("school_messages").insert({
+    school_id: schoolId,
+    conversation_id: teacherConversationId,
+    sender_membership_id: "70000000-0000-4000-8000-000000000004",
+    body: "This manager is not a participant",
+  });
+  expect(managerNonParticipantSend.error).not.toBeNull();
+
 
   expect(pageErrors, "Unexpected browser errors in School Student desktop/tablet/mobile workspaces").toEqual([]);
 });
