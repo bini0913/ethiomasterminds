@@ -60,7 +60,7 @@ export default function LearnLessonPage() {
   const [wasAlreadyCompleted, setWasAlreadyCompleted] = useState(false);
   const [results, setResults] = useState<Record<string,{is_correct:boolean;correct_option:string;explanation:string}>>({});
   const routeKey = `${lessonId}:${challengeMode ? "challenge" : "lesson"}:${challengeTopicId}`;
-  const challengeStarted = params.get("started") === "1" || startedChallengeKey === routeKey;
+  const challengeStarted = params.get("started") === "1" || (challengeMode && startedChallengeKey === challengeTopicId);
   const previousRouteKey = useRef(routeKey);
   // Reset route-scoped player state before the browser can accept input on the
   // newly navigated route. A passive effect can run after the challenge intro
@@ -319,7 +319,7 @@ export default function LearnLessonPage() {
         <li>• Your answers count toward this topic's Boss Challenge and mastery evidence.</li>
         <li>• You can leave at any time; answers already checked stay recorded.</li>
       </ul>
-      <Button size="lg" className="w-full font-extrabold uppercase tracking-wide" disabled={!visible.length} onClick={()=>{setStep(0);setChoices({});setResults({});setDone(false);setStartedChallengeKey(routeKey);}}><Swords />Start challenge</Button>
+      <Button size="lg" className="w-full font-extrabold uppercase tracking-wide" disabled={!visible.length} onClick={()=>{setStep(0);setChoices({});setResults({});setDone(false);setStartedChallengeKey(challengeTopicId);}}><Swords />Start challenge</Button>
     </div>;
   }
 
@@ -355,7 +355,7 @@ export default function LearnLessonPage() {
       </motion.div>
       <p className="rounded-2xl bg-muted/50 p-4 text-left text-sm leading-6 text-muted-foreground">{challengeMode?"Topic mastery is shown on your learning road. It needs every lesson complete and strong accuracy across the topic's questions.":"Completing a lesson is not the same as mastering the topic. Mastery appears on your road once every lesson is complete and your answers across the topic are strong."}</p>
       {nextLesson && !challengeMode && <Button size="lg" className="w-full font-extrabold" onClick={() => navigate(`/learn/lesson/${nextLesson.id}`)}>Next lesson: {nextLesson.title}</Button>}
-      <Button size="lg" variant={nextLesson && !challengeMode ? "outline" : "default"} className="w-full font-extrabold uppercase tracking-wide" onClick={()=>navigate(returnPath)}>Back to learning road</Button>
+      <Button size="lg" variant={nextLesson && !challengeMode ? "outline" : "default"} className="w-full font-extrabold uppercase tracking-wide" onClick={()=>{setStartedChallengeKey(null);navigate(returnPath);}}>Back to learning road</Button>
     </div>;
   }
 
@@ -401,7 +401,7 @@ export default function LearnLessonPage() {
     <AlertDialog open={exitOpen} onOpenChange={setExitOpen}>
       <AlertDialogContent>
         <AlertDialogHeader><AlertDialogTitle>Leave this lesson?</AlertDialogTitle><AlertDialogDescription>Your last successfully saved position stays on your learning road. You can return to it later.</AlertDialogDescription></AlertDialogHeader>
-        <AlertDialogFooter><AlertDialogCancel>Keep learning</AlertDialogCancel><AlertDialogAction disabled={saving} onClick={()=>navigate(returnPath)}>Leave lesson</AlertDialogAction></AlertDialogFooter>
+        <AlertDialogFooter><AlertDialogCancel>Keep learning</AlertDialogCancel><AlertDialogAction disabled={saving} onClick={()=>{setStartedChallengeKey(null);navigate(returnPath);}}>Leave lesson</AlertDialogAction></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
   </div>;
