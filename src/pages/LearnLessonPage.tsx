@@ -51,7 +51,7 @@ export default function LearnLessonPage() {
     const observer = new ResizeObserver(update);
     observer.observe(tray);
     return () => observer.disconnect();
-  }, []);
+  }, [loading, done, challengeStarted, lessonStarted]);
   const [step, setStep] = useState(0);
   const [choices, setChoices] = useState<Record<string,string>>({});
   const [done, setDone] = useState(false);
