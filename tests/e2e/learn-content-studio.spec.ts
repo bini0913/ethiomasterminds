@@ -393,7 +393,12 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     await expect(student.page.getByRole("heading", { name: "Learn QA Unit", exact: true })).toBeVisible();
 
     // The challenge becomes available only after every lesson in this topic is complete.
+    // On desktop, selecting a road node opens its detail popover; the explicit
+    // Start challenge action inside that popover navigates to the challenge intro.
     await student.page.getByRole("button", { name: /Topic challenge — Ready to learn/ }).click();
+    const challengeDetails = student.page.getByRole("group").filter({ hasText: "Topic challenge" });
+    await expect(challengeDetails).toBeVisible();
+    await challengeDetails.getByRole("button", { name: "Start challenge", exact: true }).click();
     await expect(student.page).toHaveURL(/\/learn\/lesson\/[^?]+\?mode=challenge&topicId=/);
     await expect(student.page.locator(".learn-boss-intro")).toBeVisible();
     await student.page.getByRole("button", { name: "Start challenge", exact: true }).click();
