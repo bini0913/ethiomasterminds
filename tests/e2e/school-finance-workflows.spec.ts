@@ -71,12 +71,14 @@ test("School Finance workflows render on desktop, tablet and mobile", async ({ p
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await page.goto("/school/finance", { waitUntil: "domcontentloaded" });
     // The seeded Finance identity also has an HR Director appointment, so the
-    // app intentionally lands it in the leadership shell. Enter the actual
-    // Finance Operations workspace before checking its navigation contract.
-    if (new URL(page.url()).pathname === "/school/admin") {
+    // app intentionally lands it in the leadership shell. Wait for either
+    // settled workspace before entering Finance Operations.
+    const overviewHeading = page.getByRole("heading", { name: /School finance overview/i });
+    const financeOperations = page.getByRole("button", { name: "Finance operations", exact: true });
+    await expect(overviewHeading.or(financeOperations)).toBeVisible({ timeout: 25_000 });
+    if (await financeOperations.isVisible()) {
       await page.getByRole("button", { name: "Finance operations", exact: true }).click();
     }
-    const overviewHeading = page.getByRole("heading", { name: /School finance overview/i });
     try {
       await expect(overviewHeading).toBeVisible({ timeout: 25_000 });
     } catch (error) {

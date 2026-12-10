@@ -334,7 +334,16 @@ export default function LearnLessonPage() {
         <li>• Your answers count toward this topic's Boss Challenge and mastery evidence.</li>
         <li>• You can leave at any time; answers already checked stay recorded.</li>
       </ul>
-      <Button size="lg" className="w-full font-extrabold uppercase tracking-wide" disabled={!visible.length} onClick={()=>{setStep(0);setChoices({});setResults({});setDone(false);setChallengeStartedLocally(true);}}><Swords />Start challenge</Button>
+      <Button size="lg" className="w-full font-extrabold uppercase tracking-wide" disabled={!visible.length} onClick={()=>{
+        setStep(0);
+        setChoices({});
+        setResults({});
+        setDone(false);
+        setChallengeStartedLocally(true);
+        const nextParams = new URLSearchParams(params);
+        nextParams.set("started", "1");
+        navigate({ search: `?${nextParams.toString()}` }, { replace: true });
+      }}><Swords />Start challenge</Button>
     </div>;
   }
 
