@@ -176,7 +176,7 @@ test("student cannot read another school's student membership", async () => {
 
 test("student is redirected away from Parent and School Finance portals", async ({ page }) => {
   await authenticatePage(page);
-  for (const path of ["/school/parent", "/school/finance"]) {
+  for (const path of ["/school/parent", "/school/finance", "/school/teacher", "/school/manager", "/school/admin", "/school/super-admin", "/parent-dashboard", "/teacher", "/admin", "/finance", "/super-admin", "/root-control-portal-9xA7"]) {
     await page.goto(path, { waitUntil: "domcontentloaded" });
     await page.waitForURL((url) => url.pathname === "/", { timeout: 25_000 });
   }
