@@ -353,7 +353,7 @@ export default function LearnLessonPage() {
       </motion.div>
       <p className="rounded-2xl bg-muted/50 p-4 text-left text-sm leading-6 text-muted-foreground">{challengeMode?"Topic mastery is shown on your learning road. It needs every lesson complete and strong accuracy across the topic's questions.":"Completing a lesson is not the same as mastering the topic. Mastery appears on your road once every lesson is complete and your answers across the topic are strong."}</p>
       {nextLesson && !challengeMode && <Button size="lg" className="w-full font-extrabold" onClick={() => navigate(`/learn/lesson/${nextLesson.id}`)}>Next lesson: {nextLesson.title}</Button>}
-      <Button size="lg" variant={nextLesson && !challengeMode ? "outline" : "default"} className="w-full font-extrabold uppercase tracking-wide" onClick={()=>navigate(returnPath)>Back to learning road</Button>
+      <Button size="lg" variant={nextLesson && !challengeMode ? "outline" : "default"} className="w-full font-extrabold uppercase tracking-wide" onClick={()=>navigate(returnPath)}>Back to learning road</Button>
     </div>;
   }
 
@@ -399,7 +399,7 @@ export default function LearnLessonPage() {
     <AlertDialog open={exitOpen} onOpenChange={setExitOpen}>
       <AlertDialogContent>
         <AlertDialogHeader><AlertDialogTitle>Leave this lesson?</AlertDialogTitle><AlertDialogDescription>Your last successfully saved position stays on your learning road. You can return to it later.</AlertDialogDescription></AlertDialogHeader>
-        <AlertDialogFooter><AlertDialogCancel>Keep learning</AlertDialogCancel><AlertDialogAction disabled={saving} onClick={()=>{setChallengeStartedLocally(false);navigate(returnPath);}}>Leave lesson</AlertDialogAction></AlertDialogFooter>
+        <AlertDialogFooter><AlertDialogCancel>Keep learning</AlertDialogCancel><AlertDialogAction disabled={saving} onClick={()=>navigate(returnPath)}>Leave lesson</AlertDialogAction></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
   </div>;
