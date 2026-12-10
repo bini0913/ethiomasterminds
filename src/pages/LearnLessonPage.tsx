@@ -23,7 +23,7 @@ export default function LearnLessonPage() {
   const { lessonId = "" } = useParams();
   const { user } = useUser();
   const navigate = useNavigate();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const challengeMode = params.get("mode") === "challenge";
   const challengeTopicId = params.get("topicId") || "";
   const reduceMotion = useReducedMotion();
@@ -35,7 +35,6 @@ export default function LearnLessonPage() {
   const [saving, setSaving] = useState(false);
   const [exitOpen, setExitOpen] = useState(false);
   const [hintOpen, setHintOpen] = useState(false);
-  const [challengeStartedLocally, setChallengeStartedLocally] = useState(false);
   const [lessonStarted, setLessonStarted] = useState(false);
   const [soundOn, setSoundOn] = useState(isLearnSoundOn());
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -60,10 +59,10 @@ export default function LearnLessonPage() {
   const [wasAlreadyCompleted, setWasAlreadyCompleted] = useState(false);
   const [results, setResults] = useState<Record<string,{is_correct:boolean;correct_option:string;explanation:string}>>({});
   const routeKey = `${lessonId}:${challengeMode ? "challenge" : "lesson"}:${challengeTopicId}`;
-  const challengeStarted = params.get("started") === "1" || challengeStartedLocally;
+  const challengeStarted = params.get("started") === "1";
   const previousRouteKey = useRef(routeKey);
   // Reset lesson-scoped state when the student navigates to a different node.
-  // Challenge start is intentionally preserved through any data reload on this route.
+  // The started query flag keeps the challenge transition durable across route remounts.
   useLayoutEffect(() => {
     if (previousRouteKey.current === routeKey) return;
     previousRouteKey.current = routeKey;
@@ -306,7 +305,7 @@ export default function LearnLessonPage() {
   if(challengeMode&&!challengeStarted&&!done){
     const lessonsCovered=new Set(visible.map(v=>v.lessonId)).size;
     return <div className="learn-boss-intro mx-auto flex min-h-[80vh] max-w-lg flex-col justify-center gap-6 px-4 py-10">
-      <Button variant="ghost" className="self-start" onClick={()=>{setChallengeStartedLocally(false);navigate(returnPath);}}><ArrowLeft />Back to road</Button>
+      <Button variant="ghost" className="self-start" onClick={()=>navigate(returnPath)}><ArrowLeft />Back to road</Button>
       <motion.div initial={reduceMotion?false:{scale:0.6,opacity:0}} animate={{scale:1,opacity:1}} transition={reduceMotion?{duration:0}:{type:"spring",stiffness:200,damping:16}} className="mx-auto grid h-24 w-24 place-items-center rounded-3xl bg-accent text-accent-foreground shadow-[0_8px_0_hsl(var(--accent)/0.45)]"><Swords className="h-12 w-12"/></motion.div>
       <div className="text-center"><p className="text-xs font-extrabold uppercase tracking-[.18em] text-accent">Boss Challenge</p><h1 className="mt-2 text-3xl font-extrabold tracking-tight">{topicTitle||"Topic challenge"}</h1>{unitTitle&&<p className="mt-1 text-sm text-muted-foreground">{unitTitle}</p>}</div>
       <div className="grid grid-cols-2 gap-3">
@@ -318,7 +317,7 @@ export default function LearnLessonPage() {
         <li>• Your answers count toward this topic's Boss Challenge and mastery evidence.</li>
         <li>• You can leave at any time; answers already checked stay recorded.</li>
       </ul>
-      <Button size="lg" className="w-full font-extrabold uppercase tracking-wide" disabled={!visible.length} onClick={()=>{setStep(0);setChoices({});setResults({});setDone(false);setChallengeStartedLocally(true);}}><Swords />Start challenge</Button>
+      <Button size="lg" className="w-full font-extrabold uppercase tracking-wide" disabled={!visible.length} onClick={()=>{setStep(0);setChoices({});setResults({});setDone(false);const nextParams=new URLSearchParams(params);nextParams.set("started","1");setParams(nextParams,{replace:true});}}><Swords />Start challenge</Button>
     </div>;
   }
 
@@ -354,7 +353,7 @@ export default function LearnLessonPage() {
       </motion.div>
       <p className="rounded-2xl bg-muted/50 p-4 text-left text-sm leading-6 text-muted-foreground">{challengeMode?"Topic mastery is shown on your learning road. It needs every lesson complete and strong accuracy across the topic's questions.":"Completing a lesson is not the same as mastering the topic. Mastery appears on your road once every lesson is complete and your answers across the topic are strong."}</p>
       {nextLesson && !challengeMode && <Button size="lg" className="w-full font-extrabold" onClick={() => navigate(`/learn/lesson/${nextLesson.id}`)}>Next lesson: {nextLesson.title}</Button>}
-      <Button size="lg" variant={nextLesson && !challengeMode ? "outline" : "default"} className="w-full font-extrabold uppercase tracking-wide" onClick={()=>{setChallengeStartedLocally(false);navigate(returnPath);}}>Back to learning road</Button>
+      <Button size="lg" variant={nextLesson && !challengeMode ? "outline" : "default"} className="w-full font-extrabold uppercase tracking-wide" onClick={()=>navigate(returnPath)>Back to learning road</Button>
     </div>;
   }
 
