@@ -249,6 +249,33 @@ export default function SchoolStudentPortal() {
     return () => { cancelled = true; };
   }, [selectedConversationId, schoolId, db]);
 
+  useEffect(() => {
+    if (!selectedConversationId || !schoolId) return;
+    const channel = supabase
+      .channel(`school-student-messages:${selectedConversationId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "school_messages",
+          filter: `conversation_id=eq.${selectedConversationId}`,
+        },
+        (payload) => {
+          const incoming = payload.new as any;
+          if (incoming.school_id !== schoolId || incoming.conversation_id !== selectedConversationId) return;
+          setMessages((current) => current.some((message) => message.id === incoming.id)
+            ? current
+            : [...current, incoming].sort((left, right) =>
+                new Date(left.created_at).getTime() - new Date(right.created_at).getTime()
+              ));
+        },
+      )
+      .subscribe();
+
+    return () => { void supabase.removeChannel(channel); };
+  }, [selectedConversationId, schoolId]);
+
   const sendMessage = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!selectedConversationId || !messageDraft.trim()) return;
