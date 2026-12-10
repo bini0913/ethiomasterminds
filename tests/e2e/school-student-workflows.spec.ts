@@ -1,0 +1,115 @@
+import { createClient } from "@supabase/supabase-js";
+import { expect, test, type Page } from "@playwright/test";
+
+const supabaseUrl = process.env.VITE_SUPABASE_URL;
+const supabaseKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+const testPassword = process.env.CI_TEST_PASSWORD;
+const schoolId = "20000000-0000-4000-8000-000000000001";
+const studentMembershipId = "70000000-0000-4000-8000-000000000001";
+const otherSchoolStudentMembershipId = "70000000-0000-4000-8000-000000000018";
+
+test.describe.configure({ mode: "serial" });
+test.skip(!supabaseUrl || !supabaseKey || !testPassword, "Requires isolated local Supabase CI.");
+
+async function signIn(email = "ci-student@masterminds.test") {
+  const client = createClient(supabaseUrl!, supabaseKey!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data, error } = await client.auth.signInWithPassword({ email, password: testPassword! });
+  if (error || !data.session) throw new Error(`Student CI sign-in failed: ${error?.message ?? "No session"}`);
+  return { client, session: data.session };
+}
+
+async function authenticatePage(page: Page) {
+  const { session } = await signIn();
+  const storageKey = `sb-${new URL(supabaseUrl!).hostname.split(".")[0]}-auth-token`;
+  await page.addInitScript(({ key, value }) => window.localStorage.setItem(key, JSON.stringify(value)), {
+    key: storageKey,
+    value: session,
+  });
+}
+
+async function navigate(page: Page, label: string, mobile: boolean) {
+  if (mobile) await page.getByRole("button", { name: "Open navigation" }).click();
+  await page.getByRole("button", { name: label, exact: true }).click();
+}
+
+test("School Student Portal workspaces render on desktop, tablet and mobile", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === "mobile-chromium", "This test covers all three viewports in one desktop run.");
+  test.setTimeout(180_000);
+  const pageErrors: string[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  await authenticatePage(page);
+
+  const viewports = [
+    { width: 1440, height: 1000, mobile: false },
+    { width: 768, height: 1024, mobile: true },
+    { width: 390, height: 844, mobile: true },
+  ];
+  const workspaces = [
+    ["My Results", /My academic results/i],
+    ["Homework", /Homework & assignments/i],
+    ["Attendance", /My attendance/i],
+    ["Behavior", /My behavior record/i],
+    ["Textbooks & Library", /Textbooks & digital library/i],
+    ["School Quizzes", /School quizzes/i],
+    ["Announcements", /School announcements/i],
+    ["Messages", /^Messages$/i],
+  ] as const;
+
+  for (const viewport of viewports) {
+    await page.setViewportSize(viewport);
+    await page.goto("/school/student", { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("heading", { name: /Hello, CI Student/i })).toBeVisible({ timeout: 30_000 });
+
+    for (const [label, heading] of workspaces) {
+      await navigate(page, label, viewport.mobile);
+      await expect(page.getByRole("heading", { name: heading }).first()).toBeVisible({ timeout: 15_000 });
+    }
+
+    await navigate(page, "Messages", viewport.mobile);
+    const contact = page.getByLabel("Teacher or School Manager");
+    await expect(contact.locator("option").filter({ hasText: "CI Teacher" })).toHaveCount(1);
+  }
+
+  expect(pageErrors, "Unexpected browser errors in School Student desktop/tablet/mobile workspaces").toEqual([]);
+});
+
+test("student remains able to use the school portal when a school invoice is unpaid", async ({ page }) => {
+  await authenticatePage(page);
+  await page.goto("/school/student", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading", { name: /Hello, CI Student/i })).toBeVisible({ timeout: 30_000 });
+
+  const { client } = await signIn();
+  const { data: invoice, error } = await client
+    .from("school_student_invoices")
+    .select("id,status,balance")
+    .eq("school_id", schoolId)
+    .eq("student_membership_id", studentMembershipId)
+    .eq("invoice_number", "CI-2026-0001")
+    .single();
+
+  expect(error).toBeNull();
+  expect(invoice?.status).toBe("unpaid");
+  expect(Number(invoice?.balance)).toBeGreaterThan(0);
+  await expect(page.getByRole("heading", { name: /Hello, CI Student/i })).toBeVisible();
+});
+
+test("student cannot read another school's student membership", async () => {
+  const { client } = await signIn();
+  const { data, error } = await client
+    .from("school_memberships")
+    .select("id,school_id,user_id")
+    .eq("id", otherSchoolStudentMembershipId);
+
+  expect(error).toBeNull();
+  expect(data ?? []).toHaveLength(0);
+});
+
+test("student is redirected away from Parent and School Finance portals", async ({ page }) => {
+  await authenticatePage(page);
+  for (const path of ["/school/parent", "/school/finance"]) {
+    await page.goto(path, { waitUntil: "domcontentloaded" });
+    await page.waitForURL((url) => url.pathname === "/", { timeout: 25_000 });
+  }
+});
