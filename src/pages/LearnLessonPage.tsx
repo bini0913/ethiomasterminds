@@ -26,6 +26,7 @@ export default function LearnLessonPage() {
   const [params] = useSearchParams();
   const challengeMode = params.get("mode") === "challenge";
   const challengeTopicId = params.get("topicId") || "";
+  const challengeStartStorageKey = `learn-challenge-started:${lessonId}:${challengeTopicId}`;
   const reduceMotion = useReducedMotion();
   const [lesson, setLesson] = useState<Lesson | null>(null);
   const [challengeQuestions, setChallengeQuestions] = useState<ChallengeQuestion[]>([]);
@@ -36,7 +37,9 @@ export default function LearnLessonPage() {
   const [exitOpen, setExitOpen] = useState(false);
   const [hintOpen, setHintOpen] = useState(false);
   const [challengeStartedLocally, setChallengeStartedLocally] = useState(false);
-  const challengeStarted = params.get("started") === "1" || challengeStartedLocally;
+  const challengeStarted = params.get("started") === "1"
+    || challengeStartedLocally
+    || (typeof window !== "undefined" && window.sessionStorage.getItem(challengeStartStorageKey) === "1");
   const [lessonStarted, setLessonStarted] = useState(false);
   const [soundOn, setSoundOn] = useState(isLearnSoundOn());
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -322,7 +325,7 @@ export default function LearnLessonPage() {
   if(challengeMode&&!challengeStarted&&!done){
     const lessonsCovered=new Set(visible.map(v=>v.lessonId)).size;
     return <div className="learn-boss-intro mx-auto flex min-h-[80vh] max-w-lg flex-col justify-center gap-6 px-4 py-10">
-      <Button variant="ghost" className="self-start" onClick={()=>navigate(returnPath)}><ArrowLeft />Back to road</Button>
+      <Button variant="ghost" className="self-start" onClick={()=>{window.sessionStorage.removeItem(challengeStartStorageKey);navigate(returnPath);}}><ArrowLeft />Back to road</Button>
       <motion.div initial={reduceMotion?false:{scale:0.6,opacity:0}} animate={{scale:1,opacity:1}} transition={reduceMotion?{duration:0}:{type:"spring",stiffness:200,damping:16}} className="mx-auto grid h-24 w-24 place-items-center rounded-3xl bg-accent text-accent-foreground shadow-[0_8px_0_hsl(var(--accent)/0.45)]"><Swords className="h-12 w-12"/></motion.div>
       <div className="text-center"><p className="text-xs font-extrabold uppercase tracking-[.18em] text-accent">Boss Challenge</p><h1 className="mt-2 text-3xl font-extrabold tracking-tight">{topicTitle||"Topic challenge"}</h1>{unitTitle&&<p className="mt-1 text-sm text-muted-foreground">{unitTitle}</p>}</div>
       <div className="grid grid-cols-2 gap-3">
@@ -340,6 +343,7 @@ export default function LearnLessonPage() {
         setResults({});
         setDone(false);
         setChallengeStartedLocally(true);
+        window.sessionStorage.setItem(challengeStartStorageKey, "1");
         const nextParams = new URLSearchParams(params);
         nextParams.set("started", "1");
         window.history.replaceState(window.history.state, "", `${window.location.pathname}?${nextParams.toString()}`);

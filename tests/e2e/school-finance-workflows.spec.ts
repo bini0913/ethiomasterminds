@@ -197,7 +197,12 @@ test("Parent cannot see a school invoice before HR publication", async ({ page: 
 
 
 
-test("HR publication unlocks parent visibility and Finance payment lifecycle stays ledger-backed", async () => {
+test("HR publication unlocks parent visibility and Finance payment lifecycle stays ledger-backed", async ({ page: _page }, testInfo) => {
+  void _page;
+  test.skip(
+    testInfo.project.name === "mobile-chromium",
+    "The shared CI invoice is mutated by the desktop lifecycle test; run the publication/payment lifecycle once.",
+  );
   const finance = await signIn("ci-finance@masterminds.test");
   const parent = await signIn("ci-parent@masterminds.test");
 
