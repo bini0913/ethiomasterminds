@@ -37,13 +37,13 @@ SELECT ok(
     )
     AND (
       l.status <> 'draft'
-      OR l.version <> 2
+      OR l.version < 1
       OR cardinality(l.learning_objectives) = 0
       OR coalesce(l.estimated_minutes, 0) <= 0
       OR coalesce(l.source_reference, '') = ''
     )
   ),
-  'all seeded lessons are complete v2 drafts with objectives, timing and source references'
+  'all seeded lessons remain drafts with objectives, timing and source references'
 );
 
 SELECT ok(
@@ -111,16 +111,23 @@ SELECT ok(
       '9f2e4c10-7b63-4c9a-9a11-000000000931'::uuid,
       '9f2e4c10-7b63-4c9a-9a11-000000000932'::uuid
     )
+    AND l.title IN ('The scientific method','Biologist’s laboratory tools',
+                     'The light microscope: parts and functions',
+                     'Characteristics of living things','Taxonomy and principles of classification',
+                     'Ethiopian biodiversity examples','The five-kingdom overview',
+                     'Kingdom Monera: introduction')
     AND (
-      (l.title IN ('The scientific method','Biologist’s laboratory tools',
-                   'The light microscope: parts and functions',
-                   'Characteristics of living things','Taxonomy and principles of classification',
-                   'Ethiopian biodiversity examples','The five-kingdom overview',
-                   'Kingdom Monera: introduction')
-       AND length(l.content #>> '{blocks,1,text}') < 250)
+      l.version <> 2
+      OR length(l.content #>> '{blocks,1,text}') < 250
+      OR (l.title = 'Taxonomy and principles of classification'
+          AND position('fertile offspring' IN lower(l.content #>> '{blocks,1,text}')) = 0)
+      OR (l.title = 'Ethiopian biodiversity examples'
+          AND position('eragrostis tef' IN lower(l.content #>> '{blocks,1,text}')) = 0)
+      OR (l.title = 'Kingdom Monera: introduction'
+          AND position('archaea' IN lower(l.content #>> '{blocks,1,text}')) = 0)
     )
   ),
-  'source-aligned lessons include substantive explanations'
+  'the eight source-gap lessons receive the reviewed draft enrichment'
 );
 
 SELECT ok(
