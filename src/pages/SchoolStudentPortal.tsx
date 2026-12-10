@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   LayoutDashboard, GraduationCap, ClipboardList, CalendarCheck, ShieldCheck,
   Library, BookOpen, Megaphone, MessageSquare, Send, RefreshCw, FileText,
@@ -70,61 +70,94 @@ export default function SchoolStudentPortal() {
   const [homeworkFiles, setHomeworkFiles] = useState<Record<string, File | null>>({});
   const [homeworkUploading, setHomeworkUploading] = useState<Record<string, boolean>>({});
 
+  const loadRequestId = useRef(0);
+  const loadedIdentity = useRef(`${schoolId ?? ""}:${studentId ?? ""}`);
+
   const load = useCallback(async () => {
-    if (!schoolId || !studentId) return;
-    setLoading(true);
-    try {
-    const [
-      profileRes, resultsRes, termsRes, attendanceRes, behaviorRes,
-      homeworkRes, submissionsRes, booksRes, quizzesRes, announcementsRes, conversationsRes,
-    ] = await Promise.all([
-      db.from("profiles").select("id,name,username,grade,age").eq("id", activeMembership?.user_id).maybeSingle(),
-      db.from("school_term_results").select("id,term_id,section_id,grade_label,subject_name,average_score,letter_grade,rank_position,overall_average_score,overall_rank_position,status,published_at").eq("school_id", schoolId).eq("student_membership_id", studentId).eq("status", "published").order("published_at", { ascending: false }),
-      db.from("school_terms").select("id,name,term_number").eq("school_id", schoolId).order("term_number"),
-      db.from("school_attendance_records").select("id,session_id,attendance_status,note,created_at").eq("school_id", schoolId).eq("student_membership_id", studentId).order("created_at", { ascending: false }).limit(300),
-      db.from("school_behavior_reports").select("id,report_type,severity,description,review_note,reviewed_at,created_at,status").eq("school_id", schoolId).eq("student_membership_id", studentId).eq("status", "approved").order("reviewed_at", { ascending: false }),
-      db.from("school_homework_assignments").select("id,title,subject_name,instructions,due_at,status,created_at").eq("school_id", schoolId).eq("section_id", activeMembership?.section_id).eq("status", "approved").order("due_at", { ascending: true }),
-      db.from("school_homework_submissions").select("id,homework_id,response_text,attachment_path,status,grade,feedback,submitted_at").eq("school_id", schoolId).eq("student_membership_id", studentId),
-      db.from("library_books").select("id,title,author,subject,description,pdf_path,school_review_status,status").eq("school_id", schoolId).eq("school_section_id", activeMembership?.section_id).eq("school_review_status", "approved").eq("status", "approved").order("created_at", { ascending: false }),
-      db.from("quizzes").select("id,title,description,subject,difficulty,time_limit,school_review_status,is_approved").eq("school_id", schoolId).eq("school_section_id", activeMembership?.section_id).eq("school_review_status", "approved").eq("is_approved", true).order("created_at", { ascending: false }),
-      db.from("school_announcements").select("id,title,body,audience_type,created_at,status").eq("school_id", schoolId).eq("status", "published").order("created_at", { ascending: false }).limit(100),
-      db.from("school_conversations").select("id,conversation_type,section_id,student_membership_id,subject_name,last_message_at").eq("school_id", schoolId).order("last_message_at", { ascending: false }).limit(100),
-    ]);
-    const error = [profileRes, resultsRes, termsRes, attendanceRes, behaviorRes, homeworkRes, submissionsRes, booksRes, quizzesRes, announcementsRes, conversationsRes].find((result) => result.error)?.error;
-    if (error) {
-      toast.error(error.message || "School student records could not be loaded.");
+    const requestId = ++loadRequestId.current;
+    const identity = `${schoolId ?? ""}:${studentId ?? ""}`;
+    if (loadedIdentity.current !== identity) {
+      loadedIdentity.current = identity;
+      setPage("overview");
+      setSelectedConversationId("");
+      setMessages([]);
+      setProfile(null);
+      setResults([]);
+      setTerms([]);
+      setAttendanceRecords([]);
+      setAttendanceSessions([]);
+      setBehaviorReports([]);
+      setHomework([]);
+      setSubmissions([]);
+      setBooks([]);
+      setBookUrls({});
+      setQuizzes([]);
+      setAnnouncements([]);
+      setContacts([]);
+      setConversations([]);
+    }
+
+    if (!schoolId || !studentId) {
       setLoading(false);
       return;
     }
-    setProfile(profileRes.data);
-    setResults(resultsRes.data ?? []);
-    setTerms(termsRes.data ?? []);
-    setAttendanceRecords(attendanceRes.data ?? []);
-    setBehaviorReports(behaviorRes.data ?? []);
-    setHomework(homeworkRes.data ?? []);
-    setSubmissions(submissionsRes.data ?? []);
-    setBooks(booksRes.data ?? []);
-    setQuizzes(quizzesRes.data ?? []);
-    setAnnouncements(announcementsRes.data ?? []);
-    setConversations(conversationsRes.data ?? []);
 
-    const sessionIds = [...new Set((attendanceRes.data ?? []).map((record: any) => record.session_id))];
-    if (sessionIds.length) {
-      const { data: sessionRows, error: sessionError } = await db.from("school_attendance_sessions").select("id,attendance_date,section_id,status").eq("school_id", schoolId).in("id", sessionIds);
-      if (sessionError) toast.error(sessionError.message);
-      setAttendanceSessions(sessionRows ?? []);
-    } else setAttendanceSessions([]);
+    setLoading(true);
+    try {
+      const [
+        profileRes, resultsRes, termsRes, attendanceRes, behaviorRes,
+        homeworkRes, submissionsRes, booksRes, quizzesRes, announcementsRes, conversationsRes,
+      ] = await Promise.all([
+        db.from("profiles").select("id,name,username,grade,age").eq("id", activeMembership?.user_id).maybeSingle(),
+        db.from("school_term_results").select("id,term_id,section_id,grade_label,subject_name,average_score,letter_grade,rank_position,overall_average_score,overall_rank_position,status,published_at").eq("school_id", schoolId).eq("student_membership_id", studentId).eq("status", "published").order("published_at", { ascending: false }),
+        db.from("school_terms").select("id,name,term_number").eq("school_id", schoolId).order("term_number"),
+        db.from("school_attendance_records").select("id,session_id,attendance_status,note,created_at").eq("school_id", schoolId).eq("student_membership_id", studentId).order("created_at", { ascending: false }).limit(300),
+        db.from("school_behavior_reports").select("id,report_type,severity,description,review_note,reviewed_at,created_at,status").eq("school_id", schoolId).eq("student_membership_id", studentId).eq("status", "approved").order("reviewed_at", { ascending: false }),
+        db.from("school_homework_assignments").select("id,title,subject_name,instructions,due_at,status,created_at").eq("school_id", schoolId).eq("section_id", activeMembership?.section_id).eq("status", "approved").order("due_at", { ascending: true }),
+        db.from("school_homework_submissions").select("id,homework_id,response_text,attachment_path,status,grade,feedback,submitted_at").eq("school_id", schoolId).eq("student_membership_id", studentId),
+        db.from("library_books").select("id,title,author,subject,description,pdf_path,school_review_status,status").eq("school_id", schoolId).eq("school_section_id", activeMembership?.section_id).eq("school_review_status", "approved").eq("status", "approved").order("created_at", { ascending: false }),
+        db.from("quizzes").select("id,title,description,subject,difficulty,time_limit,school_review_status,is_approved").eq("school_id", schoolId).eq("school_section_id", activeMembership?.section_id).eq("school_review_status", "approved").eq("is_approved", true).order("created_at", { ascending: false }),
+        db.from("school_announcements").select("id,title,body,audience_type,created_at,status").eq("school_id", schoolId).eq("status", "published").order("created_at", { ascending: false }).limit(100),
+        db.from("school_conversations").select("id,conversation_type,section_id,student_membership_id,subject_name,last_message_at").eq("school_id", schoolId).order("last_message_at", { ascending: false }).limit(100),
+      ]);
+      if (requestId !== loadRequestId.current) return;
 
-    const { data: contactRows, error: contactsError } = await db.rpc("school_student_school_contacts");
-    if (contactsError) toast.error(contactsError.message);
-    setContacts(contactRows ?? []);
+      const error = [profileRes, resultsRes, termsRes, attendanceRes, behaviorRes, homeworkRes, submissionsRes, booksRes, quizzesRes, announcementsRes, conversationsRes].find((result) => result.error)?.error;
+      if (error) throw error;
+
+      setProfile(profileRes.data);
+      setResults(resultsRes.data ?? []);
+      setTerms(termsRes.data ?? []);
+      setAttendanceRecords(attendanceRes.data ?? []);
+      setBehaviorReports(behaviorRes.data ?? []);
+      setHomework(homeworkRes.data ?? []);
+      setSubmissions(submissionsRes.data ?? []);
+      setBooks(booksRes.data ?? []);
+      setQuizzes(quizzesRes.data ?? []);
+      setAnnouncements(announcementsRes.data ?? []);
+      setConversations(conversationsRes.data ?? []);
+
+      const sessionIds = [...new Set((attendanceRes.data ?? []).map((record: any) => record.session_id))];
+      if (sessionIds.length) {
+        const { data: sessionRows, error: sessionError } = await db.from("school_attendance_sessions").select("id,attendance_date,section_id,status").eq("school_id", schoolId).in("id", sessionIds);
+        if (requestId !== loadRequestId.current) return;
+        if (sessionError) toast.error(sessionError.message);
+        setAttendanceSessions(sessionRows ?? []);
+      } else {
+        setAttendanceSessions([]);
+      }
+
+      const { data: contactRows, error: contactsError } = await db.rpc("school_student_school_contacts_for_membership", { p_student_membership_id: studentId });
+      if (requestId !== loadRequestId.current) return;
+      if (contactsError) toast.error(contactsError.message);
+      setContacts(contactRows ?? []);
     } catch (error: unknown) {
+      if (requestId !== loadRequestId.current) return;
       console.error("[Master Minds] SchoolStudentPortal.tsx data load failed", error);
       toast.error(error instanceof Error ? error.message : "This workspace could not load its records. Please retry.");
     } finally {
-      setLoading(false);
+      if (requestId === loadRequestId.current) setLoading(false);
     }
-    setLoading(false);
   }, [schoolId, studentId, activeMembership?.user_id, activeMembership?.section_id, db]);
 
   useEffect(() => { void load(); }, [load]);
@@ -348,7 +381,7 @@ export default function SchoolStudentPortal() {
       </SchoolPanel>
       <div className="grid gap-4 xl:grid-cols-[minmax(240px,0.7fr)_minmax(0,1.3fr)]">
         <SchoolPanel title="Conversations">{conversations.length ? <div className="space-y-1">{conversations.map((conversation) => <button key={conversation.id} onClick={() => setSelectedConversationId(conversation.id)} className={["w-full rounded-md border px-3 py-2.5 text-left", selectedConversationId === conversation.id ? "border-blue-200 bg-blue-50" : "border-transparent hover:bg-slate-50"].join(" ")}><p className="text-sm font-medium text-slate-800">{conversation.conversation_type === "class" ? "Class conversation" : "Direct conversation"}</p><p className="mt-1 text-xs text-slate-500">{conversation.subject_name || "School message"}</p></button>)}</div> : <SchoolEmptyState title="No conversations" description="Start a conversation with an assigned teacher." />}</SchoolPanel>
-        <SchoolPanel title="Messages">{selectedConversationId ? <><div className="max-h-[420px] space-y-3 overflow-y-auto">{messages.map((message) => <div key={message.id} className={["max-w-[85%] rounded-lg px-3 py-2 text-sm", message.sender_membership_id === studentId ? "ml-auto bg-blue-600 text-white" : "bg-slate-100 text-slate-800"].join(" ")}><p>{message.body}</p><p className="mt-1 text-[10px] opacity-70">{memberName(message.sender_membership_id)} · {new Date(message.created_at).toLocaleString()}</p></div>)}</div><form onSubmit={sendMessage} className="mt-4 flex gap-2"><input className={schoolInputClass} value={messageDraft} onChange={(event) => setMessageDraft(event.target.value)} placeholder="Write a message…" /><SchoolPrimaryButton type="submit"><Send className="h-4 w-4" /></SchoolPrimaryButton></form></> : <SchoolEmptyState title="Select a conversation" description="Choose a conversation to read and reply." />}</SchoolPanel>
+        <SchoolPanel title="Messages">{selectedConversationId ? <><div className="max-h-[420px] space-y-3 overflow-y-auto">{messages.map((message) => <div key={message.id} className={["max-w-[85%] rounded-lg px-3 py-2 text-sm", message.sender_membership_id === studentId ? "ml-auto bg-blue-600 text-white" : "bg-slate-100 text-slate-800"].join(" ")}><p>{message.body}</p><p className="mt-1 text-[10px] opacity-70">{memberName(message.sender_membership_id)} · {new Date(message.created_at).toLocaleString()}</p></div>)}</div><form onSubmit={sendMessage} className="mt-4 flex gap-2"><input className={schoolInputClass} value={messageDraft} onChange={(event) => setMessageDraft(event.target.value)} placeholder="Write a message…" /><SchoolPrimaryButton type="submit" aria-label="Send message"><Send className="h-4 w-4" /></SchoolPrimaryButton></form></> : <SchoolEmptyState title="Select a conversation" description="Choose a conversation to read and reply." />}</SchoolPanel>
       </div>
     </div>
   );
