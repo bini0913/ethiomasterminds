@@ -35,8 +35,7 @@ export default function LearnLessonPage() {
   const [saving, setSaving] = useState(false);
   const [exitOpen, setExitOpen] = useState(false);
   const [hintOpen, setHintOpen] = useState(false);
-  const [challengeStartedLocally, setChallengeStartedLocally] = useState(false);
-  const challengeStarted = params.get("started") === "1" || challengeStartedLocally;
+  const [startedChallengeKey, setStartedChallengeKey] = useState<string | null>(null);
   const [lessonStarted, setLessonStarted] = useState(false);
   const [soundOn, setSoundOn] = useState(isLearnSoundOn());
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -54,13 +53,14 @@ export default function LearnLessonPage() {
     const observer = new ResizeObserver(update);
     observer.observe(tray);
     return () => observer.disconnect();
-  });
+  }, []);
   const [step, setStep] = useState(0);
   const [choices, setChoices] = useState<Record<string,string>>({});
   const [done, setDone] = useState(false);
   const [wasAlreadyCompleted, setWasAlreadyCompleted] = useState(false);
   const [results, setResults] = useState<Record<string,{is_correct:boolean;correct_option:string;explanation:string}>>({});
   const routeKey = `${lessonId}:${challengeMode ? "challenge" : "lesson"}:${challengeTopicId}`;
+  const challengeStarted = params.get("started") === "1" || startedChallengeKey === routeKey;
   const previousRouteKey = useRef(routeKey);
   // Reset route-scoped player state before the browser can accept input on the
   // newly navigated route. A passive effect can run after the challenge intro
@@ -75,7 +75,6 @@ export default function LearnLessonPage() {
     setWasAlreadyCompleted(false);
     setHintOpen(false);
     setLessonStarted(false);
-    setChallengeStartedLocally(false);
   }, [routeKey]);
   const blocks = useMemo(() => lesson ? getBlocks(lesson.content) : [], [lesson]);
   const visible = useMemo(() => challengeTopicId
@@ -308,7 +307,7 @@ export default function LearnLessonPage() {
   if(challengeMode&&!challengeStarted&&!done){
     const lessonsCovered=new Set(visible.map(v=>v.lessonId)).size;
     return <div className="learn-boss-intro mx-auto flex min-h-[80vh] max-w-lg flex-col justify-center gap-6 px-4 py-10">
-      <Button variant="ghost" className="self-start" onClick={()=>navigate(returnPath)}><ArrowLeft />Back to road</Button>
+      <Button variant="ghost" className="self-start" onClick={()=>{setStartedChallengeKey(null);navigate(returnPath);}}><ArrowLeft />Back to road</Button>
       <motion.div initial={reduceMotion?false:{scale:0.6,opacity:0}} animate={{scale:1,opacity:1}} transition={reduceMotion?{duration:0}:{type:"spring",stiffness:200,damping:16}} className="mx-auto grid h-24 w-24 place-items-center rounded-3xl bg-accent text-accent-foreground shadow-[0_8px_0_hsl(var(--accent)/0.45)]"><Swords className="h-12 w-12"/></motion.div>
       <div className="text-center"><p className="text-xs font-extrabold uppercase tracking-[.18em] text-accent">Boss Challenge</p><h1 className="mt-2 text-3xl font-extrabold tracking-tight">{topicTitle||"Topic challenge"}</h1>{unitTitle&&<p className="mt-1 text-sm text-muted-foreground">{unitTitle}</p>}</div>
       <div className="grid grid-cols-2 gap-3">
@@ -320,7 +319,7 @@ export default function LearnLessonPage() {
         <li>• Your answers count toward this topic's Boss Challenge and mastery evidence.</li>
         <li>• You can leave at any time; answers already checked stay recorded.</li>
       </ul>
-      <Button size="lg" className="w-full font-extrabold uppercase tracking-wide" disabled={!visible.length} onClick={()=>{setStep(0);setChoices({});setResults({});setDone(false);setChallengeStartedLocally(true);}}><Swords />Start challenge</Button>
+      <Button size="lg" className="w-full font-extrabold uppercase tracking-wide" disabled={!visible.length} onClick={()=>{setStep(0);setChoices({});setResults({});setDone(false);setStartedChallengeKey(routeKey);}}><Swords />Start challenge</Button>
     </div>;
   }
 
