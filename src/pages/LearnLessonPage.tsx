@@ -342,7 +342,7 @@ export default function LearnLessonPage() {
         setChallengeStartedLocally(true);
         const nextParams = new URLSearchParams(params);
         nextParams.set("started", "1");
-        navigate({ search: `?${nextParams.toString()}` }, { replace: true });
+        window.history.replaceState(window.history.state, "", `${window.location.pathname}?${nextParams.toString()}`);
       }}><Swords />Start challenge</Button>
     </div>;
   }
