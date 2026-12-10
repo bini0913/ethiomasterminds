@@ -27,6 +27,7 @@ on:
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/portal-reliability-tests.yml"
+  workflow_dispatch:
 
 concurrency:
   group: portal-reliability-${{ github.workflow }}-${{ github.ref }}
