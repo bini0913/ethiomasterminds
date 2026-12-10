@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(8);
+SELECT plan(9);
 
 SELECT ok(
   to_regprocedure('public.learn_validate_content_parent_scope()') IS NOT NULL,
@@ -44,6 +44,13 @@ SELECT ok(
   position('set search_path' IN lower(pg_get_functiondef('public.learn_validate_content_parent_scope()'::regprocedure))) > 0
   AND position('pg_temp' IN lower(pg_get_functiondef('public.learn_validate_content_parent_scope()'::regprocedure))) > 0,
   'security definer parent validation uses a fixed search path'
+);
+
+SELECT ok(
+  position('session_user = ''postgres'' and tg_op = ''insert''' IN lower(pg_get_functiondef('public.learn_validate_content_parent_scope()'::regprocedure))) > 0
+  AND position('v_curriculum_status in (''draft'', ''published'')' IN lower(pg_get_functiondef('public.learn_validate_content_parent_scope()'::regprocedure))) > 0
+  AND position('new.status = ''draft''' IN lower(pg_get_functiondef('public.learn_validate_content_parent_scope()'::regprocedure))) > 0,
+  'trusted migrations may add only draft child content under a draft chain in a published curriculum'
 );
 
 SELECT * FROM finish();

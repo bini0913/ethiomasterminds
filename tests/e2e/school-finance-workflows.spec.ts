@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 
 const supabaseUrl = process.env.VITE_SUPABASE_URL;
@@ -29,8 +30,8 @@ async function signIn(email: string) {
   return client;
 }
 
-async function authenticatePage(page: Page) {
-  const client = await signIn("ci-finance@masterminds.test");
+async function authenticatePage(page: Page, email = "ci-finance@masterminds.test") {
+  const client = await signIn(email);
   const { data } = await client.auth.getSession();
   const session = data.session;
   if (!session) throw new Error("CI School Finance session was not created.");
@@ -105,6 +106,9 @@ test("School Finance workflows render on desktop, tablet and mobile", async ({ p
         `${viewport.name}: ${workflow.label} should render its own Finance workspace`,
       ).toBeVisible({ timeout: 20_000 });
       if (workflow.label === "Invoices") {
+        const reminderInvoiceSelect = page.getByLabel("Published outstanding invoice");
+        await expect(reminderInvoiceSelect.locator("option")).toHaveCount(1);
+        await expect(page.getByText("Awaiting HR publication").first()).toBeVisible();
         const search = page.getByRole("textbox", { name: "Search invoices" });
         await expect(search).toBeVisible();
         await search.fill(invoiceNumber);
@@ -130,6 +134,20 @@ test("School Finance workflows render on desktop, tablet and mobile", async ({ p
         await expect(page.getByLabel("Report grade")).toBeVisible();
         await expect(page.getByLabel("Report section")).toBeVisible();
         await expect(page.getByRole("button", { name: "Export CSV" })).toBeVisible();
+        if (viewport.name === "desktop") {
+          await page.getByRole("button", { name: "Generate full report" }).click();
+          await expect(page.getByText(/Full report loaded across \d+ invoices and \d+ payments and (?:50[1-9]|5[1-9]\d|[6-9]\d{2,}|\d{4,}) audit events\./).first()).toBeVisible({ timeout: 30_000 });
+          await expect(page.getByRole("button", { name: "Export CSV" })).toBeEnabled();
+          const [reportDownload] = await Promise.all([
+            page.waitForEvent("download"),
+            page.getByRole("button", { name: "Export CSV" }).click(),
+          ]);
+          expect(reportDownload.suggestedFilename()).toMatch(/^school-finance-report-\d{4}-\d{2}-\d{2}\.csv$/);
+          const downloadPath = await reportDownload.path();
+          expect(downloadPath).toBeTruthy();
+          const csvText = await readFile(downloadPath!, "utf8");
+          expect((csvText.match(/"Audit event"/g) ?? []).length).toBeGreaterThan(500);
+        }
       }
     }
   }
@@ -204,6 +222,7 @@ test("HR publication unlocks parent visibility and Finance payment lifecycle sta
     "The shared CI invoice is mutated by the desktop lifecycle test; run the publication/payment lifecycle once.",
   );
   const finance = await signIn("ci-finance@masterminds.test");
+  const hrDirector = await signIn("ci-hr-director@masterminds.test");
   const parent = await signIn("ci-parent@masterminds.test");
 
   const { data: invoice, error: invoiceReadError } = await finance
@@ -218,11 +237,34 @@ test("HR publication unlocks parent visibility and Finance payment lifecycle sta
   expect(invoice?.published_at).toBeNull();
   expect(Number(invoice?.balance)).toBe(1000);
 
-  const { data: publication, error: publicationError } = await finance.rpc(
+  const { data: hrInvoice, error: hrInvoiceReadError } = await hrDirector
+    .from("school_student_invoices")
+    .select("id,invoice_number,published_at")
+    .eq("id", invoice!.id)
+    .single();
+  expect(hrInvoiceReadError, "HR Director can inspect the invoice before publication").toBeNull();
+  expect(hrInvoice?.invoice_number).toBe(invoiceNumber);
+
+  const { error: hrPaymentDenied } = await hrDirector.rpc("school_record_fee_payment", {
+    p_invoice_id: invoice!.id,
+    p_amount: 1,
+    p_payment_method: "cash",
+    p_reference: "CI HR separation-of-duties probe",
+  });
+  expect(hrPaymentDenied, "HR Director must not record payments").not.toBeNull();
+  expect(hrPaymentDenied?.message).toMatch(/School Finance permission required/i);
+
+  const { error: financePublishDenied } = await finance.rpc("school_hr_publish_student_invoice", {
+    p_invoice_id: invoice!.id,
+  });
+  expect(financePublishDenied, "Finance must not publish its own invoices").not.toBeNull();
+  expect(financePublishDenied?.message).toMatch(/active HR Director appointment/i);
+
+  const { data: publication, error: publicationError } = await hrDirector.rpc(
     "school_hr_publish_student_invoice",
     { p_invoice_id: invoice!.id },
   );
-  expect(publicationError, "The CI Finance identity has an active HR Director appointment").toBeNull();
+  expect(publicationError, "The separate CI HR Director identity has the guarded publication appointment").toBeNull();
   expect(publication?.published).toBe(true);
   expect(publication?.already_published).toBe(false);
 
@@ -243,6 +285,32 @@ test("HR publication unlocks parent visibility and Finance payment lifecycle sta
     .ilike("message", "%" + invoiceNumber + "%");
   expect(publicationNoticeError).toBeNull();
   expect(publicationNotices?.length).toBeGreaterThan(0);
+
+  const { data: reminderCount, error: reminderError } = await finance.rpc("school_send_fee_reminder", {
+    p_invoice_id: invoice!.id,
+    p_message: "CI published invoice reminder",
+  });
+  expect(reminderError).toBeNull();
+  expect(reminderCount).toBe(1);
+
+  const { data: parentReminderNotices, error: parentReminderError } = await parent
+    .from("school_parent_notifications")
+    .select("id,title,message")
+    .eq("school_id", schoolId)
+    .eq("title", "School fee payment reminder")
+    .ilike("message", "%CI published invoice reminder%");
+  expect(parentReminderError).toBeNull();
+  expect(parentReminderNotices?.length).toBe(1);
+
+  const parentB = await signIn("ci-parent-b@masterminds.test");
+  const { data: unrelatedParentReminders, error: unrelatedReminderError } = await parentB
+    .from("school_parent_notifications")
+    .select("id")
+    .eq("school_id", schoolId)
+    .eq("title", "School fee payment reminder")
+    .ilike("message", "%CI published invoice reminder%");
+  expect(unrelatedReminderError).toBeNull();
+  expect(unrelatedParentReminders ?? []).toHaveLength(0);
 
   const { data: firstPaymentId, error: partialPaymentError } = await finance.rpc(
     "school_record_fee_payment",
@@ -297,12 +365,38 @@ test("HR publication unlocks parent visibility and Finance payment lifecycle sta
   expect(receipts).toHaveLength(2);
   expect(receipts?.every((receipt) => Boolean(receipt.receipt_number))).toBe(true);
 
+  const { data: hrPaymentRecords, error: hrPaymentReadError } = await hrDirector
+    .from("school_fee_payments")
+    .select("id,amount,receipt_number,status")
+    .eq("invoice_id", invoice!.id);
+  expect(hrPaymentReadError, "HR Director retains read-only payment and receipt visibility").toBeNull();
+  expect(hrPaymentRecords).toHaveLength(2);
+
+  const financeContext = await browser.newContext({ baseURL: "http://127.0.0.1:4173" });
+  try {
+    const financePage = await financeContext.newPage();
+    await authenticatePage(financePage);
+    await financePage.goto("/school/finance", { waitUntil: "domcontentloaded" });
+    await expect(financePage.getByRole("heading", { name: /School finance overview/i })).toBeVisible();
+    await financePage.getByRole("button", { name: "Payments & Receipts", exact: true }).click();
+    await expect(financePage.getByRole("button", { name: "Print receipt" }).first()).toBeVisible();
+  } finally {
+    await financeContext.close();
+  }
+
   const { data: parentReceipts, error: parentReceiptError } = await parent
     .from("school_fee_payments")
     .select("id,invoice_id,amount,receipt_number,status")
     .eq("invoice_id", invoice!.id);
   expect(parentReceiptError).toBeNull();
   expect(parentReceipts).toHaveLength(2);
+
+  const { error: hrReverseDenied } = await hrDirector.rpc("school_reverse_fee_payment", {
+    p_payment_id: firstPaymentId,
+    p_reason: "CI HR reversal denial probe",
+  });
+  expect(hrReverseDenied, "HR Director must not reverse Finance payments").not.toBeNull();
+  expect(hrReverseDenied?.message).toMatch(/School Finance permission required/i);
 
   const { error: reverseError } = await finance.rpc("school_reverse_fee_payment", {
     p_payment_id: firstPaymentId,
@@ -338,8 +432,50 @@ test("HR publication unlocks parent visibility and Finance payment lifecycle sta
   expect(duplicateReversalError?.message).toMatch(/confirmed payment/i);
 });
 
+test("Concurrent payments cannot over-collect an invoice", async ({ page }, testInfo) => {
+  void page;
+  test.skip(testInfo.project.name === "mobile-chromium", "The concurrent payment assertion depends on the desktop-only invoice lifecycle fixture.");
+  const finance = await signIn("ci-finance@masterminds.test");
+  const { data: invoice, error: invoiceError } = await finance
+    .from("school_student_invoices")
+    .select("id,balance")
+    .eq("school_id", schoolId)
+    .eq("invoice_number", invoiceNumber)
+    .single();
+  expect(invoiceError).toBeNull();
+  expect(Number(invoice?.balance)).toBe(400);
 
-test("Parent B cannot read Parent A published invoice or payment receipts", async () => {
+  const attempts = await Promise.all([
+    finance.rpc("school_record_fee_payment", {
+      p_invoice_id: invoice!.id,
+      p_amount: 300,
+      p_payment_method: "cash",
+      p_reference: "CI concurrent payment A",
+    }),
+    finance.rpc("school_record_fee_payment", {
+      p_invoice_id: invoice!.id,
+      p_amount: 300,
+      p_payment_method: "bank_transfer",
+      p_reference: "CI concurrent payment B",
+    }),
+  ]);
+  expect(attempts.filter((attempt) => !attempt.error)).toHaveLength(1);
+  expect(attempts.filter((attempt) => attempt.error)).toHaveLength(1);
+
+  const { data: afterConcurrent, error: concurrentReadError } = await finance
+    .from("school_student_invoices")
+    .select("paid_amount,balance,status")
+    .eq("id", invoice!.id)
+    .single();
+  expect(concurrentReadError).toBeNull();
+  expect(Number(afterConcurrent?.paid_amount)).toBe(900);
+  expect(Number(afterConcurrent?.balance)).toBe(100);
+  expect(afterConcurrent?.status).toBe("partial");
+});
+
+test("Parent B cannot read Parent A published invoice or payment receipts", async ({ page }, testInfo) => {
+  void page;
+  test.skip(testInfo.project.name === "mobile-chromium", "This parent-isolation assertion depends on the desktop invoice lifecycle publication fixture.");
   const finance = await signIn("ci-finance@masterminds.test");
   const parentA = await signIn("ci-parent@masterminds.test");
   const parentB = await signIn("ci-parent-b@masterminds.test");
@@ -383,4 +519,28 @@ test("Finance cannot read invoices belonging to another school", async () => {
     .eq("school_id", otherSchoolId);
   expect(error).toBeNull();
   expect(data ?? []).toHaveLength(0);
+  const { data: payments, error: paymentError } = await finance
+    .from("school_fee_payments")
+    .select("id,school_id,receipt_number")
+    .eq("school_id", otherSchoolId);
+  expect(paymentError).toBeNull();
+  expect(payments ?? []).toHaveLength(0);
+});
+
+
+test("Outstanding school fees never gate student Learn access", async ({ page }) => {
+  const finance = await signIn("ci-finance@masterminds.test");
+  const { data: invoice, error } = await finance
+    .from("school_student_invoices")
+    .select("balance")
+    .eq("school_id", schoolId)
+    .eq("invoice_number", invoiceNumber)
+    .single();
+  expect(error).toBeNull();
+  expect(Number(invoice?.balance)).toBeGreaterThan(0);
+
+  await authenticatePage(page, "ci-student@masterminds.test");
+  await page.goto("/learn", { waitUntil: "domcontentloaded" });
+  await expect(page).not.toHaveURL(/(?:billing|finance|payment)/i);
+  await expect(page.locator("body")).not.toContainText(/payment required|pay (?:your )?school fees to continue|access blocked due to unpaid fees/i);
 });

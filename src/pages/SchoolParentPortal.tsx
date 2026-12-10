@@ -1,7 +1,7 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   LayoutDashboard, Users, GraduationCap, CalendarCheck, ShieldCheck,
-  ClipboardList, Wallet, MessageSquare, Bell, RefreshCw, Send, Check,
+  ClipboardList, Wallet, MessageSquare, Bell, RefreshCw, Send, Check, Printer,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -12,6 +12,21 @@ import {
   SchoolPrimaryButton, SchoolSecondaryButton, SchoolField,
   schoolInputClass, schoolSelectClass,
 } from "@/components/school/SchoolPortalPrimitives";
+
+const PARENT_DATA_PAGE_SIZE = 500;
+
+async function fetchAllRows<T>(
+  fetchPage: (from: number, to: number) => Promise<{ data: T[] | null; error: { message?: string } | null }>,
+): Promise<T[]> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += PARENT_DATA_PAGE_SIZE) {
+    const { data, error } = await fetchPage(from, from + PARENT_DATA_PAGE_SIZE - 1);
+    if (error) throw error;
+    const page = data ?? [];
+    rows.push(...page);
+    if (page.length < PARENT_DATA_PAGE_SIZE) return rows;
+  }
+}
 
 const navItems: SchoolNavItem[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
@@ -51,96 +66,144 @@ export default function SchoolParentPortal() {
   const [contacts, setContacts] = useState<any[]>([]);
   const [newTeacherId, setNewTeacherId] = useState("");
   const [newMessage, setNewMessage] = useState("");
+  const loadRequestRef = useRef(0);
+  const loadedScopeRef = useRef<string | null>(null);
+  const contactsRequestRef = useRef(0);
 
   const load = useCallback(async () => {
-    if (!schoolId || !activeMembership?.id) return;
+    const requestId = ++loadRequestRef.current;
+    const isCurrentRequest = () => loadRequestRef.current === requestId;
+    const scopeKey = `${schoolId ?? ""}:${activeMembership?.id ?? ""}`;
+
+    if (loadedScopeRef.current !== scopeKey) {
+      loadedScopeRef.current = scopeKey;
+      setChildren([]); setProfiles({}); setSelectedChildId("");
+      setResults([]); setTerms([]); setAttendanceRecords([]); setAttendanceSessions([]);
+      setBehaviorReports([]); setHomework([]); setHomeworkSubmissions([]);
+      setInvoices([]); setPayments([]); setNotifications([]); setAnnouncements([]);
+      setConversations([]); setMessages([]); setContacts([]); setSelectedConversationId("");
+    }
+
+    if (!schoolId || !activeMembership?.id) {
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     try {
-    const { data: links, error: linksError } = await db.from("school_parent_student_links")
-      .select("student_membership_id,status")
-      .eq("school_id", schoolId)
-      .eq("parent_membership_id", activeMembership.id)
-      .eq("status", "active");
-    if (linksError) {
-      toast.error(linksError.message);
-      setLoading(false);
-      return;
-    }
-    const studentIds: string[] = [...new Set<string>((links ?? []).map((link: any) => String(link.student_membership_id)))];
-    if (!studentIds.length) {
-      setChildren([]); setResults([]); setAttendanceRecords([]); setAttendanceSessions([]);
-      setBehaviorReports([]); setHomework([]); setHomeworkSubmissions([]); setInvoices([]);
-      setPayments([]); setNotifications([]); setAnnouncements([]); setConversations([]);
-      setLoading(false);
-      return;
-    }
+      const links = await fetchAllRows<any>(async (from, to) => await db
+        .from("school_parent_student_links")
+        .select("student_membership_id,status")
+        .eq("school_id", schoolId)
+        .eq("parent_membership_id", activeMembership.id)
+        .eq("status", "active")
+        .order("student_membership_id", { ascending: true })
+        .range(from, to));
+      if (!isCurrentRequest()) return;
 
-    const [
-      childrenRes, resultsRes, attendanceRes, behaviorRes, homeworkRes,
-      submissionsRes, invoicesRes, notificationsRes, announcementsRes, conversationsRes,
-    ] = await Promise.all([
-      db.from("school_memberships").select("id,user_id,school_role,status,grade_label,section_id,student_number,school_username").eq("school_id", schoolId).in("id", studentIds),
-      db.from("school_term_results").select("id,term_id,student_membership_id,section_id,grade_label,subject_name,average_score,letter_grade,rank_position,overall_average_score,overall_rank_position,status,published_at").eq("school_id", schoolId).in("student_membership_id", studentIds).eq("status", "published").order("published_at", { ascending: false }),
-      db.from("school_attendance_records").select("id,session_id,student_membership_id,attendance_status,note,created_at").eq("school_id", schoolId).in("student_membership_id", studentIds).order("created_at", { ascending: false }).limit(300),
-      db.from("school_behavior_reports").select("id,student_membership_id,report_type,severity,description,review_note,reviewed_at,created_at,status").eq("school_id", schoolId).in("student_membership_id", studentIds).eq("status", "approved").order("reviewed_at", { ascending: false }).limit(100),
-      db.from("school_homework_assignments").select("id,title,section_id,subject_name,instructions,due_at,status,created_at").eq("school_id", schoolId).eq("status", "approved").order("due_at", { ascending: true }),
-      db.from("school_homework_submissions").select("id,homework_id,student_membership_id,status,grade,feedback,submitted_at").eq("school_id", schoolId).in("student_membership_id", studentIds),
-      db.from("school_student_invoices").select("id,invoice_number,student_membership_id,description,amount,paid_amount,balance,currency,due_date,status").eq("school_id", schoolId).in("student_membership_id", studentIds).order("created_at", { ascending: false }),
-      db.from("school_parent_notifications").select("id,student_membership_id,notification_type,title,message,read_at,created_at").eq("school_id", schoolId).eq("parent_membership_id", activeMembership.id).order("created_at", { ascending: false }).limit(100),
-      db.from("school_announcements").select("id,title,body,audience_type,grade_label,section_id,created_at,status").eq("school_id", schoolId).eq("status", "published").order("created_at", { ascending: false }).limit(100),
-      db.from("school_conversations").select("id,conversation_type,section_id,student_membership_id,subject_name,last_message_at").eq("school_id", schoolId).order("last_message_at", { ascending: false }).limit(100),
-    ]);
+      const studentIds: string[] = [...new Set(links.map((link: any) => String(link.student_membership_id)))];
+      if (!studentIds.length) {
+        setChildren([]); setProfiles({}); setSelectedChildId("");
+        setResults([]); setTerms([]); setAttendanceRecords([]); setAttendanceSessions([]);
+        setBehaviorReports([]); setHomework([]); setHomeworkSubmissions([]);
+        setInvoices([]); setPayments([]); setNotifications([]); setAnnouncements([]);
+        setConversations([]); setMessages([]); setContacts([]); setSelectedConversationId("");
+        return;
+      }
 
-    const firstError = [childrenRes, resultsRes, attendanceRes, behaviorRes, homeworkRes, submissionsRes, invoicesRes, notificationsRes, announcementsRes, conversationsRes].find((result) => result.error)?.error;
-    if (firstError) {
-      toast.error(firstError.message || "Parent records could not be loaded.");
-      setLoading(false);
-      return;
-    }
-    setChildren(childrenRes.data ?? []);
-    setResults(resultsRes.data ?? []);
-    setAttendanceRecords(attendanceRes.data ?? []);
-    setBehaviorReports(behaviorRes.data ?? []);
-    setHomework(homeworkRes.data ?? []);
-    setHomeworkSubmissions(submissionsRes.data ?? []);
-    setInvoices(invoicesRes.data ?? []);
-    setNotifications(notificationsRes.data ?? []);
-    setAnnouncements(announcementsRes.data ?? []);
-    setConversations(conversationsRes.data ?? []);
-    if (!selectedChildId || !studentIds.includes(selectedChildId)) setSelectedChildId(studentIds[0]);
+      const [
+        childrenRows, resultRows, attendanceRows, behaviorRows, homeworkRows,
+        submissionRows, invoiceRows, notificationRows, announcementRows, conversationRows,
+      ] = await Promise.all([
+        fetchAllRows<any>(async (from, to) => await db.from("school_memberships")
+          .select("id,user_id,school_role,status,grade_label,section_id,student_number,school_username")
+          .eq("school_id", schoolId).in("id", studentIds)
+          .order("id", { ascending: true }).range(from, to)),
+        fetchAllRows<any>(async (from, to) => await db.from("school_term_results")
+          .select("id,term_id,student_membership_id,section_id,grade_label,subject_name,average_score,letter_grade,rank_position,overall_average_score,overall_rank_position,status,published_at")
+          .eq("school_id", schoolId).in("student_membership_id", studentIds).eq("status", "published")
+          .order("published_at", { ascending: false }).order("id", { ascending: true }).range(from, to)),
+        fetchAllRows<any>(async (from, to) => await db.from("school_attendance_records")
+          .select("id,session_id,student_membership_id,attendance_status,note,created_at")
+          .eq("school_id", schoolId).in("student_membership_id", studentIds)
+          .order("created_at", { ascending: false }).order("id", { ascending: true }).range(from, to)),
+        fetchAllRows<any>(async (from, to) => await db.from("school_behavior_reports")
+          .select("id,student_membership_id,report_type,severity,description,review_note,reviewed_at,created_at,status")
+          .eq("school_id", schoolId).in("student_membership_id", studentIds).eq("status", "approved")
+          .order("reviewed_at", { ascending: false }).order("id", { ascending: true }).range(from, to)),
+        fetchAllRows<any>(async (from, to) => await db.from("school_homework_assignments")
+          .select("id,title,section_id,subject_name,instructions,due_at,status,created_at")
+          .eq("school_id", schoolId).eq("status", "approved")
+          .order("due_at", { ascending: true }).order("id", { ascending: true }).range(from, to)),
+        fetchAllRows<any>(async (from, to) => await db.from("school_homework_submissions")
+          .select("id,homework_id,student_membership_id,status,grade,feedback,submitted_at")
+          .eq("school_id", schoolId).in("student_membership_id", studentIds)
+          .order("submitted_at", { ascending: false }).order("id", { ascending: true }).range(from, to)),
+        fetchAllRows<any>(async (from, to) => await db.from("school_student_invoices")
+          .select("id,invoice_number,student_membership_id,description,amount,paid_amount,balance,currency,due_date,status,published_at,created_at")
+          .eq("school_id", schoolId).in("student_membership_id", studentIds)
+          .order("created_at", { ascending: false }).order("id", { ascending: true }).range(from, to)),
+        fetchAllRows<any>(async (from, to) => await db.from("school_parent_notifications")
+          .select("id,student_membership_id,notification_type,title,message,read_at,created_at")
+          .eq("school_id", schoolId).eq("parent_membership_id", activeMembership.id)
+          .order("created_at", { ascending: false }).order("id", { ascending: true }).range(from, to)),
+        fetchAllRows<any>(async (from, to) => await db.from("school_announcements")
+          .select("id,title,body,audience_type,grade_label,section_id,created_at,status")
+          .eq("school_id", schoolId).eq("status", "published")
+          .order("created_at", { ascending: false }).order("id", { ascending: true }).range(from, to)),
+        fetchAllRows<any>(async (from, to) => await db.from("school_conversations")
+          .select("id,conversation_type,section_id,student_membership_id,subject_name,last_message_at")
+          .eq("school_id", schoolId)
+          .order("last_message_at", { ascending: false }).order("id", { ascending: true }).range(from, to)),
+      ]);
+      if (!isCurrentRequest()) return;
 
-    const { data: termRows, error: termError } = await db.from("school_terms").select("id,name,term_number").eq("school_id", schoolId);
-    if (termError) toast.error(termError.message);
-    setTerms(termRows ?? []);
+      const termRows = await fetchAllRows<any>(async (from, to) => await db.from("school_terms")
+        .select("id,name,term_number").eq("school_id", schoolId)
+        .order("term_number", { ascending: true }).order("id", { ascending: true }).range(from, to));
+      if (!isCurrentRequest()) return;
 
-    const sessionIds = [...new Set((attendanceRes.data ?? []).map((record: any) => record.session_id))];
-    if (sessionIds.length) {
-      const { data: sessionRows, error: sessionError } = await db.from("school_attendance_sessions").select("id,attendance_date,section_id,status").eq("school_id", schoolId).in("id", sessionIds);
-      if (sessionError) toast.error(sessionError.message);
-      setAttendanceSessions(sessionRows ?? []);
-    } else setAttendanceSessions([]);
+      const sessionRows = await fetchAllRows<any>(async (from, to) => await db.from("school_attendance_sessions")
+        .select("id,attendance_date,section_id,status").eq("school_id", schoolId)
+        .order("attendance_date", { ascending: false }).order("id", { ascending: true }).range(from, to));
+      if (!isCurrentRequest()) return;
 
-    const invoiceIds = (invoicesRes.data ?? []).map((invoice: any) => invoice.id);
-    if (invoiceIds.length) {
-      const { data: paymentRows, error: paymentError } = await db.from("school_fee_payments").select("id,invoice_id,amount,payment_method,reference,receipt_number,status,received_at").eq("school_id", schoolId).in("invoice_id", invoiceIds).order("received_at", { ascending: false });
-      if (paymentError) toast.error(paymentError.message);
-      setPayments(paymentRows ?? []);
-    } else setPayments([]);
+      const paymentRows = await fetchAllRows<any>(async (from, to) => await db.from("school_fee_payments")
+        .select("id,invoice_id,amount,payment_method,reference,receipt_number,status,reversal_reason,received_at")
+        .eq("school_id", schoolId)
+        .order("received_at", { ascending: false }).order("id", { ascending: true }).range(from, to));
+      if (!isCurrentRequest()) return;
 
-    const userIds = (childrenRes.data ?? []).map((child: any) => child.user_id);
-    if (userIds.length) {
-      const { data: profileRows, error: profileError } = await db.from("profiles").select("id,name,username,grade,age").in("id", userIds);
-      if (profileError) toast.error(profileError.message);
-      setProfiles(Object.fromEntries((profileRows ?? []).map((profile: any) => [profile.id, profile])));
-    }
+      const userIds = childrenRows.map((child: any) => child.user_id).filter(Boolean);
+      const profileRows = userIds.length
+        ? await fetchAllRows<any>(async (from, to) => await db.from("profiles")
+            .select("id,name,username,grade").in("id", userIds)
+            .order("id", { ascending: true }).range(from, to))
+        : [];
+      if (!isCurrentRequest()) return;
 
+      setChildren(childrenRows);
+      setResults(resultRows);
+      setAttendanceRecords(attendanceRows);
+      setBehaviorReports(behaviorRows);
+      setHomework(homeworkRows);
+      setHomeworkSubmissions(submissionRows);
+      setInvoices(invoiceRows);
+      setNotifications(notificationRows);
+      setAnnouncements(announcementRows);
+      setConversations(conversationRows);
+      setTerms(termRows);
+      setAttendanceSessions(sessionRows);
+      setPayments(paymentRows);
+      setProfiles(Object.fromEntries(profileRows.map((profile: any) => [profile.id, profile])));
+      if (!selectedChildId || !studentIds.includes(selectedChildId)) setSelectedChildId(studentIds[0]);
     } catch (error: unknown) {
+      if (!isCurrentRequest()) return;
       console.error("[Master Minds] SchoolParentPortal.tsx data load failed", error);
       toast.error(error instanceof Error ? error.message : "This workspace could not load its records. Please retry.");
     } finally {
-      setLoading(false);
+      if (isCurrentRequest()) setLoading(false);
     }
-    setLoading(false);
   }, [schoolId, activeMembership?.id, selectedChildId, db]);
 
   useEffect(() => { void load(); }, [load]);
@@ -153,6 +216,9 @@ export default function SchoolParentPortal() {
   const selectedHomework = homework.filter((item) => item.section_id === selectedChild?.section_id);
   const selectedSubmissions = homeworkSubmissions.filter((submission) => submission.student_membership_id === selectedChildId);
   const selectedInvoices = invoices.filter((invoice) => invoice.student_membership_id === selectedChildId);
+  const selectedConversations = conversations.filter((conversation) => conversation.conversation_type === "direct"
+    ? conversation.student_membership_id === selectedChildId
+    : Boolean(selectedChild?.section_id && conversation.section_id === selectedChild.section_id));
   const unreadCount = notifications.filter((notification) => !notification.read_at).length;
   const outstandingByCurrency = selectedInvoices.reduce((totals: Record<string, number>, invoice) => {
     const currency = invoice.currency || "ETB";
@@ -173,22 +239,31 @@ export default function SchoolParentPortal() {
     return child?.grade_label || "School section";
   };
 
-  const loadContactsForChild = async (student: any) => {
-    if (!student?.id) { setContacts([]); return; }
-    const { data, error } = await db.rpc("school_parent_school_contacts", { p_student_membership_id: student.id });
-    if (error) {
-      setContacts([]);
-      toast.error(error.message);
-      return;
-    }
-    setContacts(data ?? []);
-  };
+  const selectedChildMembershipId = selectedChild?.id;
 
-  useEffect(() => { if (selectedChild) void loadContactsForChild(selectedChild); else setContacts([]); }, [selectedChild?.id]);
+  useEffect(() => {
+    const requestId = ++contactsRequestRef.current;
+    if (!selectedChildMembershipId) { setContacts([]); return; }
+    void (async () => {
+      const { data, error } = await db.rpc("school_parent_school_contacts", { p_student_membership_id: selectedChildMembershipId });
+      if (requestId !== contactsRequestRef.current) return;
+      if (error) {
+        setContacts([]);
+        toast.error(error.message);
+        return;
+      }
+      setContacts(data ?? []);
+    })();
+    return () => { contactsRequestRef.current += 1; };
+  }, [selectedChildMembershipId, db]);
 
   const markNotificationRead = async (notification: any) => {
-    const { error } = await db.from("school_parent_notifications").update({ read_at: new Date().toISOString() }).eq("id", notification.id);
-    if (error) return toast.error(error.message);
+    const { data, error } = await db.from("school_parent_notifications")
+      .update({ read_at: new Date().toISOString() })
+      .eq("id", notification.id)
+      .select("id")
+      .maybeSingle();
+    if (error || !data) return toast.error(error?.message || "This notification is no longer available for an active linked child.");
     await load();
   };
 
@@ -203,20 +278,47 @@ export default function SchoolParentPortal() {
       p_subject_name: null,
     });
     if (error) return toast.error(error.message);
-    setSelectedConversationId(data);
+    const { data: conversation, error: conversationError } = await db
+      .from("school_conversations")
+      .select("id,conversation_type,section_id,student_membership_id,subject_name,last_message_at")
+      .eq("id", data)
+      .maybeSingle();
+    if (conversationError || !conversation) return toast.error(conversationError?.message || "The conversation was created but could not be opened.");
+    setConversations((current) => [conversation, ...current.filter((item) => item.id !== conversation.id)]);
     setNewTeacherId("");
+    setSelectedConversationId(data);
     toast.success("Conversation created.");
-    await load();
   };
+
+  useEffect(() => {
+    if (!selectedConversationId) { setMessages([]); return; }
+    const conversation = conversations.find((item) => item.id === selectedConversationId);
+    if (!conversation) { setSelectedConversationId(""); setMessages([]); return; }
+    const belongsToSelectedChild = conversation.conversation_type === "direct"
+      ? conversation.student_membership_id === selectedChildId
+      : conversation.section_id === selectedChild?.section_id;
+    if (!belongsToSelectedChild) {
+      setSelectedConversationId("");
+      setMessages([]);
+    }
+  }, [selectedChildId, selectedChild?.section_id, selectedConversationId, conversations]);
 
   useEffect(() => {
     if (!selectedConversationId || !schoolId) { setMessages([]); return; }
     let cancelled = false;
     const fetchMessages = async () => {
-      const { data, error } = await db.from("school_messages").select("id,body,sender_membership_id,created_at").eq("school_id", schoolId).eq("conversation_id", selectedConversationId).order("created_at", { ascending: true });
-      if (!cancelled) {
-        if (error) toast.error(error.message);
-        else setMessages(data ?? []);
+      try {
+        const rows = await fetchAllRows<any>(async (from, to) => await db
+          .from("school_messages")
+          .select("id,body,sender_membership_id,created_at")
+          .eq("school_id", schoolId)
+          .eq("conversation_id", selectedConversationId)
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true })
+          .range(from, to));
+        if (!cancelled) setMessages(rows);
+      } catch (error) {
+        if (!cancelled) toast.error(error instanceof Error ? error.message : "Messages could not be loaded.");
       }
     };
     void fetchMessages();
@@ -232,8 +334,67 @@ export default function SchoolParentPortal() {
     });
     if (error) return toast.error(error.message);
     setNewMessage("");
-    const { data } = await db.from("school_messages").select("id,body,sender_membership_id,created_at").eq("school_id", schoolId).eq("conversation_id", selectedConversationId).order("created_at", { ascending: true });
-    setMessages(data ?? []);
+    try {
+      const rows = await fetchAllRows<any>(async (from, to) => await db
+        .from("school_messages")
+        .select("id,body,sender_membership_id,created_at")
+        .eq("school_id", schoolId)
+        .eq("conversation_id", selectedConversationId)
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to));
+      setMessages(rows);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "The message was sent, but the conversation could not refresh.");
+    }
+  };
+
+  const printParentReceipt = (payment: any) => {
+    const invoice = invoices.find((item) => item.id === payment.invoice_id);
+    if (!invoice || !invoice.published_at) return toast.error("The published invoice for this receipt is not available.");
+    const popup = window.open("", "_blank", "width=800,height=900");
+    if (!popup) return toast.error("Allow pop-ups to print this receipt.");
+    const escapeHtml = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, (character) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+    }[character] || character));
+    const isReversed = payment.status === "reversed";
+    const receiptDate = payment.received_at ? new Date(payment.received_at).toLocaleString() : "—";
+    const method = String(payment.payment_method || "other").replace(/_/g, " ");
+    const html = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>School receipt ${escapeHtml(payment.receipt_number)}</title>
+<style>
+*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#172033;margin:0;padding:36px;background:#fff}
+main{max-width:720px;margin:0 auto;border:1px solid #dbe2ea;padding:36px}
+h1{font-size:25px;margin:0 0 6px}p{color:#526174;line-height:1.5}.meta{display:flex;justify-content:space-between;gap:20px;border-bottom:1px solid #e2e8f0;padding:16px 0}
+dl{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:24px 0}dt{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#64748b}dd{margin:6px 0 0;font-size:15px;font-weight:600}
+.amount{margin:28px 0;padding:22px;background:#f1f5f9;border-radius:8px}.amount strong{font-size:30px}
+.notice{border:2px solid #b91c1c;color:#991b1b;padding:12px;font-weight:700;margin:18px 0}
+footer{border-top:1px solid #e2e8f0;padding-top:16px;font-size:12px;color:#64748b}
+@media print{body{padding:0}main{border:0;max-width:none;padding:18px}.no-print{display:none}}
+</style></head><body><main>
+<div class="meta"><div><h1>School payment receipt</h1><p>Official payment ledger record</p></div><div><strong>${escapeHtml(payment.receipt_number)}</strong><p>${escapeHtml(receiptDate)}</p></div></div>
+${isReversed ? '<div class="notice">REVERSED — THIS RECEIPT IS NOT VALID AS PROOF OF A COMPLETED PAYMENT</div>' : ""}
+<div class="amount"><p>Amount received</p><strong>${escapeHtml(invoice.currency)} ${escapeHtml(Number(payment.amount).toLocaleString())}</strong><p>${isReversed ? "Reversed" : "Confirmed"}</p></div>
+<dl>
+<div><dt>Student</dt><dd>${escapeHtml(memberName(invoice.student_membership_id))}</dd></div>
+<div><dt>Invoice number</dt><dd>${escapeHtml(invoice.invoice_number)}</dd></div>
+<div><dt>Fee description</dt><dd>${escapeHtml(invoice.description || "School fees")}</dd></div>
+<div><dt>Payment method</dt><dd>${escapeHtml(method)}</dd></div>
+<div><dt>Reference</dt><dd>${escapeHtml(payment.reference || "—")}</dd></div>
+<div><dt>Payment date</dt><dd>${escapeHtml(receiptDate)}</dd></div>
+<div><dt>Invoice amount</dt><dd>${escapeHtml(invoice.currency)} ${escapeHtml(Number(invoice.amount).toLocaleString())}</dd></div>
+<div><dt>Current invoice balance</dt><dd>${escapeHtml(invoice.currency)} ${escapeHtml(Number(invoice.balance).toLocaleString())}</dd></div>
+</dl>
+${isReversed && payment.reversal_reason ? '<p><strong>Reversal reason:</strong> ' + escapeHtml(payment.reversal_reason) + '</p>' : ""}
+<footer>This receipt reflects the payment ledger status at the time it was printed.</footer>
+<p class="no-print"><button onclick="window.print()">Print / Save as PDF</button></p>
+</main></body></html>`;
+    popup.document.open();
+    popup.document.write(html);
+    popup.document.close();
+    popup.focus();
+    popup.print();
   };
 
   const renderChildSelector = () => (
@@ -341,19 +502,57 @@ export default function SchoolParentPortal() {
     </div>
   );
 
-  const renderFees = () => (
-    <div className="space-y-5">
-      <SchoolPageHeading title="School fees & payments" description="Review invoices, balances, payment history, and receipts for the selected child." />
-      {renderChildSelector()}
-      <div className="grid gap-3 sm:grid-cols-3"><SchoolMetric label="Invoices" value={selectedInvoices.length} detail="School-issued invoices" icon={Wallet} /><SchoolMetric label="Outstanding" value={outstandingSummary} detail="Unpaid balances" icon={Wallet} /><SchoolMetric label="Payments" value={payments.filter((payment) => selectedInvoices.some((invoice) => invoice.id === payment.invoice_id)).length} detail="Confirmed payment records" icon={Check} /></div>
-      <SchoolPanel title="Invoices">
-        {selectedInvoices.length ? <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Invoice</th><th className="pb-2">Description</th><th className="pb-2">Amount</th><th className="pb-2">Balance</th><th className="pb-2">Due date</th><th className="pb-2">Status</th></tr></thead><tbody className="divide-y divide-slate-100">{selectedInvoices.map((invoice) => <tr key={invoice.id}><td className="py-3 font-medium text-slate-800">{invoice.invoice_number}</td><td className="py-3 text-slate-600">{invoice.description}</td><td className="py-3 text-slate-600">{invoice.currency} {Number(invoice.amount).toLocaleString()}</td><td className="py-3 font-medium text-slate-800">{invoice.currency} {Number(invoice.balance).toLocaleString()}</td><td className="py-3 text-slate-600">{invoice.due_date || "—"}</td><td className="py-3"><SchoolStatus value={invoice.status} /></td></tr>)}</tbody></table></div> : <SchoolEmptyState title="No invoices" description="Invoices issued by School Finance will appear here." />}
-      </SchoolPanel>
-      <SchoolPanel title="Payment history">
-        {payments.filter((payment) => selectedInvoices.some((invoice) => invoice.id === payment.invoice_id)).length ? <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Receipt</th><th className="pb-2">Invoice</th><th className="pb-2">Amount</th><th className="pb-2">Method</th><th className="pb-2">Date</th></tr></thead><tbody className="divide-y divide-slate-100">{payments.filter((payment) => selectedInvoices.some((invoice) => invoice.id === payment.invoice_id)).map((payment) => <tr key={payment.id}><td className="py-3 font-medium text-slate-800">{payment.receipt_number}</td><td className="py-3 text-slate-600">{selectedInvoices.find((invoice) => invoice.id === payment.invoice_id)?.invoice_number}</td><td className="py-3 text-slate-600">{payment.amount.toLocaleString()}</td><td className="py-3 capitalize text-slate-600">{payment.payment_method.replace("_", " ")}</td><td className="py-3 text-slate-600">{new Date(payment.received_at).toLocaleDateString()}</td></tr>)}</tbody></table></div> : <SchoolEmptyState title="No payments recorded" description="Confirmed payments and receipts will appear here." />}
-      </SchoolPanel>
-    </div>
-  );
+  const renderFees = () => {
+    const selectedPayments = payments.filter((payment) => selectedInvoices.some((invoice) => invoice.id === payment.invoice_id));
+    const confirmedPayments = selectedPayments.filter((payment) => payment.status === "confirmed");
+    return (
+      <div className="space-y-5">
+        <SchoolPageHeading title="School fees & payments" description="Review published invoices, balances, payment history, and printable receipts for the selected child." />
+        {renderChildSelector()}
+        <div className="grid gap-3 sm:grid-cols-3">
+          <SchoolMetric label="Invoices" value={selectedInvoices.length} detail="Published school invoices" icon={Wallet} />
+          <SchoolMetric label="Outstanding" value={outstandingSummary} detail="Unpaid balances" icon={Wallet} />
+          <SchoolMetric label="Confirmed payments" value={confirmedPayments.length} detail="Reversed payments are excluded" icon={Check} />
+        </div>
+        <SchoolPanel title="Invoices">
+          {selectedInvoices.length ? <div className="overflow-x-auto">
+            <table className="w-full min-w-[620px] text-left text-sm">
+              <thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Invoice</th><th className="pb-2">Description</th><th className="pb-2">Amount</th><th className="pb-2">Balance</th><th className="pb-2">Due date</th><th className="pb-2">Status</th></tr></thead>
+              <tbody className="divide-y divide-slate-100">{selectedInvoices.map((invoice) => <tr key={invoice.id}>
+                <td className="py-3 font-medium text-slate-800">{invoice.invoice_number}</td>
+                <td className="py-3 text-slate-600">{invoice.description}</td>
+                <td className="py-3 text-slate-600">{invoice.currency} {Number(invoice.amount).toLocaleString()}</td>
+                <td className="py-3 font-medium text-slate-800">{invoice.currency} {Number(invoice.balance).toLocaleString()}</td>
+                <td className="py-3 text-slate-600">{invoice.due_date || "—"}</td>
+                <td className="py-3"><SchoolStatus value={invoice.status} /></td>
+              </tr>)}</tbody>
+            </table>
+          </div> : <SchoolEmptyState title="No published invoices" description="Invoices will appear here after School Finance prepares them and HR publishes them." />}
+        </SchoolPanel>
+        <SchoolPanel title="Payment history" description="Print or save a receipt for any visible payment. Reversed receipts are clearly marked as invalid.">
+          {selectedPayments.length ? <div className="overflow-x-auto">
+            <table className="w-full min-w-[820px] text-left text-sm">
+              <thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Receipt</th><th className="pb-2">Invoice</th><th className="pb-2">Amount</th><th className="pb-2">Method</th><th className="pb-2">Date</th><th className="pb-2">Status / action</th></tr></thead>
+              <tbody className="divide-y divide-slate-100">{selectedPayments.map((payment) => <tr key={payment.id}>
+                <td className="py-3 font-medium text-slate-800">{payment.receipt_number}</td>
+                <td className="py-3 text-slate-600">{selectedInvoices.find((invoice) => invoice.id === payment.invoice_id)?.invoice_number || "—"}</td>
+                <td className="py-3 text-slate-600">{Number(payment.amount).toLocaleString()}</td>
+                <td className="py-3 capitalize text-slate-600">{String(payment.payment_method || "other").replace(/_/g, " ")}</td>
+                <td className="py-3 text-slate-600">{payment.received_at ? new Date(payment.received_at).toLocaleDateString() : "—"}</td>
+                <td className="py-3">
+                  <div className="flex flex-col items-start gap-2">
+                    <SchoolStatus value={payment.status} />
+                    {payment.status === "reversed" && payment.reversal_reason && <p className="max-w-xs text-xs text-rose-700">Reversal: {payment.reversal_reason}</p>}
+                    <SchoolSecondaryButton onClick={() => printParentReceipt(payment)}><Printer className="mr-2 h-4 w-4" />Print receipt</SchoolSecondaryButton>
+                  </div>
+                </td>
+              </tr>)}</tbody>
+            </table>
+          </div> : <SchoolEmptyState title="No payments recorded" description="Confirmed payments and receipts will appear here after School Finance records a payment." />}
+        </SchoolPanel>
+      </div>
+    );
+  };
 
   const renderMessages = () => (
     <div className="space-y-5">
@@ -366,7 +565,7 @@ export default function SchoolParentPortal() {
         </form>
       </SchoolPanel>
       <div className="grid gap-4 xl:grid-cols-[minmax(240px,0.7fr)_minmax(0,1.3fr)]">
-        <SchoolPanel title="Conversations">{conversations.length ? <div className="space-y-1">{conversations.map((conversation) => <button key={conversation.id} onClick={() => setSelectedConversationId(conversation.id)} className={["w-full rounded-md border px-3 py-2.5 text-left", selectedConversationId === conversation.id ? "border-blue-200 bg-blue-50" : "border-transparent hover:bg-slate-50"].join(" ")}><p className="text-sm font-medium text-slate-800">{conversation.conversation_type === "class" ? "Class conversation" : childName(children.find((child) => child.id === conversation.student_membership_id) || {})}</p><p className="mt-1 text-xs text-slate-500">{conversation.subject_name || "School conversation"}</p></button>)}</div> : <SchoolEmptyState title="No conversations" description="Start a conversation with an assigned teacher." />}</SchoolPanel>
+        <SchoolPanel title="Conversations">{selectedConversations.length ? <div className="space-y-1">{selectedConversations.map((conversation) => <button key={conversation.id} onClick={() => setSelectedConversationId(conversation.id)} className={["w-full rounded-md border px-3 py-2.5 text-left", selectedConversationId === conversation.id ? "border-blue-200 bg-blue-50" : "border-transparent hover:bg-slate-50"].join(" ")}><p className="text-sm font-medium text-slate-800">{conversation.conversation_type === "class" ? "Class conversation" : childName(children.find((child) => child.id === conversation.student_membership_id) || {})}</p><p className="mt-1 text-xs text-slate-500">{conversation.subject_name || "School conversation"}</p></button>)}</div> : <SchoolEmptyState title="No conversations" description="Start a conversation with an assigned teacher." />}</SchoolPanel>
         <SchoolPanel title="Messages">{selectedConversationId ? <><div className="max-h-[420px] space-y-3 overflow-y-auto">{messages.map((message) => <div key={message.id} className={["max-w-[85%] rounded-lg px-3 py-2 text-sm", message.sender_membership_id === activeMembership?.id ? "ml-auto bg-blue-600 text-white" : "bg-slate-100 text-slate-800"].join(" ")}><p>{message.body}</p><p className="mt-1 text-[10px] opacity-70">{new Date(message.created_at).toLocaleString()}</p></div>)}</div><form onSubmit={sendMessage} className="mt-4 flex gap-2"><input className={schoolInputClass} value={newMessage} onChange={(event) => setNewMessage(event.target.value)} placeholder="Write a message…" /><SchoolPrimaryButton type="submit"><Send className="h-4 w-4" /></SchoolPrimaryButton></form></> : <SchoolEmptyState title="Select a conversation" description="Choose a conversation to read and reply." />}</SchoolPanel>
       </div>
     </div>

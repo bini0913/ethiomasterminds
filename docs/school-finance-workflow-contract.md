@@ -30,8 +30,8 @@ The portal must use the active school membership and existing Supabase schema/RP
 
 3. **Invoice register and reminders**
    - Finance can inspect invoice amount, paid amount, balance, due date, status and student.
-   - Finance can send a reminder to active parent links for an invoice with a positive balance.
-   - Reminder RPC rejects a paid invoice and rejects an invoice with no active linked parent.
+   - Finance can send a reminder only after HR publication, and only to currently active parent memberships with active links.
+   - Reminder RPC rejects unpublished or paid invoices and rejects invoices with no active linked parent account.
 
 4. **Payment ledger and receipts**
    - Finance records a positive payment no greater than the invoice balance.
@@ -65,10 +65,10 @@ The portal must use the active school membership and existing Supabase schema/RP
 These are observations from the current UI/schema, not permission to invent business rules:
 
 - The Finance UI currently reads fee structures; fee configuration is owned by School Manager. Confirm the Manager editor exposes all necessary fee fields and the correct academic-year/grade scoping.
-- Finance reports now support date, grade and section filters, currency-aware confirmed-payment totals, audit-event details and CSV export. Invoice and payment registers now use bounded 100-row pages with explicit load-more controls. Report totals and CSV exports still cover records loaded in the current session; whole-school filtered reporting remains a follow-up.
+- Finance reports support date, grade and section filters, currency-aware totals, audit-event details and CSV export of all matching invoice, payment and audit-event rows. The report action now loads every invoice, payment, follow-up and audit-event page in bounded 500-row requests before calculating totals or exporting; it does not reuse the limited register page. Invoice and payment registers remain bounded 100-row pages with explicit load-more controls, and their search labels clearly describe the loaded-record scope.
 - Each payment ledger row now offers a printable receipt that can also be saved as PDF from the browser print dialog. Reversed payments are explicitly marked invalid as proof of completed payment and retain the reversal reason. A server-generated, signed PDF and parent self-service receipt download remain separate follow-ups.
 - The invoice register and payment ledger support search/status filters over loaded pages and explicit load-more controls; searches do not silently query unloaded records.
-- The Finance overview currently loads bounded recent rows (500 invoices, 500 payments, 200 follow-ups, 100 audit events); verify pagination/large-school behavior and ensure summary totals are not silently presented as whole-school totals when they are only recent-page totals.
+- The Finance overview and operational ledgers intentionally show bounded recent pages with explicit loaded-record labels. The Finance Reports workspace loads all pages before presenting whole-school totals or exporting; the isolated CI fixture includes more than 500 audit events to exercise the multi-page report path.
 - Verify behavior when there are no configured fee structures, no sections, no linked parents, multiple currencies, partial payments, overdue invoices, and a reversed payment.
 - Verify that the Manager review/comment experience is read-only for financial transactions and that follow-up resolution does not grant transaction permissions.
 - Verify that invoice publication is an explicit HR step and Finance cannot silently publish or alter HR publication state.
