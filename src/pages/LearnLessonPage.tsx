@@ -62,6 +62,7 @@ export default function LearnLessonPage() {
   const [results, setResults] = useState<Record<string,{is_correct:boolean;correct_option:string;explanation:string}>>({});
   const routeKey = `${lessonId}:${challengeMode ? "challenge" : "lesson"}:${challengeTopicId}`;
   const previousRouteKey = useRef(routeKey);
+  const loadGeneration = useRef(0);
   // Reset route-scoped player state before the browser can accept input on the
   // newly navigated route. A passive effect can run after the challenge intro
   // is painted, allowing a fast "Start challenge" click to be overwritten.
@@ -85,23 +86,28 @@ export default function LearnLessonPage() {
 
   const load = useCallback(async () => {
     if (!user?.id || (!lessonId && !challengeTopicId)) return;
+    const generation = ++loadGeneration.current;
+    const isCurrentLoad = () => loadGeneration.current === generation;
     setLoading(true);
     setLoadError(null);
     setLesson(null);
-    setChallengeQuestions([]);
     setNextLesson(null);
     try {
     const client = db as any;
     const profile = await getAcademicProfile(user.id);
+    if (!isCurrentLoad()) return;
     if (!profile) { navigate("/academic/setup", { replace: true }); setLoading(false); return; }
 
     if (challengeTopicId) {
       const { data: topic } = await client.from("learn_published_topics").select("title,unit_id").eq("id",challengeTopicId).maybeSingle();
+      if (!isCurrentLoad()) return;
       if (!topic?.unit_id) { toast.error("This topic is not available as published content."); navigate("/learn",{replace:true}); setLoading(false); return; }
       const { data: unit } = await client.from("learn_published_units").select("id,title,subject,grade_level,curriculum_id").eq("id",topic.unit_id).maybeSingle();
+      if (!isCurrentLoad()) return;
       const studentGrade = resolveAcademicGrade(user.grade, profile.grade, 9);
       const curriculumCode = String(profile.curriculum || "").trim().toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"");
       const { data: curriculum } = await client.from("learn_published_curricula").select("id").eq("code",curriculumCode).maybeSingle();
+      if (!isCurrentLoad()) return;
       if (!unit || Number(unit.grade_level) !== studentGrade || !curriculum || unit.curriculum_id !== curriculum.id) {
         toast.error("This topic does not belong to your selected grade and curriculum.");
         navigate("/learn",{replace:true}); setLoading(false); return;
@@ -109,6 +115,7 @@ export default function LearnLessonPage() {
       const { error: challengeAccessError } = await client.rpc("learn_assert_topic_challenge_access", {
         p_topic_id: challengeTopicId,
       });
+      if (!isCurrentLoad()) return;
       if (challengeAccessError) {
         toast.error("Complete every published lesson in this topic before starting its challenge.");
         navigate(`/learn?subject=${encodeURIComponent(unit.subject)}&unit=${unit.id}`, { replace: true });
@@ -119,6 +126,7 @@ export default function LearnLessonPage() {
         .select("id,topic_id,title,sequence_number,learning_objectives,estimated_minutes,content,source_reference,version")
         .eq("topic_id",challengeTopicId)
         .order("sequence_number",{ascending:true});
+      if (!isCurrentLoad()) return;
       if (lessonsError) throw lessonsError;
       const topicLessons = (lessonRows || []) as Lesson[];
       const questionPool: ChallengeQuestion[] = topicLessons.flatMap((topicLesson) =>
@@ -141,19 +149,22 @@ export default function LearnLessonPage() {
     }
 
     const { data, error } = await client.from("learn_published_lessons").select("id,topic_id,title,sequence_number,learning_objectives,estimated_minutes,content,source_reference,version").eq("id",lessonId).maybeSingle();
+    if (!isCurrentLoad()) return;
     if (error || !data) { toast.error("This lesson is not available as published content."); navigate("/learn",{replace:true}); setLoading(false); return; }
     const { data: topic } = await client.from("learn_published_topics").select("title,unit_id").eq("id",data.topic_id).maybeSingle();
+    if (!isCurrentLoad()) return;
     if (!topic?.unit_id) { toast.error("This lesson is not connected to a published topic."); navigate("/learn",{replace:true}); setLoading(false); return; }
     const { data: unit } = await client.from("learn_published_units").select("id,title,subject,grade_level,curriculum_id").eq("id",topic.unit_id).maybeSingle();
+    if (!isCurrentLoad()) return;
     const studentGrade = resolveAcademicGrade(user.grade, profile.grade, 9);
     const curriculumCode = String(profile.curriculum || "").trim().toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"");
     const { data: curriculum } = await client.from("learn_published_curricula").select("id").eq("code",curriculumCode).maybeSingle();
+    if (!isCurrentLoad()) return;
     if (!unit || Number(unit.grade_level) !== studentGrade || !curriculum || unit.curriculum_id !== curriculum.id) {
       toast.error("This lesson does not belong to your selected grade and curriculum.");
       navigate("/learn",{replace:true}); setLoading(false); return;
     }
     setLesson(data as Lesson);
-    setChallengeQuestions([]);
     setTopicTitle(topic.title || "");
     setUnitTitle(unit.title || "");
     setReturnPath(`/learn?subject=${encodeURIComponent(unit.subject)}&unit=${unit.id}`);
@@ -169,6 +180,7 @@ export default function LearnLessonPage() {
       if (topicIds.length) {
         const { data: unitLessons, error: unitLessonsError } = await client.from("learn_published_lessons")
           .select("id,topic_id,title,sequence_number").in("topic_id", topicIds);
+        if (!isCurrentLoad()) return;
         if (unitLessonsError) throw unitLessonsError;
         const orderedLessons = ((unitLessons || []) as (NextLesson & { topic_id: string; sequence_number: number })[])
           .sort((a, b) => (topicOrder.get(a.topic_id) ?? Number.MAX_SAFE_INTEGER) - (topicOrder.get(b.topic_id) ?? Number.MAX_SAFE_INTEGER)
@@ -181,12 +193,14 @@ export default function LearnLessonPage() {
       setNextLesson(null);
     }
     const { data: progress } = await client.from("learn_student_lesson_progress").select("current_block,completed,lesson_version").eq("user_id",user.id).eq("lesson_id",lessonId);
+    if (!isCurrentLoad()) return;
     const saved=(progress||[]).find((row:any)=>row.lesson_version===data.version);
     setWasAlreadyCompleted(Boolean(saved?.completed));
     const lastBlock = Math.max(0, getBlocks(data.content).length - 1);
     setStep(challengeMode || saved?.completed ? 0 : saved ? Math.min(lastBlock, Math.max(0, Number(saved.current_block) + 1)) : 0);
     setLoading(false);
     } catch (error) {
+      if (!isCurrentLoad()) return;
       setLoadError("This lesson could not be loaded. Your saved progress has not been changed.");
       setLoading(false);
     }
@@ -320,7 +334,16 @@ export default function LearnLessonPage() {
         <li>• Your answers count toward this topic's Boss Challenge and mastery evidence.</li>
         <li>• You can leave at any time; answers already checked stay recorded.</li>
       </ul>
-      <Button size="lg" className="w-full font-extrabold uppercase tracking-wide" disabled={!visible.length} onClick={()=>{setStep(0);setChoices({});setResults({});setDone(false);setChallengeStartedLocally(true);}}><Swords />Start challenge</Button>
+      <Button size="lg" className="w-full font-extrabold uppercase tracking-wide" disabled={!visible.length} onClick={()=>{
+        setStep(0);
+        setChoices({});
+        setResults({});
+        setDone(false);
+        setChallengeStartedLocally(true);
+        const nextParams = new URLSearchParams(params);
+        nextParams.set("started", "1");
+        window.history.replaceState(window.history.state, "", `${window.location.pathname}?${nextParams.toString()}`);
+      }}><Swords />Start challenge</Button>
     </div>;
   }
 

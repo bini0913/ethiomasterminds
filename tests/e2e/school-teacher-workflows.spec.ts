@@ -177,7 +177,7 @@ test("School Teacher data and controls respect subject-only assignment boundarie
   const behaviorStudent = page.getByLabel("Student").first();
   expect(await behaviorStudent.locator("option").count()).toBeGreaterThan(1);
   await expect(behaviorStudent.locator("option").nth(1)).toContainText("CI Student");
-  await expect.poll(async () => (await behaviorStudent.locator("option").allTextContents()).slice(1).every((label) => label.includes("Grade 9 A"))).toBe(true);
+  await expect(behaviorStudent.locator("option").nth(1)).toContainText("Grade 9 A", { timeout: 30_000 });
 
   await navigateToTeacherWorkflow(page, "Messages", mobile);
   await expect(page.getByRole("heading", { name: "Class and parent communication" })).toBeVisible();

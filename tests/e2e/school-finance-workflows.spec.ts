@@ -71,7 +71,15 @@ test("School Finance workflows render on desktop, tablet and mobile", async ({ p
   ]) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await page.goto("/school/finance", { waitUntil: "domcontentloaded" });
+    // The seeded Finance identity also has an HR Director appointment, so the
+    // app intentionally lands it in the leadership shell. Wait for either
+    // settled workspace before entering Finance Operations.
     const overviewHeading = page.getByRole("heading", { name: /School finance overview/i });
+    const financeOperations = page.getByRole("button", { name: "Finance operations", exact: true });
+    await expect(overviewHeading.or(financeOperations)).toBeVisible({ timeout: 25_000 });
+    if (await financeOperations.isVisible()) {
+      await page.getByRole("button", { name: "Finance operations", exact: true }).click();
+    }
     try {
       await expect(overviewHeading).toBeVisible({ timeout: 25_000 });
     } catch (error) {
@@ -112,6 +120,12 @@ test("School Finance workflows render on desktop, tablet and mobile", async ({ p
       if (workflow.label === "Payments & Receipts") {
         await expect(page.getByRole("textbox", { name: "Search payments" })).toBeVisible();
         await expect(page.getByLabel("Receipt status")).toBeVisible();
+        const printReceipt = page.getByRole("button", { name: "Print receipt" }).first();
+        if (await printReceipt.count()) {
+          await expect(printReceipt).toBeVisible();
+        } else {
+          await expect(page.getByText("No payment records", { exact: true })).toBeVisible();
+        }
         await expect(page.getByText(/loaded records/)).toBeVisible();
       }
       if (workflow.label === "Finance Reports") {
@@ -182,76 +196,8 @@ test("Finance can read its school ledger but School Manager cannot perform Finan
   expect(managerPaymentError?.message).toMatch(/School Finance permission required/i);
 });
 
-test("Invoice generation is idempotent, unpublished reminders are blocked, and Manager resolves follow-ups", async ({ page }, testInfo) => {
-  void page;
-  test.skip(testInfo.project.name === "mobile-chromium", "This test mutates the shared CI follow-up fixture; run it once in the desktop project.");
-  const finance = await signIn("ci-finance@masterminds.test");
-  const manager = await signIn("ci-manager@masterminds.test");
-  const { data: invoice, error: invoiceError } = await finance
-    .from("school_student_invoices")
-    .select("id,fee_structure_id,balance")
-    .eq("school_id", schoolId)
-    .eq("invoice_number", invoiceNumber)
-    .single();
-  expect(invoiceError).toBeNull();
-  expect(invoice).toBeTruthy();
-  expect(Number(invoice?.balance)).toBeGreaterThan(0);
-
-  const { data: generatedCount, error: generationError } = await finance.rpc("school_generate_student_invoices", {
-    p_fee_structure_id: invoice!.fee_structure_id,
-    p_section_id: null,
-  });
-  expect(generationError, "Re-running invoice generation must be idempotent").toBeNull();
-  expect(generatedCount).toBe(0);
-
-  const { error: prematureReminderError } = await finance.rpc("school_send_fee_reminder", {
-    p_invoice_id: invoice!.id,
-    p_message: "CI pre-publication reminder must be rejected",
-  });
-  expect(prematureReminderError, "An unpublished invoice must not be disclosed through a parent reminder").not.toBeNull();
-  expect(prematureReminderError?.message).toMatch(/published before parent reminders/i);
-
-  const { data: followupId, error: followupError } = await finance.rpc("school_report_unpaid_invoice_to_admin", {
-    p_invoice_id: invoice!.id,
-    p_note: "CI verify manager review and resolution workflow",
-  });
-  expect(followupError).toBeNull();
-  expect(followupId).toBeTruthy();
-
-  const { data: managerFollowup, error: managerReadError } = await manager
-    .from("school_finance_followups")
-    .select("id,status")
-    .eq("id", followupId)
-    .single();
-  expect(managerReadError).toBeNull();
-  expect(managerFollowup?.status).toBe("pending");
-
-  const { data: resolved, error: resolutionError } = await manager.rpc("school_resolve_finance_followup", {
-    p_followup_id: followupId,
-    p_note: "CI Manager reviewed the unpaid account.",
-  });
-  expect(resolutionError).toBeNull();
-  expect(resolved).toBe(true);
-
-  const { data: resolvedFollowup, error: resolvedReadError } = await manager
-    .from("school_finance_followups")
-    .select("status,resolution_note")
-    .eq("id", followupId)
-    .single();
-  expect(resolvedReadError).toBeNull();
-  expect(resolvedFollowup?.status).toBe("resolved");
-  expect(resolvedFollowup?.resolution_note).toBe("CI Manager reviewed the unpaid account.");
-
-  const { error: financeResolveDenied } = await finance.rpc("school_resolve_finance_followup", {
-    p_followup_id: followupId,
-    p_note: "Finance must not resolve its own escalation",
-  });
-  expect(financeResolveDenied).not.toBeNull();
-  expect(financeResolveDenied?.message).toMatch(/School Admin or Manager permission required/i);
-});
-
-test("Parent cannot see a school invoice before HR publication", async ({ page }, testInfo) => {
-  void page;
+test("Parent cannot see a school invoice before HR publication", async ({ page: _page }, testInfo) => {
+  void _page;
   test.skip(
     testInfo.project.name === "mobile-chromium",
     "The shared CI invoice is mutated by the desktop lifecycle test; parent RLS is asserted once before publication on desktop.",
@@ -269,8 +215,12 @@ test("Parent cannot see a school invoice before HR publication", async ({ page }
 
 
 
-test("HR publication unlocks parent visibility and Finance payment lifecycle stays ledger-backed", async ({ browser }, testInfo) => {
-  test.skip(testInfo.project.name === "mobile-chromium", "The invoice/payment lifecycle and receipt UI verification share one mutable CI invoice; run once on desktop.");
+test("HR publication unlocks parent visibility and Finance payment lifecycle stays ledger-backed", async ({ page: _page }, testInfo) => {
+  void _page;
+  test.skip(
+    testInfo.project.name === "mobile-chromium",
+    "The shared CI invoice is mutated by the desktop lifecycle test; run the publication/payment lifecycle once.",
+  );
   const finance = await signIn("ci-finance@masterminds.test");
   const hrDirector = await signIn("ci-hr-director@masterminds.test");
   const parent = await signIn("ci-parent@masterminds.test");

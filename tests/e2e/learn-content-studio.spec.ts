@@ -394,9 +394,21 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
 
     // The challenge becomes available only after every lesson in this topic is complete.
     await student.page.getByRole("button", { name: /Topic challenge — Ready to learn/ }).click();
+    await expect(student.page).toHaveURL(/\/learn\/lesson\/[^?]+\?mode=challenge&topicId=/);
+    await expect(student.page.locator(".learn-boss-intro")).toBeVisible();
     await student.page.getByRole("button", { name: "Start challenge", exact: true }).click();
     await expect(student.page.locator(".learn-boss-intro")).toHaveCount(0);
-    await expect(student.page.getByRole("heading", { name: "Which answer is correct?" })).toBeVisible({ timeout: 15_000 });
+    try {
+      await expect(student.page.getByRole("heading", { name: "Which answer is correct?" })).toBeVisible({ timeout: 15_000 });
+    } catch (error) {
+      console.error("LEARN_BOSS_CHALLENGE_START_DIAGNOSTICS", {
+        url: student.page.url(),
+        body: (await student.page.locator("body").innerText()).slice(0, 5000),
+        challengeIntroCount: await student.page.locator(".learn-boss-intro").count(),
+        lessonContent: await student.page.locator(".learn-lesson-content").innerText().catch(() => ""),
+      });
+      throw error;
+    }
     await student.page.getByRole("radio", { name: /Correct answer/ }).click();
     await student.page.getByRole("button", { name: "Check", exact: true }).click();
     await expect(student.page.getByText("Excellent!", { exact: true })).toBeVisible();

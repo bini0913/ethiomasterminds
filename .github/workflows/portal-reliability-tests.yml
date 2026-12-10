@@ -28,6 +28,7 @@ on:
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/portal-reliability-tests.yml"
+  workflow_dispatch:
 
 concurrency:
   group: local-supabase-ci-${{ github.ref }}
@@ -310,6 +311,19 @@ jobs:
           fi
           echo "Local Supabase Auth issued a session for the seeded CI student."
 
+      - name: Verify browser test environment is available
+        if: always() && !cancelled()
+        shell: bash
+        run: |
+          set -euo pipefail
+          for variable in VITE_SUPABASE_URL VITE_SUPABASE_PUBLISHABLE_KEY DB_URL CI_TEST_PASSWORD; do
+            if [[ -z "${!variable:-}" ]]; then
+              echo "::error::${variable} is unavailable; isolated Supabase setup did not complete."
+              exit 1
+            fi
+          done
+          echo "Browser test environment is ready against the isolated local Supabase instance."
+
       - name: Install Playwright test runner
         run: npm install --no-save --legacy-peer-deps @playwright/test
 
@@ -341,15 +355,14 @@ jobs:
         run: npx playwright test tests/e2e/signed-in-portals.spec.ts --project=desktop-chromium --project=mobile-chromium --workers=2
 
       - name: Test School Teacher responsive and identity-scoped workflows
-        if: success()
+        if: always() && !cancelled() && env.VITE_SUPABASE_URL != '' && env.VITE_SUPABASE_PUBLISHABLE_KEY != '' && env.DB_URL != '' && env.CI_TEST_PASSWORD != ''
         run: |
           npm install --no-save --legacy-peer-deps @playwright/test
           npx playwright install chromium
           npx playwright test tests/e2e/school-teacher-workflows.spec.ts --project=desktop-chromium --project=mobile-chromium
 
       - name: Test School Finance responsive workflows and role boundaries
-        id: school_finance_workflows
-        if: success()
+        if: always() && !cancelled() && env.VITE_SUPABASE_URL != '' && env.VITE_SUPABASE_PUBLISHABLE_KEY != '' && env.DB_URL != '' && env.CI_TEST_PASSWORD != ''
         run: |
           npm install --no-save --legacy-peer-deps @playwright/test
           npx playwright install chromium
