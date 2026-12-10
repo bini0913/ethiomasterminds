@@ -296,17 +296,6 @@ export default function LearnLessonPage() {
   const questionResults=visible.filter(v=>v.block.type==="question").map(v=>results[v.key]).filter(Boolean);
   const correctCount=questionResults.filter(r=>r?.is_correct).length;
   const letters=["A","B","C","D","E","F"];
-  const startChallenge=()=>{
-    setStep(0);
-    setChoices({});
-    setResults({});
-    setDone(false);
-    setChallengeStartedLocally(true);
-    window.sessionStorage.setItem(challengeStartStorageKey, "1");
-    const nextParams = new URLSearchParams(params);
-    nextParams.set("started", "1");
-    navigate(`${window.location.pathname}?${nextParams.toString()}`, { replace: true });
-  };
   const resetQuestion=(key:string)=>{setResults(c=>{const n={...c};delete n[key];return n;});setChoices(c=>{const n={...c};delete n[key];return n;});};
   const goNext=()=>{ if(saving || busyRef.current) return; if(step<visible.length-1) void move(step+1); else if(challengeMode) setDone(true); else void finish(); };
 
@@ -348,7 +337,13 @@ export default function LearnLessonPage() {
         <li>• Your answers count toward this topic's Boss Challenge and mastery evidence.</li>
         <li>• You can leave at any time; answers already checked stay recorded.</li>
       </ul>
-      <Button type="button" size="lg" className="w-full font-extrabold uppercase tracking-wide" disabled={!visible.length} onPointerDown={startChallenge}><Swords />Start challenge</Button>
+      <Button asChild size="lg" className="w-full font-extrabold uppercase tracking-wide">
+        <a
+          href={`${window.location.pathname}?${new URLSearchParams({ ...Object.fromEntries(params.entries()), started: "1" }).toString()}`}
+          role="button"
+          onClick={() => window.sessionStorage.setItem(challengeStartStorageKey, "1")}
+        ><Swords />Start challenge</a>
+      </Button>
     </div>;
   }
 
