@@ -221,12 +221,13 @@ export default function SchoolStudentPortal() {
   const createConversation = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!newContactId) return toast.error("Choose a teacher or School Manager.");
+    const selectedContact = contacts.find((contact) => contact.contact_membership_id === newContactId);
     const { data, error } = await db.rpc("school_create_conversation", {
       p_school_id: schoolId,
       p_conversation_type: "direct",
       p_student_membership_id: studentId,
       p_participant_membership_ids: [studentId, newContactId],
-      p_subject_name: null,
+      p_subject_name: selectedContact ? `${selectedContact.contact_name} · ${selectedContact.contact_role}` : null,
     });
     if (error) return toast.error(error.message);
     setSelectedConversationId(data);
@@ -237,6 +238,7 @@ export default function SchoolStudentPortal() {
 
   useEffect(() => {
     if (!selectedConversationId || !schoolId) { setMessages([]); return; }
+    setMessages([]);
     let cancelled = false;
     const fetchMessages = async () => {
       const { data, error } = await db.from("school_messages").select("id,body,sender_membership_id,created_at").eq("school_id", schoolId).eq("conversation_id", selectedConversationId).order("created_at", { ascending: true });
