@@ -108,7 +108,9 @@ test("School Finance workflows render on desktop, tablet and mobile", async ({ p
       if (workflow.label === "Invoices") {
         const reminderInvoiceSelect = page.getByLabel("Published outstanding invoice");
         await expect(reminderInvoiceSelect.locator("option")).toHaveCount(1);
-        await expect(page.getByText("Awaiting HR publication").first()).toBeVisible();
+        // The invoice lifecycle test may publish this same seeded invoice later in this serial suite.
+        // Verify the register row rather than coupling responsive rendering to its mutable publication state.
+        await expect(page.getByText(invoiceNumber, { exact: true }).first()).toBeVisible();
         const search = page.getByRole("textbox", { name: "Search invoices" });
         await expect(search).toBeVisible();
         await search.fill(invoiceNumber);
