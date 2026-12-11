@@ -126,6 +126,7 @@ export default function SchoolParentPortal() {
       if (!isCurrentRequest()) return;
 
       setChildren(childrenRows);
+      setProfiles(Object.fromEntries(profileRows.map((profile: any) => [profile.id, profile])));
       if (!selectedChildId || !studentIds.includes(selectedChildId)) setSelectedChildId(studentIds[0]);
 
       const [
@@ -186,15 +187,6 @@ export default function SchoolParentPortal() {
         .order("received_at", { ascending: false }).order("id", { ascending: true }).range(from, to));
       if (!isCurrentRequest()) return;
 
-      const userIds = childrenRows.map((child: any) => child.user_id).filter(Boolean);
-      const profileRows = userIds.length
-        ? await fetchAllRows<any>(async (from, to) => await db.from("profiles")
-            .select("id,name,username,grade").in("id", userIds)
-            .order("id", { ascending: true }).range(from, to))
-        : [];
-      if (!isCurrentRequest()) return;
-
-      setChildren(childrenRows);
       setResults(resultRows);
       setAttendanceRecords(attendanceRows);
       setBehaviorReports(behaviorRows);
