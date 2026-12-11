@@ -118,7 +118,7 @@ test("School Student Portal workspaces render on desktop, tablet and mobile", as
   await expect(page.getByText("Teacher conversation switching test")).toBeVisible();
   await expect(page.getByText("School Manager reply integration test")).toHaveCount(0);
 
-  const { data: teacherConversation, error: teacherConversationError } = await managerClient
+  const { data: teacherConversation, error: teacherConversationError } = await studentClient
     .from("school_conversations")
     .select("id")
     .eq("school_id", schoolId)
