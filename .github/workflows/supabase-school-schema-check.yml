@@ -22,7 +22,7 @@ on:
       - ".github/workflows/supabase-school-schema-check.yml"
 
 concurrency:
-  group: local-supabase-ci-${{ github.ref }}
+  group: local-supabase-schema-ci-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
