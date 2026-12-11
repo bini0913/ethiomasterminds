@@ -111,15 +111,18 @@ export default function SchoolParentPortal() {
         return;
       }
 
+      const childrenRows = await fetchAllRows<any>(async (from, to) => await db.from("school_memberships")
+        .select("id,user_id,school_role,status,grade_label,section_id,student_number,school_username")
+        .eq("school_id", schoolId).in("id", studentIds)
+        .order("id", { ascending: true }).range(from, to));
+      if (!isCurrentRequest()) return;
+
+      if (!selectedChildId || !studentIds.includes(selectedChildId)) setSelectedChildId(studentIds[0]);
+
       const [
-        childrenRows, resultRows, attendanceRows, behaviorRows, homeworkRows,
+        resultRows, attendanceRows, behaviorRows, homeworkRows,
         submissionRows, invoiceRows, notificationRows, announcementRows, conversationRows,
-      ] = await Promise.all([
-        fetchAllRows<any>(async (from, to) => await db.from("school_memberships")
-          .select("id,user_id,school_role,status,grade_label,section_id,student_number,school_username")
-          .eq("school_id", schoolId).in("id", studentIds)
-          .order("id", { ascending: true }).range(from, to)),
-        fetchAllRows<any>(async (from, to) => await db.from("school_term_results")
+      ] = await Promise.all([fetchAllRows<any>(async (from, to) => await db.from("school_term_results")
           .select("id,term_id,student_membership_id,section_id,grade_label,subject_name,average_score,letter_grade,rank_position,overall_average_score,overall_rank_position,status,published_at")
           .eq("school_id", schoolId).in("student_membership_id", studentIds).eq("status", "published")
           .order("published_at", { ascending: false }).order("id", { ascending: true }).range(from, to)),
