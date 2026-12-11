@@ -92,11 +92,11 @@ export default function SchoolStudentPortal() {
 
   const loadRequestId = useRef(0);
   const conversationRequestId = useRef(0);
-  const loadedIdentity = useRef(`${schoolId ?? ""}:${studentId ?? ""}`);
+  const loadedIdentity = useRef(`${schoolId ?? ""}:${studentId ?? ""}:${activeMembership?.section_id ?? ""}`);
 
   const load = useCallback(async () => {
     const requestId = ++loadRequestId.current;
-    const identity = `${schoolId ?? ""}:${studentId ?? ""}`;
+    const identity = `${schoolId ?? ""}:${studentId ?? ""}:${activeMembership?.section_id ?? ""}`;
     if (loadedIdentity.current !== identity) {
       loadedIdentity.current = identity;
       setPage("overview");
@@ -211,7 +211,7 @@ export default function SchoolStudentPortal() {
 
   const loadMoreCollection = async (key: string) => {
     if (!schoolId || !studentId || loadingCollections[key] || !hasMoreCollections[key]) return;
-    const identity = `${schoolId}:${studentId}`;
+    const identity = `${schoolId}:${studentId}:${activeMembership?.section_id ?? ""}`;
     setLoadingCollections((current) => ({ ...current, [key]: true }));
     try {
       const lengths: Record<string, number> = {
@@ -272,7 +272,7 @@ export default function SchoolStudentPortal() {
 
   const loadMoreAttendance = async () => {
     if (!schoolId || !studentId || loadingMoreAttendance || !hasMoreAttendance) return;
-    const identity = `${schoolId}:${studentId}`;
+    const identity = `${schoolId}:${studentId}:${activeMembership?.section_id ?? ""}`;
     setLoadingMoreAttendance(true);
     try {
       const start = attendanceRecords.length;
@@ -300,7 +300,7 @@ export default function SchoolStudentPortal() {
 
   const loadMoreAnnouncements = async () => {
     if (!schoolId || loadingMoreAnnouncements || !hasMoreAnnouncements) return;
-    const identity = `${schoolId}:${studentId}`;
+    const identity = `${schoolId}:${studentId}:${activeMembership?.section_id ?? ""}`;
     setLoadingMoreAnnouncements(true);
     try {
       const start = announcements.length;
@@ -318,7 +318,7 @@ export default function SchoolStudentPortal() {
 
   const loadMoreConversations = async () => {
     if (!schoolId || loadingMoreConversations || !hasMoreConversations) return;
-    const identity = `${schoolId}:${studentId}`;
+    const identity = `${schoolId}:${studentId}:${activeMembership?.section_id ?? ""}`;
     setLoadingMoreConversations(true);
     try {
       const start = conversations.length;
@@ -481,17 +481,24 @@ export default function SchoolStudentPortal() {
 
   const sendMessage = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!selectedConversationId || !messageDraft.trim()) return;
-    const { error } = await db.from("school_messages").insert({
-      school_id: schoolId, conversation_id: selectedConversationId,
-      sender_membership_id: studentId, body: messageDraft.trim(),
-    });
+    const conversationId = selectedConversationId;
+    const requestId = conversationRequestId.current;
+    const body = messageDraft.trim();
+    if (!conversationId || !body) return;
+    const { data, error } = await db.from("school_messages").insert({
+      school_id: schoolId, conversation_id: conversationId,
+      sender_membership_id: studentId, body,
+    }).select("id,body,sender_membership_id,created_at").single();
     if (error) return toast.error(error.message);
+    if (requestId !== conversationRequestId.current || conversationId !== selectedConversationId) return;
     setMessageDraft("");
-    const { data } = await db.from("school_messages").select("id,body,sender_membership_id,created_at").eq("school_id", schoolId).eq("conversation_id", selectedConversationId).order("created_at", { ascending: false }).order("id", { ascending: false }).range(0, 99);
-    setMessages([...(data ?? [])].reverse());
-    setHasMoreMessages((data ?? []).length === 100);
-    setMessageHistoryCount((data ?? []).length);
+    if (data) {
+      setMessages((current) => current.some((message) => message.id === data.id)
+        ? current
+        : [...current, data].sort((left, right) =>
+            new Date(left.created_at).getTime() - new Date(right.created_at).getTime()
+          ));
+    }
   };
 
   const renderOverview = () => (
