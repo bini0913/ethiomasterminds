@@ -198,3 +198,30 @@ test("student staff-contact RPC is scoped to the exact active student membership
   });
   expect(crossStudent.error).not.toBeNull();
 });
+
+test("school quiz attempt RPCs are bound to the active student enrollment", async () => {
+  const { client } = await signIn();
+
+  const ownHistory = await client.rpc("school_student_list_quiz_attempts", {
+    p_student_membership_id: studentMembershipId,
+  });
+  expect(ownHistory.error).toBeNull();
+  expect(Array.isArray(ownHistory.data)).toBe(true);
+
+  const crossEnrollmentHistory = await client.rpc("school_student_list_quiz_attempts", {
+    p_student_membership_id: otherSchoolStudentMembershipId,
+  });
+  expect(crossEnrollmentHistory.error).not.toBeNull();
+
+  const crossEnrollmentStart = await client.rpc("school_student_start_quiz_attempt", {
+    p_student_membership_id: otherSchoolStudentMembershipId,
+    p_quiz_id: "90000000-0000-4000-8000-000000000099",
+  });
+  expect(crossEnrollmentStart.error).not.toBeNull();
+
+  const unknownAttemptSubmit = await client.rpc("school_student_submit_quiz_attempt", {
+    p_attempt_id: "90000000-0000-4000-8000-000000000099",
+    p_answers: {},
+  });
+  expect(unknownAttemptSubmit.error).not.toBeNull();
+});
