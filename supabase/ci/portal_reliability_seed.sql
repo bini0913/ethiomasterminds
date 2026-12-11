@@ -319,7 +319,7 @@ begin
   from generate_series(1, 105) as series(sequence)
   on conflict (id) do nothing;
 
-  perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000008', true);
+  perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000004', true);
   perform set_config('request.jwt.claim.role', 'authenticated', true);
   perform public.school_review_behavior_report(report.id, true, 'CI approved behavior fixture')
   FROM public.school_behavior_reports report
