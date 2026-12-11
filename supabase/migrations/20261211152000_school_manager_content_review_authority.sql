@@ -1,5 +1,24 @@
 -- School Admin membership is retired. Route school content approval through
 -- the current School Manager role while retaining Extreme Admin oversight.
+CREATE OR REPLACE FUNCTION public.school_can_review_behavior_report(p_report_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $function$
+  SELECT auth.uid() IS NOT NULL AND EXISTS (
+    SELECT 1
+    FROM public.school_behavior_reports report
+    WHERE report.id = p_report_id
+      AND (
+        public.school_is_manager(report.school_id)
+        OR public.school_is_admin(report.school_id)
+        OR public.school_is_homeroom_teacher(report.school_id, report.section_id)
+      )
+  );
+$function$;
+
 CREATE OR REPLACE FUNCTION public.school_review_homework(
   p_homework_id uuid,
   p_approved boolean,
