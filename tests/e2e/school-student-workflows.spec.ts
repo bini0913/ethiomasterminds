@@ -213,7 +213,7 @@ test("school quiz attempts are membership-bound and never expose answer keys", a
   expect(createError).toBeNull();
   expect(quizId).toBeTruthy();
 
-  const { client: reviewerClient } = await signIn("ci-admin@masterminds.test");
+  const { client: reviewerClient } = await signIn("ci-extreme-admin@masterminds.test");
   const review = await reviewerClient.rpc("school_review_quiz", {
     p_quiz_id: quizId,
     p_approved: true,
