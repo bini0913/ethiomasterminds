@@ -123,6 +123,20 @@ export default function LearnLessonPage() {
       if (!isCurrentLoad()) return;
       if (lessonsError) throw lessonsError;
       const topicLessons = (lessonRows || []) as Lesson[];
+      if (topicLessons.length) {
+        // A topic challenge is available only after this topic's lessons AND
+        // every earlier lesson in the unit have been completed.
+        const { error: sequentialAccessError } = await client.rpc("learn_assert_student_lesson_access", {
+          p_lesson_id: topicLessons[0].id,
+        });
+        if (!isCurrentLoad()) return;
+        if (sequentialAccessError) {
+          toast.error("Complete earlier lessons in this unit before starting this challenge.");
+          navigate(`/learn?subject=${encodeURIComponent(unit.subject)}&unit=${unit.id}`, { replace: true });
+          setLoading(false);
+          return;
+        }
+      }
       const questionPool: ChallengeQuestion[] = topicLessons.flatMap((topicLesson) =>
         getBlocks(topicLesson.content)
           .map((block,index) => ({ block,index,lessonId:topicLesson.id,sourceReference:topicLesson.source_reference }))
@@ -156,6 +170,16 @@ export default function LearnLessonPage() {
     if (!unit || Number(unit.grade_level) !== studentGrade || !curriculum || unit.curriculum_id !== curriculum.id) {
       toast.error("This lesson does not belong to your selected grade and curriculum.");
       navigate("/learn",{replace:true}); setLoading(false); return;
+    }
+    const { error: sequentialAccessError } = await client.rpc("learn_assert_student_lesson_access", {
+      p_lesson_id: lessonId,
+    });
+    if (!isCurrentLoad()) return;
+    if (sequentialAccessError) {
+      toast.error("Complete earlier lessons in this unit before opening this lesson.");
+      navigate(`/learn?subject=${encodeURIComponent(unit.subject)}&unit=${unit.id}`, { replace: true });
+      setLoading(false);
+      return;
     }
     setLesson(data as Lesson);
     setTopicTitle(topic.title || "");
