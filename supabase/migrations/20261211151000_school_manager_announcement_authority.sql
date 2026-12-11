@@ -1,6 +1,30 @@
 -- The School Admin membership role is retired. School Manager now owns
 -- school-wide announcement creation and review; teachers remain limited to
 -- draft announcements for their assigned sections.
+CREATE OR REPLACE FUNCTION public.school_can_manage_announcement(p_announcement_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $function$
+  SELECT auth.uid() IS NOT NULL AND EXISTS (
+    SELECT 1
+    FROM public.school_announcements announcement
+    WHERE announcement.id = p_announcement_id
+      AND announcement.status IN ('draft', 'rejected')
+      AND (
+        public.is_school_manager_or_admin(announcement.school_id)
+        OR public._is_extreme_admin()
+        OR (
+          announcement.created_by_membership_id = public.school_my_membership_id(announcement.school_id)
+          AND announcement.audience_type = 'section'
+          AND public.school_is_assigned_to_section(announcement.school_id, announcement.section_id)
+        )
+      )
+  );
+$function$;
+
 CREATE OR REPLACE FUNCTION public.school_validate_announcement()
 RETURNS trigger
 LANGUAGE plpgsql
