@@ -31,7 +31,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: local-supabase-ci-${{ github.ref }}
+  group: local-supabase-portal-ci-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:

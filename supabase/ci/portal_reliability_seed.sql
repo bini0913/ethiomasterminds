@@ -32,6 +32,8 @@ declare
   v_other_school_id uuid := '20000000-0000-4000-8000-000000000002';
   v_other_year_id uuid := '30000000-0000-4000-8000-000000000002';
   v_other_section_id uuid := '40000000-0000-4000-8000-000000000002';
+  v_ci_homework_id uuid;
+  v_ci_sequence integer;
 begin
   for v_user in
     select *
@@ -239,9 +241,106 @@ begin
   values (v_term_id, v_school_id, v_year_id, 'CI Term 1', 1, date '2026-09-01', date '2026-12-31')
   on conflict (id) do nothing;
 
+  -- Published academic history for the Student Portal results workspace.
+  insert into public.school_term_results(
+    school_id, term_id, student_membership_id, section_id, grade_label, subject_name,
+    average_score, letter_grade, rank_position, overall_average_score, overall_rank_position,
+    status, calculated_at, published_by, published_at
+  )
+  select v_school_id, v_term_id, v_student_membership, v_section_id, 'Grade 9',
+    'CI Result Subject ' || lpad(series.sequence::text, 3, '0'),
+    80 + (series.sequence % 20), 'A', 1, 85, 1, 'published',
+    now(), '00000000-0000-4000-8000-000000000004',
+    now() - (series.sequence * interval '1 second')
+  from generate_series(1, 105) as series(sequence)
+  on conflict do nothing;
+
   insert into public.school_teacher_assignments(school_id, teacher_membership_id, section_id, subject_name, assignment_kind, created_by)
   values (v_school_id, v_teacher_membership, v_section_id, 'Mathematics', 'subject', '00000000-0000-4000-8000-000000000004')
   on conflict do nothing;
+
+  insert into public.school_teacher_assignments(school_id, teacher_membership_id, section_id, subject_name, assignment_kind, created_by)
+  values (v_school_id, v_teacher_membership, v_section_id, 'CI Homeroom', 'homeroom', '00000000-0000-4000-8000-000000000004')
+  on conflict do nothing;
+
+  -- Seed more than one page of approved homework through the guarded teacher
+  -- submission and School Manager review workflow.
+  perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000002', true);
+  perform set_config('request.jwt.claim.role', 'authenticated', true);
+  FOR v_ci_sequence IN 1..105 LOOP
+    v_ci_homework_id := public.school_teacher_create_submit_homework(
+      v_section_id,
+      'Mathematics',
+      'CI Homework History ' || lpad(v_ci_sequence::text, 3, '0'),
+      'Isolated CI homework history fixture.',
+      now() + ((200 + v_ci_sequence) * interval '1 day'),
+      10
+    );
+    perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000004', true);
+    perform public.school_review_homework(v_ci_homework_id, true, 'CI approved homework fixture');
+    perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000002', true);
+  END LOOP;
+
+  -- Seed real attendance and behavior records through their validation triggers.
+  perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000002', true);
+  perform set_config('request.jwt.claim.role', 'authenticated', true);
+  insert into public.school_attendance_sessions(
+    id, school_id, section_id, attendance_date, recorded_by_membership_id, status, submitted_at, created_at
+  )
+  select md5('ci-attendance-session-' || series.sequence::text)::uuid,
+    v_school_id, v_section_id, current_date - series.sequence,
+    v_teacher_membership, 'open', NULL,
+    now() - (series.sequence * interval '1 second')
+  from generate_series(1, 105) as series(sequence)
+  on conflict do nothing;
+
+  -- The attendance-session trigger requires the signed-in homeroom teacher
+  -- to create an open session first; submission timestamps are DB-managed.
+  update public.school_attendance_sessions
+  set status = 'submitted'
+  where school_id = v_school_id
+    and section_id = v_section_id
+    and id IN (
+      select md5('ci-attendance-session-' || series.sequence::text)::uuid
+      from generate_series(1, 105) as series(sequence)
+    )
+    and status = 'open';
+
+  insert into public.school_attendance_records(
+    id, school_id, session_id, student_membership_id, attendance_status,
+    note, recorded_by_membership_id, created_at
+  )
+  select md5('ci-attendance-record-' || series.sequence::text)::uuid,
+    v_school_id, session.id, v_student_membership, 'present',
+    'CI attendance history ' || lpad(series.sequence::text, 3, '0'),
+    v_teacher_membership, now() - (series.sequence * interval '1 second')
+  from generate_series(1, 105) as series(sequence)
+  join public.school_attendance_sessions session
+    on session.id = md5('ci-attendance-session-' || series.sequence::text)::uuid
+  on conflict do nothing;
+
+  insert into public.school_behavior_reports(
+    id, school_id, student_membership_id, section_id, reported_by_membership_id,
+    report_type, severity, description, status, created_at
+  )
+  select md5('ci-behavior-report-' || series.sequence::text)::uuid,
+    v_school_id, v_student_membership, v_section_id, v_teacher_membership,
+    'positive', 'low',
+    'CI behavior history ' || lpad(series.sequence::text, 3, '0'),
+    'pending', now() - (series.sequence * interval '1 second')
+  from generate_series(1, 105) as series(sequence)
+  on conflict (id) do nothing;
+
+  perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000004', true);
+  perform set_config('request.jwt.claim.role', 'authenticated', true);
+  perform public.school_review_behavior_report(report.id, true, 'CI approved behavior fixture')
+  FROM public.school_behavior_reports report
+  WHERE report.school_id = v_school_id
+    AND report.description LIKE 'CI behavior history %'
+    AND report.status = 'pending';
+
+  perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000004', true);
+  perform set_config('request.jwt.claim.role', 'service_role', true);
 
   insert into public.school_teacher_assignments(school_id, teacher_membership_id, section_id, subject_name, assignment_kind, created_by)
   values
@@ -256,6 +355,51 @@ begin
   insert into public.school_parent_student_links(school_id, parent_membership_id, student_membership_id, status, linked_by)
   values (v_school_id, v_parent_membership, v_student_membership, 'active', '00000000-0000-4000-8000-000000000004')
   on conflict do nothing;
+
+  insert into public.school_sections(id, school_id, academic_year_id, grade_label, section_name)
+  values ('40000000-0000-4000-8000-000000000003', v_school_id, v_year_id, 'Grade 9', 'B')
+  on conflict (id) do nothing;
+
+  -- Audience fixture matrix: this Grade 9/A student should see school, grade 9,
+  -- section A and students-only notices, but not grade 8, section B, staff or parents.
+  perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000004', true);
+  perform set_config('request.jwt.claim.role', 'authenticated', true);
+  insert into public.school_announcements(
+    id, school_id, title, body, audience_type, grade_label, section_id,
+    created_by_membership_id, status
+  ) values
+    ('91000000-0000-4000-8000-000000000001', v_school_id, 'CI audience school', 'School-wide notice', 'school', null, null, v_manager_membership, 'published'),
+    ('91000000-0000-4000-8000-000000000002', v_school_id, 'CI audience grade 9', 'Grade 9 notice', 'grade', 'Grade 9', null, v_manager_membership, 'published'),
+    ('91000000-0000-4000-8000-000000000003', v_school_id, 'CI audience grade 8', 'Grade 8 notice', 'grade', 'Grade 8', null, v_manager_membership, 'published'),
+    ('91000000-0000-4000-8000-000000000004', v_school_id, 'CI audience section A', 'Section A notice', 'section', 'Grade 9', v_section_id, v_manager_membership, 'published'),
+    ('91000000-0000-4000-8000-000000000005', v_school_id, 'CI audience section B', 'Section B notice', 'section', 'Grade 9', '40000000-0000-4000-8000-000000000003', v_manager_membership, 'published'),
+    ('91000000-0000-4000-8000-000000000006', v_school_id, 'CI audience students', 'Students-only notice', 'students', null, null, v_manager_membership, 'published'),
+    ('91000000-0000-4000-8000-000000000007', v_school_id, 'CI audience staff', 'Staff-only notice', 'staff', null, null, v_manager_membership, 'published'),
+    ('91000000-0000-4000-8000-000000000008', v_school_id, 'CI audience parents', 'Parents-only notice', 'parents', null, null, v_manager_membership, 'published')
+  on conflict (id) do nothing;
+
+  -- More than one page of student-targeted notices verifies the UI's
+  -- incremental announcement history without using production data.
+  insert into public.school_announcements(
+    id, school_id, title, body, audience_type, grade_label, section_id,
+    created_by_membership_id, status, created_at
+  )
+  select
+    md5('ci-student-announcement-' || series.sequence::text)::uuid,
+    v_school_id,
+    'CI long history announcement ' || lpad(series.sequence::text, 3, '0'),
+    'Isolated CI announcement pagination fixture.',
+    'students',
+    null,
+    null,
+    v_manager_membership,
+    'published',
+    now() - (series.sequence * interval '1 second')
+  from generate_series(1, 105) as series(sequence)
+  on conflict (id) do nothing;
+
+  perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000004', true);
+  perform set_config('request.jwt.claim.role', 'service_role', true);
 
   insert into public.school_division_grade_mappings(school_id, division_scope, grade_label, created_by_membership_id, updated_by_membership_id)
   values
