@@ -53,6 +53,15 @@ test("School Parent Portal covers linked-child workspaces responsively", async (
   }));
   await authenticatePage(page);
 
+  // A failed optional workspace must not prevent a parent from seeing their linked child.
+  await page.route("**/rest/v1/school_conversations**", async (route) => {
+    await route.fulfill({
+      status: 500,
+      contentType: "application/json",
+      body: JSON.stringify({ code: "CI_OPTIONAL_QUERY_FAILURE", message: "Simulated conversations outage" }),
+    });
+  });
+
   const viewports = [
     { width: 1440, height: 1000, mobile: false },
     { width: 768, height: 1024, mobile: true },
