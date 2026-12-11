@@ -348,7 +348,8 @@ test("authenticated student reads every School Student data source through scope
   expect(homework.every((row) => row.status === "approved")).toBe(true);
   expect(books.every((row) => row.school_review_status === "approved" && row.status === "approved")).toBe(true);
   expect(announcements.every((row) => row.status === "published")).toBe(true);
-  expect(new Set(announcements.map((row) => row.title))).toEqual(new Set([
+  const audienceFixtureTitles = announcements.map((row) => row.title).filter((title) => title.startsWith("CI audience "));
+  expect(new Set(audienceFixtureTitles)).toEqual(new Set([
     "CI audience school", "CI audience grade 9", "CI audience section A", "CI audience students",
   ]));
   expect(announcements.some((row) => ["CI audience grade 8", "CI audience section B", "CI audience staff", "CI audience parents"].includes(row.title))).toBe(false);
@@ -436,3 +437,17 @@ test("student completes homework submission with a private attachment", async ({
   expect(otherSignedUrl.error).not.toBeNull();
 });
 
+
+
+test("student can load older announcement history without duplicates", async ({ page }, testInfo) => {
+  await authenticatePage(page);
+  await page.goto("/school/student", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading", { name: /Hello, CI Student/i })).toBeVisible({ timeout: 30_000 });
+  await navigate(page, "Announcements", testInfo.project.name === "mobile-chromium");
+  const longHistoryRows = page.getByText(/^CI long history announcement /);
+  const firstPageCount = await longHistoryRows.count();
+  expect(firstPageCount).toBeGreaterThan(0);
+  expect(firstPageCount).toBeLessThan(105);
+  await page.getByRole("button", { name: "Load more announcements" }).click();
+  await expect(longHistoryRows).toHaveCount(105, { timeout: 20_000 });
+});
