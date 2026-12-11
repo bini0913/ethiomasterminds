@@ -315,7 +315,7 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     await author.page.getByRole("button", { name: "Heading", exact: true }).click();
     await author.page.getByLabel("Heading text").fill("Second lesson");
     await author.page.getByRole("button", { name: "Text", exact: true }).click();
-    await author.page.getByLabel("Text").fill("This lesson becomes available after the first lesson is completed.");
+    await author.page.getByRole("textbox", { name: "Text", exact: true }).fill("This lesson becomes available after the first lesson is completed.");
     await author.page.getByRole("button", { name: "Create draft", exact: true }).click();
     await submitForReview(author.page, "Learn QA Lesson 2");
     await reviewAsTeacher(reviewer.page, "Learn QA Lesson 2");
