@@ -221,7 +221,7 @@ BEGIN
     RAISE EXCEPTION 'The quiz time limit has expired';
   END IF;
 
-  IF jsonb_object_length(p_answers) <> cardinality(v_attempt.question_ids) THEN
+  IF (SELECT count(*) FROM jsonb_object_keys(p_answers)) <> cardinality(v_attempt.question_ids) THEN
     RAISE EXCEPTION 'Submit one answer selection for every question';
   END IF;
   IF EXISTS (
