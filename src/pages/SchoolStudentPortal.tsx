@@ -46,6 +46,12 @@ export default function SchoolStudentPortal() {
   const [books, setBooks] = useState<any[]>([]);
   const [bookUrls, setBookUrls] = useState<Record<string, string>>({});
   const [quizzes, setQuizzes] = useState<any[]>([]);
+  const [quizAttempts, setQuizAttempts] = useState<any[]>([]);
+  const [activeQuizAttempt, setActiveQuizAttempt] = useState<any>(null);
+  const [quizAnswers, setQuizAnswers] = useState<Record<string, string>>({});
+  const [quizStartingId, setQuizStartingId] = useState<string | null>(null);
+  const [quizSubmitting, setQuizSubmitting] = useState(false);
+  const [lastQuizResult, setLastQuizResult] = useState<any>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -99,6 +105,10 @@ export default function SchoolStudentPortal() {
       setBooks([]);
       setBookUrls({});
       setQuizzes([]);
+      setQuizAttempts([]);
+      setActiveQuizAttempt(null);
+      setQuizAnswers({});
+      setLastQuizResult(null);
       setAnnouncements([]);
       setHasMoreAnnouncements(false);
       setContacts([]);
@@ -115,7 +125,7 @@ export default function SchoolStudentPortal() {
     try {
       const [
         profileRes, resultsRes, termsRes, attendanceRes, behaviorRes,
-        homeworkRes, submissionsRes, booksRes, quizzesRes, announcementsRes, conversationsRes,
+        homeworkRes, submissionsRes, booksRes, quizzesRes, quizAttemptsRes, announcementsRes, conversationsRes,
       ] = await Promise.all([
         db.from("profiles").select("id,name,username,grade,age").eq("id", activeMembership?.user_id).maybeSingle(),
         db.from("school_term_results").select("id,term_id,section_id,grade_label,subject_name,average_score,letter_grade,rank_position,overall_average_score,overall_rank_position,status,published_at").eq("school_id", schoolId).eq("student_membership_id", studentId).eq("status", "published").order("published_at", { ascending: false }),
@@ -126,12 +136,13 @@ export default function SchoolStudentPortal() {
         db.from("school_homework_submissions").select("id,homework_id,response_text,attachment_path,status,grade,feedback,submitted_at").eq("school_id", schoolId).eq("student_membership_id", studentId),
         db.from("library_books").select("id,title,author,subject,description,pdf_path,school_review_status,status").eq("school_id", schoolId).eq("school_section_id", activeMembership?.section_id).eq("school_review_status", "approved").eq("status", "approved").order("created_at", { ascending: false }),
         db.from("quizzes").select("id,title,description,subject,difficulty,time_limit,school_review_status,is_approved").eq("school_id", schoolId).eq("school_section_id", activeMembership?.section_id).eq("school_review_status", "approved").eq("is_approved", true).order("created_at", { ascending: false }),
+        db.rpc("school_student_list_quiz_attempts", { p_student_membership_id: studentId }),
         db.from("school_announcements").select("id,title,body,audience_type,created_at,status").eq("school_id", schoolId).eq("status", "published").order("created_at", { ascending: false }).order("id", { ascending: false }).range(0, 99),
         db.from("school_conversations").select("id,conversation_type,section_id,student_membership_id,subject_name,last_message_at").eq("school_id", schoolId).order("last_message_at", { ascending: false }).order("id", { ascending: false }).range(0, 99),
       ]);
       if (requestId !== loadRequestId.current) return;
 
-      const error = [profileRes, resultsRes, termsRes, attendanceRes, behaviorRes, homeworkRes, submissionsRes, booksRes, quizzesRes, announcementsRes, conversationsRes].find((result) => result.error)?.error;
+      const error = [profileRes, resultsRes, termsRes, attendanceRes, behaviorRes, homeworkRes, submissionsRes, booksRes, quizzesRes, quizAttemptsRes, announcementsRes, conversationsRes].find((result) => result.error)?.error;
       if (error) throw error;
 
       setProfile(profileRes.data);
@@ -144,6 +155,7 @@ export default function SchoolStudentPortal() {
       setSubmissions(submissionsRes.data ?? []);
       setBooks(booksRes.data ?? []);
       setQuizzes(quizzesRes.data ?? []);
+      setQuizAttempts(quizAttemptsRes.data ?? []);
       setAnnouncements(announcementsRes.data ?? []);
       setHasMoreAnnouncements((announcementsRes.data ?? []).length === 100);
       setConversations(conversationsRes.data ?? []);
@@ -455,10 +467,72 @@ export default function SchoolStudentPortal() {
     </div>
   );
 
+  const startSchoolQuiz = async (quiz: any) => {
+    if (!studentId || quizStartingId) return;
+    setQuizStartingId(quiz.id);
+    setLastQuizResult(null);
+    try {
+      const { data, error } = await db.rpc("school_student_start_quiz_attempt", {
+        p_student_membership_id: studentId,
+        p_quiz_id: quiz.id,
+      });
+      if (error) throw error;
+      if (!data?.attempt_id || !Array.isArray(data.questions) || !data.questions.length) {
+        throw new Error("The quiz could not be opened. Please try again.");
+      }
+      setActiveQuizAttempt(data);
+      setQuizAnswers({});
+    } catch (error: any) {
+      toast.error(error?.message || "The quiz could not be started.");
+    } finally {
+      setQuizStartingId(null);
+    }
+  };
+
+  const submitSchoolQuiz = async () => {
+    if (!activeQuizAttempt || quizSubmitting) return;
+    setQuizSubmitting(true);
+    try {
+      const answers = Object.fromEntries(activeQuizAttempt.questions.map((question: any) => [String(question.id), quizAnswers[String(question.id)] ?? null]));
+      const { data, error } = await db.rpc("school_student_submit_quiz_attempt", {
+        p_attempt_id: activeQuizAttempt.attempt_id,
+        p_answers: answers,
+      });
+      if (error) throw error;
+      setLastQuizResult(data);
+      setActiveQuizAttempt(null);
+      setQuizAnswers({});
+      const { data: history, error: historyError } = await db.rpc("school_student_list_quiz_attempts", { p_student_membership_id: studentId });
+      if (historyError) throw historyError;
+      setQuizAttempts(history ?? []);
+      toast.success("Quiz submitted and graded securely.");
+    } catch (error: any) {
+      toast.error(error?.message || "Your quiz could not be submitted. Your answers are still on this page.");
+    } finally {
+      setQuizSubmitting(false);
+    }
+  };
+
   const renderQuizzes = () => (
     <div className="space-y-5">
-      <SchoolPageHeading title="School quizzes" description="Quizzes approved by an authorized academic leader for your section." />
-      {quizzes.length ? <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{quizzes.map((quiz) => <SchoolPanel key={quiz.id} title={quiz.title} description={`${quiz.subject} · ${quiz.difficulty}`}><p className="text-sm text-slate-600">{quiz.description}</p><p className="mt-2 text-xs text-slate-500">{quiz.time_limit} minute time limit</p><SchoolStatus value="approved" /></SchoolPanel>)}</div> : <SchoolEmptyState title="No approved quizzes" description="Your teachers' quizzes will appear after academic leadership approval." />}
+      <SchoolPageHeading title="School quizzes" description="Complete quizzes approved by academic leadership. Your answers are graded securely by the school system." />
+      {activeQuizAttempt ? <SchoolPanel title={activeQuizAttempt.quiz_title || "School quiz"} description={`Started ${new Date(activeQuizAttempt.started_at).toLocaleString()} · Submit by ${new Date(activeQuizAttempt.expires_at).toLocaleTimeString()}`}>
+        <div className="space-y-5">
+          {activeQuizAttempt.questions.map((question: any, index: number) => <div key={question.id} className="rounded-lg border border-slate-200 p-4">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Question {index + 1} of {activeQuizAttempt.questions.length}</p>
+            <p className="mt-2 font-medium text-slate-900">{question.question_text}</p>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">{(Array.isArray(question.options) ? question.options : []).map((option: string, optionIndex: number) => <label key={optionIndex} className="flex cursor-pointer items-center gap-2 rounded-md border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50">
+              <input type="radio" name={`school-quiz-${question.id}`} value={option} checked={quizAnswers[String(question.id)] === option} onChange={() => setQuizAnswers((current) => ({ ...current, [String(question.id)]: option }))} />
+              <span>{option}</span>
+            </label>)}</div>
+          </div>)}
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"><p className="text-xs text-slate-500">Unanswered questions will be marked incorrect. The server enforces the quiz deadline.</p><SchoolPrimaryButton type="button" onClick={() => void submitSchoolQuiz()} disabled={quizSubmitting}>{quizSubmitting ? "Submitting…" : "Submit quiz"}</SchoolPrimaryButton></div>
+        </div>
+      </SchoolPanel> : <>
+        {lastQuizResult && <SchoolPanel title="Quiz result" description="Your submission has been graded by the school system."><div className="grid gap-3 sm:grid-cols-3"><SchoolMetric label="Score" value={`${lastQuizResult.percentage}%`} /><SchoolMetric label="Correct answers" value={`${lastQuizResult.correct_answers} / ${lastQuizResult.total_questions}`} /><SchoolMetric label="Points" value={`${lastQuizResult.score_points} / ${lastQuizResult.total_points}`} /></div></SchoolPanel>}
+        {quizzes.length ? <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{quizzes.map((quiz) => <SchoolPanel key={quiz.id} title={quiz.title} description={`${quiz.subject} · ${quiz.difficulty}`}><p className="text-sm text-slate-600">{quiz.description}</p><p className="mt-2 text-xs text-slate-500">{quiz.time_limit} minute time limit</p><div className="mt-3 flex items-center justify-between"><SchoolStatus value="approved" /><SchoolPrimaryButton type="button" onClick={() => void startSchoolQuiz(quiz)} disabled={quizStartingId !== null}>{quizStartingId === quiz.id ? "Opening…" : "Start quiz"}</SchoolPrimaryButton></div></SchoolPanel>)}</div> : <SchoolEmptyState title="No approved quizzes" description="Your teachers' quizzes will appear after academic leadership approval." />}
+        <SchoolPanel title="Previous quiz results">{quizAttempts.length ? <div className="divide-y divide-slate-100">{quizAttempts.map((attempt: any) => <div key={attempt.attempt_id} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between"><div><p className="font-medium text-slate-800">{attempt.quiz_title}</p><p className="text-xs text-slate-500">{attempt.subject} · {new Date(attempt.submitted_at).toLocaleString()}</p></div><div className="text-sm font-semibold text-slate-800">{attempt.percentage}% · {attempt.correct_answers}/{attempt.total_questions} correct</div></div>)}</div> : <p className="text-sm text-slate-500">Your completed school quiz results will appear here.</p>}</SchoolPanel>
+      </>}
     </div>
   );
 
