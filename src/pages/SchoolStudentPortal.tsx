@@ -135,7 +135,7 @@ export default function SchoolStudentPortal() {
     try {
       const [
         profileRes, resultsRes, termsRes, attendanceRes, behaviorRes,
-        homeworkRes, submissionsRes, booksRes, quizzesRes, quizAttemptsRes, announcementsRes, conversationsRes,
+        homeworkRes, booksRes, quizzesRes, quizAttemptsRes, announcementsRes, conversationsRes,
       ] = await Promise.all([
         db.from("profiles").select("id,name,username,grade,age").eq("id", activeMembership?.user_id).maybeSingle(),
         db.from("school_term_results").select("id,term_id,section_id,grade_label,subject_name,average_score,letter_grade,rank_position,overall_average_score,overall_rank_position,status,published_at").eq("school_id", schoolId).eq("student_membership_id", studentId).eq("status", "published").order("published_at", { ascending: false }).order("id", { ascending: false }).range(0, 99),
@@ -143,7 +143,6 @@ export default function SchoolStudentPortal() {
         db.from("school_attendance_records").select("id,session_id,attendance_status,note,created_at").eq("school_id", schoolId).eq("student_membership_id", studentId).order("created_at", { ascending: false }).order("id", { ascending: false }).range(0, 99),
         db.from("school_behavior_reports").select("id,report_type,severity,description,review_note,reviewed_at,created_at,status").eq("school_id", schoolId).eq("student_membership_id", studentId).eq("status", "approved").order("reviewed_at", { ascending: false }).order("id", { ascending: false }).range(0, 99),
         db.from("school_homework_assignments").select("id,title,subject_name,instructions,due_at,status,created_at").eq("school_id", schoolId).eq("section_id", activeMembership?.section_id).eq("status", "approved").order("due_at", { ascending: true }).order("id", { ascending: true }).range(0, 99),
-        db.from("school_homework_submissions").select("id,homework_id,response_text,attachment_path,status,grade,feedback,submitted_at").eq("school_id", schoolId).eq("student_membership_id", studentId),
         db.from("library_books").select("id,title,author,subject,description,pdf_path,school_review_status,status").eq("school_id", schoolId).eq("school_section_id", activeMembership?.section_id).eq("school_review_status", "approved").eq("status", "approved").order("created_at", { ascending: false }).order("id", { ascending: false }).range(0, 99),
         db.from("quizzes").select("id,title,description,subject,difficulty,time_limit,school_review_status,is_approved").eq("school_id", schoolId).eq("school_section_id", activeMembership?.section_id).eq("school_review_status", "approved").eq("is_approved", true).order("created_at", { ascending: false }).order("id", { ascending: false }).range(0, 99),
         db.rpc("school_student_list_quiz_attempts_page", { p_student_membership_id: studentId, p_limit: 100, p_offset: 0 }),
@@ -152,8 +151,14 @@ export default function SchoolStudentPortal() {
       ]);
       if (requestId !== loadRequestId.current) return;
 
-      const error = [profileRes, resultsRes, termsRes, attendanceRes, behaviorRes, homeworkRes, submissionsRes, booksRes, quizzesRes, quizAttemptsRes, announcementsRes, conversationsRes].find((result) => result.error)?.error;
+      const error = [profileRes, resultsRes, termsRes, attendanceRes, behaviorRes, homeworkRes, booksRes, quizzesRes, quizAttemptsRes, announcementsRes, conversationsRes].find((result) => result.error)?.error;
       if (error) throw error;
+      const homeworkIds = (homeworkRes.data ?? []).map((item: any) => item.id);
+      const submissionsRes = homeworkIds.length
+        ? await db.from("school_homework_submissions").select("id,homework_id,response_text,attachment_path,status,grade,feedback,submitted_at").eq("school_id", schoolId).eq("student_membership_id", studentId).in("homework_id", homeworkIds)
+        : { data: [], error: null };
+      if (requestId !== loadRequestId.current) return;
+      if (submissionsRes.error) throw submissionsRes.error;
 
       setProfile(profileRes.data);
       setResults(resultsRes.data ?? []);
@@ -238,6 +243,14 @@ export default function SchoolStudentPortal() {
       if (error) throw error;
       const rows = data ?? [];
       const append = (current: any[]) => [...current, ...rows.filter((row: any) => !current.some((item) => (item.id ?? item.attempt_id) === (row.id ?? row.attempt_id)))];
+      if (key === "homework" && rows.length) {
+        const { data: submissionRows, error: submissionError } = await db.from("school_homework_submissions")
+          .select("id,homework_id,response_text,attachment_path,status,grade,feedback,submitted_at")
+          .eq("school_id", schoolId).eq("student_membership_id", studentId)
+          .in("homework_id", rows.map((row: any) => row.id));
+        if (submissionError) throw submissionError;
+        setSubmissions((current) => [...current, ...(submissionRows ?? []).filter((row: any) => !current.some((item) => item.id === row.id))]);
+      }
       if (key === "results") setResults(append(results));
       else if (key === "behavior") setBehaviorReports(append(behaviorReports));
       else if (key === "homework") setHomework(append(homework));
