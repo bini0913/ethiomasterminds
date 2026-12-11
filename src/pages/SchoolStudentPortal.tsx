@@ -38,6 +38,10 @@ export default function SchoolStudentPortal() {
   const [terms, setTerms] = useState<any[]>([]);
   const [attendanceRecords, setAttendanceRecords] = useState<any[]>([]);
   const [hasMoreAttendance, setHasMoreAttendance] = useState(false);
+  const [hasMoreCollections, setHasMoreCollections] = useState<Record<string, boolean>>({});
+  const [loadingCollections, setLoadingCollections] = useState<Record<string, boolean>>({});
+  const [hasMoreMessages, setHasMoreMessages] = useState(false);
+  const [loadingMoreMessages, setLoadingMoreMessages] = useState(false);
   const [loadingMoreAttendance, setLoadingMoreAttendance] = useState(false);
   const [attendanceSessions, setAttendanceSessions] = useState<any[]>([]);
   const [behaviorReports, setBehaviorReports] = useState<any[]>([]);
@@ -101,6 +105,8 @@ export default function SchoolStudentPortal() {
       setTerms([]);
       setAttendanceRecords([]);
       setHasMoreAttendance(false);
+      setHasMoreCollections({});
+      setHasMoreMessages(false);
       setAttendanceSessions([]);
       setBehaviorReports([]);
       setHomework([]);
@@ -131,15 +137,15 @@ export default function SchoolStudentPortal() {
         homeworkRes, submissionsRes, booksRes, quizzesRes, quizAttemptsRes, announcementsRes, conversationsRes,
       ] = await Promise.all([
         db.from("profiles").select("id,name,username,grade,age").eq("id", activeMembership?.user_id).maybeSingle(),
-        db.from("school_term_results").select("id,term_id,section_id,grade_label,subject_name,average_score,letter_grade,rank_position,overall_average_score,overall_rank_position,status,published_at").eq("school_id", schoolId).eq("student_membership_id", studentId).eq("status", "published").order("published_at", { ascending: false }),
+        db.from("school_term_results").select("id,term_id,section_id,grade_label,subject_name,average_score,letter_grade,rank_position,overall_average_score,overall_rank_position,status,published_at").eq("school_id", schoolId).eq("student_membership_id", studentId).eq("status", "published").order("published_at", { ascending: false }).order("id", { ascending: false }).range(0, 99),
         db.from("school_terms").select("id,name,term_number").eq("school_id", schoolId).order("term_number"),
         db.from("school_attendance_records").select("id,session_id,attendance_status,note,created_at").eq("school_id", schoolId).eq("student_membership_id", studentId).order("created_at", { ascending: false }).order("id", { ascending: false }).range(0, 99),
-        db.from("school_behavior_reports").select("id,report_type,severity,description,review_note,reviewed_at,created_at,status").eq("school_id", schoolId).eq("student_membership_id", studentId).eq("status", "approved").order("reviewed_at", { ascending: false }),
-        db.from("school_homework_assignments").select("id,title,subject_name,instructions,due_at,status,created_at").eq("school_id", schoolId).eq("section_id", activeMembership?.section_id).eq("status", "approved").order("due_at", { ascending: true }),
+        db.from("school_behavior_reports").select("id,report_type,severity,description,review_note,reviewed_at,created_at,status").eq("school_id", schoolId).eq("student_membership_id", studentId).eq("status", "approved").order("reviewed_at", { ascending: false }).order("id", { ascending: false }).range(0, 99),
+        db.from("school_homework_assignments").select("id,title,subject_name,instructions,due_at,status,created_at").eq("school_id", schoolId).eq("section_id", activeMembership?.section_id).eq("status", "approved").order("due_at", { ascending: true }).order("id", { ascending: true }).range(0, 99),
         db.from("school_homework_submissions").select("id,homework_id,response_text,attachment_path,status,grade,feedback,submitted_at").eq("school_id", schoolId).eq("student_membership_id", studentId),
-        db.from("library_books").select("id,title,author,subject,description,pdf_path,school_review_status,status").eq("school_id", schoolId).eq("school_section_id", activeMembership?.section_id).eq("school_review_status", "approved").eq("status", "approved").order("created_at", { ascending: false }),
-        db.from("quizzes").select("id,title,description,subject,difficulty,time_limit,school_review_status,is_approved").eq("school_id", schoolId).eq("school_section_id", activeMembership?.section_id).eq("school_review_status", "approved").eq("is_approved", true).order("created_at", { ascending: false }),
-        db.rpc("school_student_list_quiz_attempts", { p_student_membership_id: studentId }),
+        db.from("library_books").select("id,title,author,subject,description,pdf_path,school_review_status,status").eq("school_id", schoolId).eq("school_section_id", activeMembership?.section_id).eq("school_review_status", "approved").eq("status", "approved").order("created_at", { ascending: false }).order("id", { ascending: false }).range(0, 99),
+        db.from("quizzes").select("id,title,description,subject,difficulty,time_limit,school_review_status,is_approved").eq("school_id", schoolId).eq("school_section_id", activeMembership?.section_id).eq("school_review_status", "approved").eq("is_approved", true).order("created_at", { ascending: false }).order("id", { ascending: false }).range(0, 99),
+        db.rpc("school_student_list_quiz_attempts_page", { p_student_membership_id: studentId, p_limit: 100, p_offset: 0 }),
         db.from("school_announcements").select("id,title,body,audience_type,created_at,status").eq("school_id", schoolId).eq("status", "published").order("created_at", { ascending: false }).order("id", { ascending: false }).range(0, 99),
         db.from("school_conversations").select("id,conversation_type,section_id,student_membership_id,subject_name,last_message_at").eq("school_id", schoolId).order("last_message_at", { ascending: false }).order("id", { ascending: false }).range(0, 99),
       ]);
@@ -150,15 +156,21 @@ export default function SchoolStudentPortal() {
 
       setProfile(profileRes.data);
       setResults(resultsRes.data ?? []);
+      setHasMoreCollections((current) => ({ ...current, results: (resultsRes.data ?? []).length === 100 }));
       setTerms(termsRes.data ?? []);
       setAttendanceRecords(attendanceRes.data ?? []);
       setHasMoreAttendance((attendanceRes.data ?? []).length === 100);
       setBehaviorReports(behaviorRes.data ?? []);
+      setHasMoreCollections((current) => ({ ...current, behavior: (behaviorRes.data ?? []).length === 100 }));
       setHomework(homeworkRes.data ?? []);
+      setHasMoreCollections((current) => ({ ...current, homework: (homeworkRes.data ?? []).length === 100 }));
       setSubmissions(submissionsRes.data ?? []);
       setBooks(booksRes.data ?? []);
+      setHasMoreCollections((current) => ({ ...current, books: (booksRes.data ?? []).length === 100 }));
       setQuizzes(quizzesRes.data ?? []);
+      setHasMoreCollections((current) => ({ ...current, quizzes: (quizzesRes.data ?? []).length === 100 }));
       setQuizAttempts(quizAttemptsRes.data ?? []);
+      setHasMoreCollections((current) => ({ ...current, quizAttempts: (quizAttemptsRes.data ?? []).length === 100 }));
       setAnnouncements(announcementsRes.data ?? []);
       setHasMoreAnnouncements((announcementsRes.data ?? []).length === 100);
       setConversations(conversationsRes.data ?? []);
