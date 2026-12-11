@@ -384,14 +384,15 @@ export default function SchoolStudentPortal() {
   };
 
   useEffect(() => {
-    if (!selectedConversationId || !schoolId) { setMessages([]); return; }
+    if (!selectedConversationId || !schoolId) { setMessages([]); setHasMoreMessages(false); return; }
     setMessages([]);
+    setHasMoreMessages(false);
     let cancelled = false;
     const fetchMessages = async () => {
-      const { data, error } = await db.from("school_messages").select("id,body,sender_membership_id,created_at").eq("school_id", schoolId).eq("conversation_id", selectedConversationId).order("created_at", { ascending: true });
+      const { data, error } = await db.from("school_messages").select("id,body,sender_membership_id,created_at").eq("school_id", schoolId).eq("conversation_id", selectedConversationId).order("created_at", { ascending: false }).order("id", { ascending: false }).range(0, 99);
       if (!cancelled) {
         if (error) toast.error(error.message);
-        else setMessages(data ?? []);
+        else { setMessages([...(data ?? [])].reverse()); setHasMoreMessages((data ?? []).length === 100); }
       }
     };
     void fetchMessages();
@@ -425,6 +426,27 @@ export default function SchoolStudentPortal() {
     return () => { void supabase.removeChannel(channel); };
   }, [selectedConversationId, schoolId]);
 
+  const loadMoreMessages = async () => {
+    if (!selectedConversationId || !schoolId || loadingMoreMessages || !hasMoreMessages) return;
+    setLoadingMoreMessages(true);
+    try {
+      const offset = messages.length;
+      const { data, error } = await db.from("school_messages")
+        .select("id,body,sender_membership_id,created_at")
+        .eq("school_id", schoolId).eq("conversation_id", selectedConversationId)
+        .order("created_at", { ascending: false }).order("id", { ascending: false })
+        .range(offset, offset + 99);
+      if (error) throw error;
+      const older = [...(data ?? [])].reverse();
+      setMessages((current) => [...older.filter((row) => !current.some((item) => item.id === row.id)), ...current]);
+      setHasMoreMessages((data ?? []).length === 100);
+    } catch (error: any) {
+      toast.error(error?.message || "Older messages could not be loaded.");
+    } finally {
+      setLoadingMoreMessages(false);
+    }
+  };
+
   const sendMessage = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!selectedConversationId || !messageDraft.trim()) return;
@@ -434,8 +456,9 @@ export default function SchoolStudentPortal() {
     });
     if (error) return toast.error(error.message);
     setMessageDraft("");
-    const { data } = await db.from("school_messages").select("id,body,sender_membership_id,created_at").eq("school_id", schoolId).eq("conversation_id", selectedConversationId).order("created_at", { ascending: true });
-    setMessages(data ?? []);
+    const { data } = await db.from("school_messages").select("id,body,sender_membership_id,created_at").eq("school_id", schoolId).eq("conversation_id", selectedConversationId).order("created_at", { ascending: false }).order("id", { ascending: false }).range(0, 99);
+    setMessages([...(data ?? [])].reverse());
+    setHasMoreMessages((data ?? []).length === 100);
   };
 
   const renderOverview = () => (
@@ -645,7 +668,7 @@ export default function SchoolStudentPortal() {
       </SchoolPanel>
       <div className="grid gap-4 xl:grid-cols-[minmax(240px,0.7fr)_minmax(0,1.3fr)]">
         <SchoolPanel title="Conversations">{conversations.length ? <div className="space-y-1">{conversations.map((conversation) => <button key={conversation.id} onClick={() => setSelectedConversationId(conversation.id)} className={["w-full rounded-md border px-3 py-2.5 text-left", selectedConversationId === conversation.id ? "border-blue-200 bg-blue-50" : "border-transparent hover:bg-slate-50"].join(" ")}><p className="text-sm font-medium text-slate-800">{conversation.conversation_type === "class" ? "Class conversation" : "Direct conversation"}</p><p className="mt-1 text-xs text-slate-500">{conversation.subject_name || "School message"}</p></button>)}</div> : <SchoolEmptyState title="No conversations" description="Start a conversation with an assigned teacher." />}{hasMoreConversations && <div className="mt-3 flex justify-center"><SchoolSecondaryButton onClick={() => void loadMoreConversations()} disabled={loadingMoreConversations}>{loadingMoreConversations ? "Loading…" : "Load more conversations"}</SchoolSecondaryButton></div>}</SchoolPanel>
-        <SchoolPanel title="Messages">{selectedConversationId ? <><div className="max-h-[420px] space-y-3 overflow-y-auto">{messages.map((message) => <div key={message.id} className={["max-w-[85%] rounded-lg px-3 py-2 text-sm", message.sender_membership_id === studentId ? "ml-auto bg-blue-600 text-white" : "bg-slate-100 text-slate-800"].join(" ")}><p>{message.body}</p><p className="mt-1 text-[10px] opacity-70">{memberName(message.sender_membership_id)} · {new Date(message.created_at).toLocaleString()}</p></div>)}</div><form onSubmit={sendMessage} className="mt-4 flex gap-2"><input className={schoolInputClass} value={messageDraft} onChange={(event) => setMessageDraft(event.target.value)} placeholder="Write a message…" /><SchoolPrimaryButton type="submit" ariaLabel="Send message"><Send className="h-4 w-4" /></SchoolPrimaryButton></form></> : <SchoolEmptyState title="Select a conversation" description="Choose a conversation to read and reply." />}</SchoolPanel>
+        <SchoolPanel title="Messages">{selectedConversationId ? <><div className="max-h-[420px] space-y-3 overflow-y-auto">{hasMoreMessages && <div className="flex justify-center"><SchoolSecondaryButton onClick={() => void loadMoreMessages()} disabled={loadingMoreMessages}>{loadingMoreMessages ? "Loading…" : "Load older messages"}</SchoolSecondaryButton></div>}{messages.map((message) => <div key={message.id} className={["max-w-[85%] rounded-lg px-3 py-2 text-sm", message.sender_membership_id === studentId ? "ml-auto bg-blue-600 text-white" : "bg-slate-100 text-slate-800"].join(" ")}><p>{message.body}</p><p className="mt-1 text-[10px] opacity-70">{memberName(message.sender_membership_id)} · {new Date(message.created_at).toLocaleString()}</p></div>)}</div><form onSubmit={sendMessage} className="mt-4 flex gap-2"><input className={schoolInputClass} value={messageDraft} onChange={(event) => setMessageDraft(event.target.value)} placeholder="Write a message…" /><SchoolPrimaryButton type="submit" ariaLabel="Send message"><Send className="h-4 w-4" /></SchoolPrimaryButton></form></> : <SchoolEmptyState title="Select a conversation" description="Choose a conversation to read and reply." />}</SchoolPanel>
       </div>
     </div>
   );
