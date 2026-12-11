@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(34);
+SELECT plan(35);
 
 -- Each student-facing data source must retain RLS and use its scoped visibility helper.
 SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.school_term_results'::regclass), 'school results keep RLS enabled');
@@ -83,6 +83,9 @@ SELECT ok(position('school_is_manager' IN pg_get_functiondef('public.school_revi
 
 SELECT ok(position('school_is_manager' IN pg_get_functiondef('public.school_can_manage_announcement(uuid)'::regprocedure)) > 0,
   'School Manager can edit draft and rejected school announcements');
+
+SELECT ok(position('school_is_manager' IN pg_get_functiondef('public.school_can_review_behavior_report(uuid)'::regprocedure)) > 0,
+  'School Manager can review student behavior reports');
 
 SELECT * FROM finish();
 ROLLBACK;
