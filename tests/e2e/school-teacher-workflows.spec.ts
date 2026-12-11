@@ -127,7 +127,8 @@ test("School Teacher data and controls respect subject-only assignment boundarie
   expect(ownMemberships?.length ?? 0, "CI teacher must resolve to one active school membership").toBe(1);
   expect(visibleSchoolsError, "Teacher must be able to read their active school").toBeNull();
   expect(visibleSchools?.length ?? 0, "CI teacher's active school must be visible").toBe(1);
-  expect(ownAssignments?.length ?? 0, "CI teacher's active membership must resolve its assignment").toBe(1);
+  expect(ownAssignments?.length ?? 0, "CI teacher's active membership must resolve its subject and homeroom assignments").toBe(2);
+  expect(new Set((ownAssignments ?? []).map((assignment) => assignment.section_id)).size, "Both assignment kinds stay in the same assigned section").toBe(1);
   const { data: exactAssignmentRows, error: exactAssignmentError } = await client
     .from("school_teacher_assignments")
     .select("id,section_id,subject_name,assignment_kind")
@@ -205,7 +206,7 @@ test("School Teacher authorization is enforced for assigned, unassigned, suspend
   const sectionId = "40000000-0000-4000-8000-000000000001";
   const studentMembershipId = "70000000-0000-4000-8000-000000000001";
   const actors = [
-    { label: "assigned teacher", email: "ci-teacher@masterminds.test", shouldCreate: true, expectedAssignmentRows: 1 },
+    { label: "assigned teacher", email: "ci-teacher@masterminds.test", shouldCreate: true, expectedAssignmentRows: 2 },
     { label: "unassigned teacher", email: "ci-unassigned-teacher@masterminds.test", shouldCreate: false, expectedAssignmentRows: 0 },
     { label: "suspended teacher", email: "ci-suspended-teacher@masterminds.test", shouldCreate: false, expectedAssignmentRows: 0 },
     { label: "teacher from another school", email: "ci-cross-school-teacher@masterminds.test", shouldCreate: false, expectedAssignmentRows: 0 },
