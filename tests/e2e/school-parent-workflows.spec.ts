@@ -92,9 +92,9 @@ test("School Parent Portal covers linked-child workspaces responsively", async (
       await navigate(page, label, viewport.mobile);
       await expect(page.getByRole("heading", { name: heading }).first()).toBeVisible();
       if (label === "School Fees") {
-        await expect(page.getByText("CI-2026-0001", { exact: true })).toBeVisible({ timeout: 20_000 });
+        await expect(page.getByText("CI-2026-0001", { exact: true }).first()).toBeVisible({ timeout: 20_000 });
         await expect(page.getByRole("button", { name: "Print receipt" }).first()).toBeVisible();
-        await expect(page.getByRole("row").filter({ hasText: /reversed/i })).toBeVisible();
+        await expect(page.getByRole("row").filter({ hasText: /reversed/i }).first()).toBeVisible();
       }
       if (label === "Messages") {
         const contacts = page.getByLabel("Teacher or School Admin");
