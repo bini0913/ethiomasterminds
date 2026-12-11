@@ -36,6 +36,21 @@ test("School Parent Portal covers linked-child workspaces responsively", async (
   test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  const diagnosticClient = await signIn("ci-parent@masterminds.test");
+  const { data: diagnosticLinks, error: diagnosticLinksError } = await diagnosticClient
+    .from("school_parent_student_links").select("student_membership_id,status")
+    .eq("school_id", schoolId).eq("parent_membership_id", "70000000-0000-4000-8000-000000000006").eq("status", "active");
+  const diagnosticIds = (diagnosticLinks ?? []).map((link: any) => link.student_membership_id);
+  const { data: diagnosticChildren, error: diagnosticChildrenError } = diagnosticIds.length
+    ? await diagnosticClient.from("school_memberships").select("id,user_id,school_role,status,school_username").in("id", diagnosticIds)
+    : { data: [], error: null };
+  const { data: diagnosticProfiles, error: diagnosticProfilesError } = diagnosticIds.length
+    ? await diagnosticClient.from("profiles").select("id,name,username").in("id", (diagnosticChildren ?? []).map((child: any) => child.user_id))
+    : { data: [], error: null };
+  console.log("School Parent linked-child diagnostics", JSON.stringify({
+    diagnosticLinksError, diagnosticLinks, diagnosticChildrenError, diagnosticChildren,
+    diagnosticProfilesError, diagnosticProfiles,
+  }));
   await authenticatePage(page);
 
   const viewports = [
