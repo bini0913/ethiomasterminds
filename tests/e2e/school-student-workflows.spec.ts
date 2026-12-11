@@ -475,6 +475,16 @@ test("student can load older messages in their own direct conversation", async (
     })),
   );
   expect(inserted.error).toBeNull();
+  const { data: expectedOlderMessages, error: olderMessagesError } = await managerClient
+    .from("school_messages")
+    .select("body")
+    .eq("school_id", schoolId)
+    .eq("conversation_id", created.data)
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .range(100, 104);
+  expect(olderMessagesError).toBeNull();
+  expect(expectedOlderMessages).toHaveLength(5);
 
   await authenticatePage(page);
   await page.goto("/school/student", { waitUntil: "domcontentloaded" });
@@ -485,5 +495,7 @@ test("student can load older messages in their own direct conversation", async (
   await expect(historyMessages).toHaveCount(100, { timeout: 20_000 });
   await page.getByRole("button", { name: "Load older messages" }).click();
   await expect(historyMessages).toHaveCount(105, { timeout: 20_000 });
-  await expect(page.getByText("CI history message 001", { exact: true })).toBeVisible();
+  for (const message of expectedOlderMessages ?? []) {
+    await expect(page.getByText(message.body, { exact: true })).toBeVisible();
+  }
 });
