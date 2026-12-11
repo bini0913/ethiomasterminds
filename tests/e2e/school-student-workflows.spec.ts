@@ -325,7 +325,7 @@ test("authenticated student reads every School Student data source through scope
       .eq("school_id", schoolId).eq("school_section_id", "40000000-0000-4000-8000-000000000001")
       .eq("school_review_status", "approved").eq("status", "approved"),
     client.from("school_announcements").select("id,school_id,status,audience_type,title")
-      .eq("school_id", schoolId).eq("status", "published"),
+      .eq("school_id", schoolId).eq("status", "published").order("title", { ascending: true }),
     client.from("school_conversations").select("id,school_id,conversation_type,student_membership_id")
       .eq("school_id", schoolId),
   ]);
