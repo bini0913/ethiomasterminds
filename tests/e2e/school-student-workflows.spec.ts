@@ -359,6 +359,30 @@ test("authenticated student reads every School Student data source through scope
   ]));
   expect(announcements.some((row) => ["CI audience grade 8", "CI audience section B", "CI audience staff", "CI audience parents"].includes(row.title))).toBe(false);
 
+  const managerAnnouncementTitle = `CI manager published grade notice ${Date.now()}`;
+  const { client: managerClient } = await signIn("ci-manager@masterminds.test");
+  const managerAnnouncement = await managerClient.from("school_announcements").insert({
+    school_id: schoolId,
+    title: managerAnnouncementTitle,
+    body: "Published by the current School Manager for Grade 9.",
+    audience_type: "grade",
+    grade_label: "Grade 9",
+    created_by_membership_id: "70000000-0000-4000-8000-000000000004",
+    status: "published",
+  });
+  expect(managerAnnouncement.error).toBeNull();
+
+  const visibleManagerAnnouncement = await client.from("school_announcements")
+    .select("id,title,status").eq("school_id", schoolId).eq("title", managerAnnouncementTitle).single();
+  expect(visibleManagerAnnouncement.error).toBeNull();
+  expect(visibleManagerAnnouncement.data?.status).toBe("published");
+
+  const { client: otherSchoolStudentClient } = await signIn("ci-other-school-student@masterminds.test");
+  const hiddenManagerAnnouncement = await otherSchoolStudentClient.from("school_announcements")
+    .select("id").eq("title", managerAnnouncementTitle);
+  expect(hiddenManagerAnnouncement.error).toBeNull();
+  expect(hiddenManagerAnnouncement.data ?? []).toHaveLength(0);
+
   const conversationIds = conversations.map((conversation) => conversation.id);
   if (conversationIds.length) {
     const { data: messages, error: messagesError } = await client.from("school_messages")
