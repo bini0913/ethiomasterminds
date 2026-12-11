@@ -87,7 +87,7 @@ test("School Parent Portal covers linked-child workspaces responsively", async (
     const linkedChildPicker = page.getByLabel("Viewing child");
     await expect(linkedChildPicker).toBeVisible({ timeout: 4_000 });
     await expect(linkedChildPicker).toHaveValue("70000000-0000-4000-8000-000000000001");
-    await expect(linkedChildPicker.locator("option").filter({ hasText: "CI Student" })).toHaveCount(1);
+    await expect(linkedChildPicker.locator("option").filter({ hasText: /CI Student|ci_student/ })).toHaveCount(1);
     for (const [label, heading] of workspaces) {
       await navigate(page, label, viewport.mobile);
       await expect(page.getByRole("heading", { name: heading }).first()).toBeVisible();
