@@ -2,7 +2,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions;
 
-SELECT plan(5);
+SELECT plan(6);
 
 SELECT ok(
   EXISTS (
@@ -36,6 +36,12 @@ SELECT ok(
       ), 'false') = 'false'
   ),
   'published units view runs with its owner privileges'
+);
+
+SELECT ok(
+  position('G9-SAMPLE-CHEM-01' in pg_get_viewdef('public.learn_published_units'::regclass, true)) > 0
+  AND position('Chemistry' in pg_get_viewdef('public.learn_published_units'::regclass, true)) > 0,
+  'Grade 9 SWG bridge sample is projected under Chemistry'
 );
 
 SELECT ok(
