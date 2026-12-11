@@ -32,6 +32,8 @@ declare
   v_other_school_id uuid := '20000000-0000-4000-8000-000000000002';
   v_other_year_id uuid := '30000000-0000-4000-8000-000000000002';
   v_other_section_id uuid := '40000000-0000-4000-8000-000000000002';
+  v_ci_homework_id uuid;
+  v_ci_sequence integer;
 begin
   for v_user in
     select *
@@ -260,6 +262,24 @@ begin
   insert into public.school_teacher_assignments(school_id, teacher_membership_id, section_id, subject_name, assignment_kind, created_by)
   values (v_school_id, v_teacher_membership, v_section_id, 'CI Homeroom', 'homeroom', '00000000-0000-4000-8000-000000000004')
   on conflict do nothing;
+
+  -- Seed more than one page of approved homework through the guarded teacher
+  -- submission and Extreme Admin review workflow.
+  perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000002', true);
+  perform set_config('request.jwt.claim.role', 'authenticated', true);
+  FOR v_ci_sequence IN 1..105 LOOP
+    v_ci_homework_id := public.school_teacher_create_submit_homework(
+      v_section_id,
+      'Mathematics',
+      'CI Homework History ' || lpad(v_ci_sequence::text, 3, '0'),
+      'Isolated CI homework history fixture.',
+      now() + ((200 + v_ci_sequence) * interval '1 day'),
+      10
+    );
+    perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000008', true);
+    perform public.school_review_homework(v_ci_homework_id, true, 'CI approved homework fixture');
+    perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000002', true);
+  END LOOP;
 
   -- Seed real attendance and behavior records through their validation triggers.
   perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000002', true);
