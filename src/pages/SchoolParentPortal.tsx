@@ -133,9 +133,11 @@ export default function SchoolParentPortal() {
       // Render it before loading independent workspaces so one optional query
       // (fees, conversations, attendance, etc.) cannot hide a valid child link.
       setChildren(childrenRows);
-      if (!selectedChildId || !childrenRows.some((child: any) => child.id === selectedChildId)) {
-        setSelectedChildId(childrenRows[0]?.id ?? "");
-      }
+      setSelectedChildId((current) => (
+        !current || !childrenRows.some((child: any) => child.id === current)
+          ? childrenRows[0]?.id ?? ""
+          : current
+      ));
 
       const [
         resultRows, attendanceRows, behaviorRows, homeworkRows,
@@ -219,7 +221,7 @@ export default function SchoolParentPortal() {
     } finally {
       if (isCurrentRequest()) setLoading(false);
     }
-  }, [schoolId, activeMembership?.id, selectedChildId, db]);
+  }, [schoolId, activeMembership?.id, db]);
 
   useEffect(() => { void load(); }, [load]);
 
