@@ -432,6 +432,12 @@ test("student completes homework submission with a private attachment", async ({
   expect(submission?.response_text).toBe("My completed homework response.");
   expect(submission?.attachment_path).toContain(`${schoolId}/${created.data}/${studentMembershipId}/`);
 
+  const popupPromise = page.waitForEvent("popup");
+  await page.getByRole("button", { name: /View current attachment/ }).click();
+  const attachmentPopup = await popupPromise;
+  await expect.poll(() => attachmentPopup.url()).toContain("/storage/v1/object/sign/school-homework-attachments/");
+  await attachmentPopup.close();
+
   const ownSignedUrl = await studentClient.storage.from("school-homework-attachments").createSignedUrl(submission!.attachment_path, 60);
   expect(ownSignedUrl.error).toBeNull();
   expect(ownSignedUrl.data?.signedUrl).toBeTruthy();
