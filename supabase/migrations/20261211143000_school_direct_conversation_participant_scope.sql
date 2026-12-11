@@ -1,6 +1,6 @@
 -- Keep School Student direct conversations participant-scoped.
 -- Managers may read/reply to direct conversations only when explicitly added;
--- School Admin and Extreme Admin retain their administrative oversight access.
+-- Direct conversations require explicit membership; Extreme Admin retains global oversight.
 CREATE OR REPLACE FUNCTION public.school_can_access_conversation(p_conversation_id uuid)
 RETURNS boolean
 LANGUAGE sql
