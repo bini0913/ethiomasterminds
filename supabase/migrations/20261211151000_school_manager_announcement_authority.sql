@@ -14,7 +14,7 @@ AS $function$
     WHERE announcement.id = p_announcement_id
       AND announcement.status IN ('draft', 'rejected')
       AND (
-        public.is_school_manager_or_admin(announcement.school_id)
+        (public.school_is_manager(announcement.school_id) OR public.school_is_admin(announcement.school_id))
         OR public._is_extreme_admin()
         OR (
           announcement.created_by_membership_id = public.school_my_membership_id(announcement.school_id)
@@ -96,7 +96,7 @@ DROP POLICY IF EXISTS school_announcements_insert ON public.school_announcements
 CREATE POLICY school_announcements_insert ON public.school_announcements
 FOR INSERT TO authenticated
 WITH CHECK (
-  public.is_school_manager_or_admin(school_id)
+  (public.school_is_manager(school_id) OR public.school_is_admin(school_id))
   OR public._is_extreme_admin()
   OR (
     created_by_membership_id = public.school_my_membership_id(school_id)
@@ -127,7 +127,7 @@ BEGIN
 
   IF v_announcement.id IS NULL
      OR NOT (
-       public.is_school_manager_or_admin(v_announcement.school_id)
+       (public.school_is_manager(v_announcement.school_id) OR public.school_is_admin(v_announcement.school_id))
        OR public._is_extreme_admin()
      )
      OR v_announcement.status <> 'pending' THEN
