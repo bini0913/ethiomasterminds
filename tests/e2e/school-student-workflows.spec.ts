@@ -284,7 +284,7 @@ test("school quiz launch, submission, scoring and history are membership-bound",
   await page.goto("/school/student", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: /Hello, CI Student/i })).toBeVisible({ timeout: 30_000 });
   await navigate(page, "School Quizzes", testInfo.project.name === "mobile-chromium");
-  await expect(page.getByText(quizTitle, { exact: true })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(quizTitle, { exact: true }).first()).toBeVisible({ timeout: 15_000 });
   await page.getByRole("button", { name: "Start quiz" }).first().click();
   await expect(page.getByText("What is 2 + 2?")).toBeVisible();
   await page.getByRole("radio", { name: "4" }).check();
