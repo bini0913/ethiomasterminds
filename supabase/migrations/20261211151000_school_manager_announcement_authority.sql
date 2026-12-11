@@ -6,7 +6,7 @@ RETURNS boolean
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $function$
   SELECT auth.uid() IS NOT NULL AND EXISTS (
     SELECT 1
@@ -14,8 +14,13 @@ AS $function$
     WHERE announcement.id = p_announcement_id
       AND announcement.status IN ('draft', 'rejected')
       AND (
-        (public.school_is_manager(announcement.school_id) OR public.school_is_admin(announcement.school_id))
+        public.school_is_manager(announcement.school_id)
+        OR public.school_is_admin(announcement.school_id)
         OR public._is_extreme_admin()
+        OR public.school_leadership_has_permission(
+          announcement.school_id, 'publish_announcements',
+          announcement.grade_label, NULL, announcement.section_id
+        )
         OR (
           announcement.created_by_membership_id = public.school_my_membership_id(announcement.school_id)
           AND announcement.audience_type = 'section'
@@ -29,7 +34,7 @@ CREATE OR REPLACE FUNCTION public.school_validate_announcement()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $function$
 DECLARE
   v_creator public.school_memberships%ROWTYPE;
@@ -47,20 +52,25 @@ BEGIN
       RAISE EXCEPTION 'Announcement creator must be an active school member';
     END IF;
 
-    IF v_creator.school_role = 'teacher' THEN
-      IF NEW.audience_type <> 'section'
-         OR NEW.status <> 'draft'
-         OR NOT public.school_is_assigned_to_section(NEW.school_id, NEW.section_id) THEN
-        RAISE EXCEPTION 'Teachers can create draft announcements only for assigned sections';
-      END IF;
-    ELSIF v_creator.school_role IN ('admin', 'manager') OR public._is_extreme_admin() THEN
+    IF public.school_is_manager(NEW.school_id)
+       OR public.school_is_admin(NEW.school_id)
+       OR public._is_extreme_admin()
+       OR public.school_leadership_has_permission(
+         NEW.school_id, 'publish_announcements', NEW.grade_label, NULL, NEW.section_id
+       ) THEN
       IF NEW.status NOT IN ('draft', 'published') THEN
-        RAISE EXCEPTION 'School Manager announcements must start as draft or published';
+        RAISE EXCEPTION 'School leadership announcements must start as draft or published';
       END IF;
       IF NEW.status = 'published' THEN
         NEW.reviewed_by_membership_id := v_creator.id;
         NEW.reviewed_at := now();
         NEW.published_at := now();
+      END IF;
+    ELSIF v_creator.school_role = 'teacher' THEN
+      IF NEW.audience_type <> 'section'
+         OR NEW.status <> 'draft'
+         OR NOT public.school_is_assigned_to_section(NEW.school_id, NEW.section_id) THEN
+        RAISE EXCEPTION 'Teachers can create draft announcements only for assigned sections';
       END IF;
     ELSE
       RAISE EXCEPTION 'Only the School Manager or assigned teachers can create announcements';
@@ -86,7 +96,7 @@ BEGIN
   END IF;
 
   IF v_transition = '' AND NOT public.school_can_manage_announcement(OLD.id) THEN
-    RAISE EXCEPTION 'Only the assigned teacher can edit a draft or rejected announcement';
+    RAISE EXCEPTION 'Only authorized school leadership or the assigned teacher can edit this announcement';
   END IF;
   RETURN NEW;
 END;
@@ -96,8 +106,12 @@ DROP POLICY IF EXISTS school_announcements_insert ON public.school_announcements
 CREATE POLICY school_announcements_insert ON public.school_announcements
 FOR INSERT TO authenticated
 WITH CHECK (
-  (public.school_is_manager(school_id) OR public.school_is_admin(school_id))
+  public.school_is_manager(school_id)
+  OR public.school_is_admin(school_id)
   OR public._is_extreme_admin()
+  OR public.school_leadership_has_permission(
+    school_id, 'publish_announcements', grade_label, NULL, section_id
+  )
   OR (
     created_by_membership_id = public.school_my_membership_id(school_id)
     AND audience_type = 'section'
@@ -114,7 +128,7 @@ CREATE OR REPLACE FUNCTION public.school_review_announcement(
 RETURNS boolean
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $function$
 DECLARE
   v_announcement public.school_announcements%ROWTYPE;
@@ -126,22 +140,20 @@ BEGIN
   FOR UPDATE;
 
   IF v_announcement.id IS NULL
+     OR v_announcement.status <> 'pending'
      OR NOT (
-       (public.school_is_manager(v_announcement.school_id) OR public.school_is_admin(v_announcement.school_id))
+       public.school_is_manager(v_announcement.school_id)
+       OR public.school_is_admin(v_announcement.school_id)
        OR public._is_extreme_admin()
-     )
-     OR v_announcement.status <> 'pending' THEN
-    RAISE EXCEPTION 'Only the School Manager or Extreme Admin can review a pending announcement';
+       OR public.school_leadership_has_permission(
+         v_announcement.school_id, 'publish_announcements',
+         v_announcement.grade_label, NULL, v_announcement.section_id
+       )
+     ) THEN
+    RAISE EXCEPTION 'An authorized School Manager or school leader is required to review this announcement';
   END IF;
 
-  SELECT id INTO v_reviewer
-  FROM public.school_memberships
-  WHERE school_id = v_announcement.school_id
-    AND user_id = auth.uid()
-    AND school_role IN ('manager', 'admin')
-    AND status = 'active'
-  LIMIT 1;
-
+  v_reviewer := public.school_my_membership_id(v_announcement.school_id);
   PERFORM set_config('app.school_announcement_transition', 'review', true);
   UPDATE public.school_announcements
   SET status = CASE WHEN p_approved THEN 'published' ELSE 'rejected' END,
