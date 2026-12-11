@@ -117,6 +117,15 @@ export default function SchoolParentPortal() {
         .order("id", { ascending: true }).range(from, to));
       if (!isCurrentRequest()) return;
 
+      const userIds = childrenRows.map((child: any) => child.user_id).filter(Boolean);
+      const profileRows = userIds.length
+        ? await fetchAllRows<any>(async (from, to) => await db.from("profiles")
+            .select("id,name,username,grade").in("id", userIds)
+            .order("id", { ascending: true }).range(from, to))
+        : [];
+      if (!isCurrentRequest()) return;
+
+      setChildren(childrenRows);
       if (!selectedChildId || !studentIds.includes(selectedChildId)) setSelectedChildId(studentIds[0]);
 
       const [
