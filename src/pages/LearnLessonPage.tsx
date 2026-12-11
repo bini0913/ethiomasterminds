@@ -209,8 +209,9 @@ export default function LearnLessonPage() {
     } catch {
       setNextLesson(null);
     }
-    const { data: progress } = await client.from("learn_student_lesson_progress").select("current_block,completed,lesson_version").eq("user_id",user.id).eq("lesson_id",lessonId);
+    const { data: progress, error: progressError } = await client.from("learn_student_lesson_progress").select("current_block,completed,lesson_version").eq("user_id",user.id).eq("lesson_id",lessonId);
     if (!isCurrentLoad()) return;
+    if (progressError) throw progressError;
     const saved=(progress||[]).find((row:any)=>row.lesson_version===data.version);
     setWasAlreadyCompleted(Boolean(saved?.completed));
     const lastBlock = Math.max(0, getBlocks(data.content).length - 1);
