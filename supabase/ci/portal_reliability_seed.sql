@@ -239,9 +239,76 @@ begin
   values (v_term_id, v_school_id, v_year_id, 'CI Term 1', 1, date '2026-09-01', date '2026-12-31')
   on conflict (id) do nothing;
 
+  -- Published academic history for the Student Portal results workspace.
+  insert into public.school_term_results(
+    school_id, term_id, student_membership_id, section_id, grade_label, subject_name,
+    average_score, letter_grade, rank_position, overall_average_score, overall_rank_position,
+    status, calculated_at, published_by, published_at
+  )
+  select v_school_id, v_term_id, v_student_membership, v_section_id, 'Grade 9',
+    'CI Result Subject ' || lpad(series.sequence::text, 3, '0'),
+    80 + (series.sequence % 20), 'A', 1, 85, 1, 'published',
+    now(), '00000000-0000-4000-8000-000000000004',
+    now() - (series.sequence * interval '1 second')
+  from generate_series(1, 105) as series(sequence)
+  on conflict (term_id, student_membership_id, subject_name) do nothing;
+
   insert into public.school_teacher_assignments(school_id, teacher_membership_id, section_id, subject_name, assignment_kind, created_by)
   values (v_school_id, v_teacher_membership, v_section_id, 'Mathematics', 'subject', '00000000-0000-4000-8000-000000000004')
   on conflict do nothing;
+
+  insert into public.school_teacher_assignments(school_id, teacher_membership_id, section_id, subject_name, assignment_kind, created_by)
+  values (v_school_id, v_teacher_membership, v_section_id, 'CI Homeroom', 'homeroom', '00000000-0000-4000-8000-000000000004')
+  on conflict do nothing;
+
+  -- Seed real attendance and behavior records through their validation triggers.
+  perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000002', true);
+  perform set_config('request.jwt.claim.role', 'authenticated', true);
+  insert into public.school_attendance_sessions(
+    id, school_id, section_id, attendance_date, recorded_by_membership_id, status, submitted_at, created_at
+  )
+  select md5('ci-attendance-session-' || series.sequence::text)::uuid,
+    v_school_id, v_section_id, current_date - series.sequence,
+    v_teacher_membership, 'submitted', now(),
+    now() - (series.sequence * interval '1 second')
+  from generate_series(1, 105) as series(sequence)
+  on conflict (school_id, section_id, attendance_date) do nothing;
+
+  insert into public.school_attendance_records(
+    id, school_id, session_id, student_membership_id, attendance_status,
+    note, recorded_by_membership_id, created_at
+  )
+  select md5('ci-attendance-record-' || series.sequence::text)::uuid,
+    v_school_id, session.id, v_student_membership, 'present',
+    'CI attendance history ' || lpad(series.sequence::text, 3, '0'),
+    v_teacher_membership, now() - (series.sequence * interval '1 second')
+  from generate_series(1, 105) as series(sequence)
+  join public.school_attendance_sessions session
+    on session.id = md5('ci-attendance-session-' || series.sequence::text)::uuid
+  on conflict (session_id, student_membership_id) do nothing;
+
+  insert into public.school_behavior_reports(
+    id, school_id, student_membership_id, section_id, reported_by_membership_id,
+    report_type, severity, description, status, created_at
+  )
+  select md5('ci-behavior-report-' || series.sequence::text)::uuid,
+    v_school_id, v_student_membership, v_section_id, v_teacher_membership,
+    'positive', 'low',
+    'CI behavior history ' || lpad(series.sequence::text, 3, '0'),
+    'pending', now() - (series.sequence * interval '1 second')
+  from generate_series(1, 105) as series(sequence)
+  on conflict (id) do nothing;
+
+  perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000008', true);
+  perform set_config('request.jwt.claim.role', 'authenticated', true);
+  perform public.school_review_behavior_report(report.id, true, 'CI approved behavior fixture')
+  FROM public.school_behavior_reports report
+  WHERE report.school_id = v_school_id
+    AND report.description LIKE 'CI behavior history %'
+    AND report.status = 'pending';
+
+  perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000004', true);
+  perform set_config('request.jwt.claim.role', 'service_role', true);
 
   insert into public.school_teacher_assignments(school_id, teacher_membership_id, section_id, subject_name, assignment_kind, created_by)
   values
