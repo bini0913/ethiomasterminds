@@ -226,7 +226,7 @@ test("school quiz launch, submission, scoring and history are membership-bound",
   expect(createError).toBeNull();
   expect(quizId).toBeTruthy();
 
-  const { client: reviewerClient } = await signIn("ci-extreme-admin@masterminds.test");
+  const { client: reviewerClient } = await signIn("ci-manager@masterminds.test");
   const review = await reviewerClient.rpc("school_review_quiz", {
     p_quiz_id: quizId,
     p_approved: true,
@@ -422,7 +422,7 @@ test("student completes homework submission with a private attachment", async ({
   expect(created.error).toBeNull();
   expect(created.data).toBeTruthy();
 
-  const { client: adminClient } = await signIn("ci-extreme-admin@masterminds.test");
+  const { client: adminClient } = await signIn("ci-manager@masterminds.test");
   const reviewed = await adminClient.rpc("school_review_homework", {
     p_homework_id: created.data,
     p_approved: true,
@@ -597,7 +597,7 @@ test("student library shows a real school-approved resource and opens its PDF", 
   });
   expect(submitted.error).toBeNull();
 
-  const { client: extremeAdminClient } = await signIn("ci-extreme-admin@masterminds.test");
+  const { client: extremeAdminClient } = await signIn("ci-manager@masterminds.test");
   const reviewed = await extremeAdminClient.rpc("school_review_library_book", {
     p_book_id: created.data.id,
     p_approved: true,
