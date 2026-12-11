@@ -257,9 +257,11 @@ begin
   values (v_school_id, v_parent_membership, v_student_membership, 'active', '00000000-0000-4000-8000-000000000004')
   on conflict do nothing;
 
-  -- A dedicated CI School Admin owns audience-targeting fixtures.
+  -- CI Extreme Admin receives a scoped manager membership only in this
+  -- ephemeral database so the legacy announcement author trigger can create
+  -- the audience matrix without restoring the retired School Admin role.
   insert into public.school_memberships(id, school_id, user_id, school_role, status, age_at_enrollment, school_username, created_by)
-  values ('70000000-0000-4000-8000-000000000020', v_school_id, '00000000-0000-4000-8000-000000000003', 'admin', 'active', 30, 'ci_school_admin', '00000000-0000-4000-8000-000000000004')
+  values ('70000000-0000-4000-8000-000000000020', v_school_id, '00000000-0000-4000-8000-000000000008', 'manager', 'active', 30, 'ci_extreme_school_scope', '00000000-0000-4000-8000-000000000004')
   on conflict (id) do nothing;
 
   insert into public.school_sections(id, school_id, academic_year_id, grade_label, section_name)
@@ -268,7 +270,7 @@ begin
 
   -- Audience fixture matrix: this Grade 9/A student should see school, grade 9,
   -- section A and students-only notices, but not grade 8, section B, staff or parents.
-  perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000003', true);
+  perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000008', true);
   perform set_config('request.jwt.claim.role', 'authenticated', true);
   insert into public.school_announcements(
     id, school_id, title, body, audience_type, grade_label, section_id,
