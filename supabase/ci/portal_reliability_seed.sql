@@ -264,7 +264,7 @@ begin
   on conflict do nothing;
 
   -- Seed more than one page of approved homework through the guarded teacher
-  -- submission and Extreme Admin review workflow.
+  -- submission and School Manager review workflow.
   perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000002', true);
   perform set_config('request.jwt.claim.role', 'authenticated', true);
   FOR v_ci_sequence IN 1..105 LOOP
@@ -300,7 +300,10 @@ begin
   set status = 'submitted'
   where school_id = v_school_id
     and section_id = v_section_id
-    and attendance_date between current_date - 105 and current_date - 1
+    and id IN (
+      select md5('ci-attendance-session-' || series.sequence::text)::uuid
+      from generate_series(1, 105) as series(sequence)
+    )
     and status = 'open';
 
   insert into public.school_attendance_records(
