@@ -276,7 +276,7 @@ begin
       now() + ((200 + v_ci_sequence) * interval '1 day'),
       10
     );
-    perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000008', true);
+    perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000004', true);
     perform public.school_review_homework(v_ci_homework_id, true, 'CI approved homework fixture');
     perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000002', true);
   END LOOP;
