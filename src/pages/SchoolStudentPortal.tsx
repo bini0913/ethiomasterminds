@@ -256,12 +256,12 @@ export default function SchoolStudentPortal() {
         if (loadedIdentity.current !== identity) return;
         setSubmissions((current) => [...current, ...(submissionRows ?? []).filter((row: any) => !current.some((item) => item.id === row.id))]);
       }
-      if (key === "results") setResults(append(results));
-      else if (key === "behavior") setBehaviorReports(append(behaviorReports));
-      else if (key === "homework") setHomework(append(homework));
-      else if (key === "books") setBooks(append(books));
-      else if (key === "quizzes") setQuizzes(append(quizzes));
-      else if (key === "quizAttempts") setQuizAttempts(append(quizAttempts));
+      if (key === "results") setResults((current) => append(current));
+      else if (key === "behavior") setBehaviorReports((current) => append(current));
+      else if (key === "homework") setHomework((current) => append(current));
+      else if (key === "books") setBooks((current) => append(current));
+      else if (key === "quizzes") setQuizzes((current) => append(current));
+      else if (key === "quizAttempts") setQuizAttempts((current) => append(current));
       setHasMoreCollections((current) => ({ ...current, [key]: rows.length === 100 }));
     } catch (error: any) {
       toast.error(error?.message || "More records could not be loaded.");
