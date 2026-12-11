@@ -129,33 +129,30 @@ export default function SchoolParentPortal() {
         .order("id", { ascending: true }).range(from, to));
       if (!isCurrentRequest()) return;
 
-      // The linked-child relationship is the parent portal's critical path.
-      // Render it before loading independent workspaces so one optional query
-      // (fees, conversations, attendance, etc.) cannot hide a valid child link.
+      // Publish the authorized linked-child memberships immediately. Profile enrichment
+      // must never gate whether the parent can see that a child is linked.
       setChildren(childrenRows);
-      setSelectedChildId((current) => (
-        !current || !childrenRows.some((child: any) => child.id === current)
-          ? childrenRows[0]?.id ?? ""
-          : current
-      ));
+      if (!selectedChildId || !studentIds.includes(selectedChildId)) setSelectedChildId(studentIds[0]);
 
-      // Resolve the display name immediately. Do not make it wait behind
-      // optional parent workspaces such as conversations or fee history.
       const userIds = childrenRows.map((child: any) => child.user_id).filter(Boolean);
-      const profileRows = userIds.length
-        ? await fetchOptionalRows<any>("child profiles", async (from, to) => await db.from("profiles")
+      if (userIds.length) {
+        try {
+          const profileRows = await fetchAllRows<any>(async (from, to) => await db.from("profiles")
             .select("id,name,username,grade").in("id", userIds)
-            .order("id", { ascending: true }).range(from, to))
-        : [];
+            .order("id", { ascending: true }).range(from, to));
+          if (!isCurrentRequest()) return;
+          setProfiles(Object.fromEntries(profileRows.map((profile: any) => [profile.id, profile])));
+        } catch (profileError) {
+          console.error("[Master Minds] SchoolParentPortal.tsx linked-child profile enrichment failed", profileError);
+          // Keep the already-authorized child memberships visible with their school usernames.
+        }
+      }
       if (!isCurrentRequest()) return;
-      setProfiles(Object.fromEntries(profileRows.map((profile: any) => [profile.id, profile])));
 
       const [
         resultRows, attendanceRows, behaviorRows, homeworkRows,
-        submissionRows, invoiceRows, notificationRows, announcementRows,
-        conversationRows, termRows, sessionRows, paymentRows,
-      ] = await Promise.all([
-        fetchOptionalRows<any>("term results", async (from, to) => await db.from("school_term_results")
+        submissionRows, invoiceRows, notificationRows, announcementRows, conversationRows,
+      ] = await Promise.all([fetchAllRows<any>(async (from, to) => await db.from("school_term_results")
           .select("id,term_id,student_membership_id,section_id,grade_label,subject_name,average_score,letter_grade,rank_position,overall_average_score,overall_rank_position,status,published_at")
           .eq("school_id", schoolId).in("student_membership_id", studentIds).eq("status", "published")
           .order("published_at", { ascending: false }).order("id", { ascending: true }).range(from, to)),
@@ -202,6 +199,22 @@ export default function SchoolParentPortal() {
           .eq("school_id", schoolId)
           .order("received_at", { ascending: false }).order("id", { ascending: true }).range(from, to)),
       ]);
+      if (!isCurrentRequest()) return;
+
+      const termRows = await fetchAllRows<any>(async (from, to) => await db.from("school_terms")
+        .select("id,name,term_number").eq("school_id", schoolId)
+        .order("term_number", { ascending: true }).order("id", { ascending: true }).range(from, to));
+      if (!isCurrentRequest()) return;
+
+      const sessionRows = await fetchAllRows<any>(async (from, to) => await db.from("school_attendance_sessions")
+        .select("id,attendance_date,section_id,status").eq("school_id", schoolId)
+        .order("attendance_date", { ascending: false }).order("id", { ascending: true }).range(from, to));
+      if (!isCurrentRequest()) return;
+
+      const paymentRows = await fetchAllRows<any>(async (from, to) => await db.from("school_fee_payments")
+        .select("id,invoice_id,amount,payment_method,reference,receipt_number,status,reversal_reason,received_at")
+        .eq("school_id", schoolId)
+        .order("received_at", { ascending: false }).order("id", { ascending: true }).range(from, to));
       if (!isCurrentRequest()) return;
 
       setResults(resultRows);
