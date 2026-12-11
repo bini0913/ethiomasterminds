@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(30);
+SELECT plan(33);
 
 -- Each student-facing data source must retain RLS and use its scoped visibility helper.
 SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.school_term_results'::regclass), 'school results keep RLS enabled');
@@ -66,6 +66,20 @@ SELECT ok(to_regprocedure('public.school_student_list_quiz_attempts(uuid)') IS N
   'legacy quiz history RPC remains available');
 SELECT ok(has_function_privilege('authenticated','public.school_student_list_quiz_attempts(uuid)','execute'),
   'legacy quiz history RPC compatibility is preserved');
+
+
+-- School-wide announcement authoring and review follow the current School
+-- Manager model; the retired School Admin membership is not required.
+SELECT ok(EXISTS (
+  SELECT 1 FROM pg_policies
+  WHERE schemaname = 'public' AND tablename = 'school_announcements'
+    AND policyname = 'school_announcements_insert'
+    AND with_check LIKE '%is_school_manager_or_admin%'
+), 'School Manager can create audience-targeted announcements');
+SELECT ok(position('school_role IN (''admin'', ''manager'')' IN pg_get_functiondef('public.school_validate_announcement()'::regprocedure)) > 0,
+  'announcement validation recognizes active School Manager creators');
+SELECT ok(position('is_school_manager_or_admin' IN pg_get_functiondef('public.school_review_announcement(uuid,boolean,text)'::regprocedure)) > 0,
+  'School Manager can review teacher-submitted announcements');
 
 SELECT * FROM finish();
 ROLLBACK;
