@@ -238,7 +238,7 @@ test("school quiz attempts are membership-bound and never expose answer keys", a
     p_answers: { [started.data.questions[0].id]: "4" },
   });
   expect(submitted.error).toBeNull();
-  expect(submitted.data?.percentage).toBe(100);
+  expect(Number(submitted.data?.percentage)).toBe(100);
   expect(submitted.data?.correct_answers).toBe(1);
   expect(submitted.data?.total_questions).toBe(1);
 
@@ -263,5 +263,6 @@ test("school quiz attempts are membership-bound and never expose answer keys", a
     p_attempt_id: started.data.attempt_id,
     p_answers: { [started.data.questions[0].id]: "4" },
   });
-  expect(replay.error).not.toBeNull();
+  expect(replay.error).toBeNull();
+  expect(replay.data?.already_submitted).toBe(true);
 });
