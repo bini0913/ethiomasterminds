@@ -93,6 +93,7 @@ END;
 $$;
 
 REVOKE ALL ON FUNCTION public.learn_assert_student_lesson_access(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.learn_assert_student_lesson_access(uuid) TO authenticated;
 REVOKE ALL ON FUNCTION public.learn_save_lesson_progress(uuid, integer, integer, boolean) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.learn_submit_lesson_answer(uuid, integer, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.learn_save_lesson_progress(uuid, integer, integer, boolean) TO authenticated;
