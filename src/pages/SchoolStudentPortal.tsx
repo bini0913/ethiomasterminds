@@ -252,6 +252,7 @@ export default function SchoolStudentPortal() {
           .eq("school_id", schoolId).eq("student_membership_id", studentId)
           .in("homework_id", rows.map((row: any) => row.id));
         if (submissionError) throw submissionError;
+        if (loadedIdentity.current !== identity) return;
         setSubmissions((current) => [...current, ...(submissionRows ?? []).filter((row: any) => !current.some((item) => item.id === row.id))]);
       }
       if (key === "results") setResults(append(results));
