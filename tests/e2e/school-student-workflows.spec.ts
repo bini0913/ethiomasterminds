@@ -66,6 +66,8 @@ test("School Student Portal workspaces render on desktop, tablet and mobile", as
       await navigate(page, label, viewport.mobile);
       await expect(page.getByRole("heading", { name: heading }).first()).toBeVisible({ timeout: 15_000 });
     }
+    const horizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    expect(horizontalOverflow, "Student workspace must not overflow horizontally").toBe(false);
 
     const contact = page.getByLabel("Teacher or School Manager");
     await expect(contact.locator("option").filter({ hasText: "CI Teacher" })).toHaveCount(1);
@@ -204,10 +206,11 @@ test("student staff-contact RPC is scoped to the exact active student membership
   expect(crossStudent.error).not.toBeNull();
 });
 
-test("school quiz attempts are membership-bound and never expose answer keys", async () => {
+test("school quiz launch, submission, scoring and history are membership-bound", async ({ page }) => {
+  const quizTitle = `CI School Quiz ${Date.now()}`;
   const { client: teacherClient } = await signIn("ci-teacher@masterminds.test");
   const { data: quizId, error: createError } = await teacherClient.rpc("school_teacher_create_and_submit_quiz", {
-    p_title: `CI School Quiz ${Date.now()}`,
+    p_title: quizTitle,
     p_description: "Automated student quiz attempt integration test",
     p_section_id: "40000000-0000-4000-8000-000000000001",
     p_subject_name: "Mathematics",
@@ -270,6 +273,31 @@ test("school quiz attempts are membership-bound and never expose answer keys", a
   });
   expect(replay.error).toBeNull();
   expect(replay.data?.already_submitted).toBe(true);
+
+  // Exercise the actual Student Portal launch and scoring UI, not only the RPC contract.
+  await authenticatePage(page);
+  await page.goto("/school/student", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading", { name: /Hello, CI Student/i })).toBeVisible({ timeout: 30_000 });
+  await navigate(page, "School Quizzes", false);
+  await expect(page.getByText(quizTitle, { exact: true })).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Start quiz" }).last().click();
+  await expect(page.getByText("What is 2 + 2?")).toBeVisible();
+  await page.getByRole("radio", { name: "4" }).check();
+  await page.getByRole("button", { name: "Submit quiz" }).click();
+  await expect(page.getByText("100%", { exact: true }).first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(quizTitle, { exact: true }).last()).toBeVisible();
+
+  const firstHistoryPage = await studentClient.rpc("school_student_list_quiz_attempts_page", {
+    p_student_membership_id: studentMembershipId, p_limit: 1, p_offset: 0,
+  });
+  const secondHistoryPage = await studentClient.rpc("school_student_list_quiz_attempts_page", {
+    p_student_membership_id: studentMembershipId, p_limit: 1, p_offset: 1,
+  });
+  expect(firstHistoryPage.error).toBeNull();
+  expect(secondHistoryPage.error).toBeNull();
+  expect(firstHistoryPage.data).toHaveLength(1);
+  expect(secondHistoryPage.data).toHaveLength(1);
+  expect(firstHistoryPage.data?.[0]?.attempt_id).not.toBe(secondHistoryPage.data?.[0]?.attempt_id);
 });
 
 
