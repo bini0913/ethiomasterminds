@@ -283,6 +283,27 @@ begin
     ('91000000-0000-4000-8000-000000000007', v_school_id, 'CI audience staff', 'Staff-only notice', 'staff', null, null, '70000000-0000-4000-8000-000000000020', 'published'),
     ('91000000-0000-4000-8000-000000000008', v_school_id, 'CI audience parents', 'Parents-only notice', 'parents', null, null, '70000000-0000-4000-8000-000000000020', 'published')
   on conflict (id) do nothing;
+
+  -- More than one page of student-targeted notices verifies the UI's
+  -- incremental announcement history without using production data.
+  insert into public.school_announcements(
+    id, school_id, title, body, audience_type, grade_label, section_id,
+    created_by_membership_id, status, created_at
+  )
+  select
+    md5('ci-student-announcement-' || series.sequence::text)::uuid,
+    v_school_id,
+    'CI long history announcement ' || lpad(series.sequence::text, 3, '0'),
+    'Isolated CI announcement pagination fixture.',
+    'students',
+    null,
+    null,
+    '70000000-0000-4000-8000-000000000020',
+    'published',
+    now() - (series.sequence * interval '1 second')
+  from generate_series(1, 105) as series(sequence)
+  on conflict (id) do nothing;
+
   perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000004', true);
   perform set_config('request.jwt.claim.role', 'service_role', true);
 
