@@ -266,3 +266,75 @@ test("school quiz attempts are membership-bound and never expose answer keys", a
   expect(replay.error).toBeNull();
   expect(replay.data?.already_submitted).toBe(true);
 });
+
+
+test("authenticated student reads every School Student data source through scoped RLS", async () => {
+  const { client } = await signIn();
+  const otherSchoolId = "20000000-0000-4000-8000-000000000002";
+
+  const queries = await Promise.all([
+    client.from("school_term_results").select("id,school_id,student_membership_id,status")
+      .eq("school_id", schoolId).eq("student_membership_id", studentMembershipId).eq("status", "published"),
+    client.from("school_attendance_records").select("id,school_id,student_membership_id,session_id")
+      .eq("school_id", schoolId).eq("student_membership_id", studentMembershipId),
+    client.from("school_behavior_reports").select("id,school_id,student_membership_id,status")
+      .eq("school_id", schoolId).eq("student_membership_id", studentMembershipId).eq("status", "approved"),
+    client.from("school_homework_assignments").select("id,school_id,section_id,status")
+      .eq("school_id", schoolId).eq("section_id", "40000000-0000-4000-8000-000000000001").eq("status", "approved"),
+    client.from("school_homework_submissions").select("id,school_id,student_membership_id")
+      .eq("school_id", schoolId).eq("student_membership_id", studentMembershipId),
+    client.from("library_books").select("id,school_id,school_section_id,school_review_status,status")
+      .eq("school_id", schoolId).eq("school_section_id", "40000000-0000-4000-8000-000000000001")
+      .eq("school_review_status", "approved").eq("status", "approved"),
+    client.from("school_announcements").select("id,school_id,status,audience_type")
+      .eq("school_id", schoolId).eq("status", "published"),
+    client.from("school_conversations").select("id,school_id,conversation_type,student_membership_id")
+      .eq("school_id", schoolId),
+  ]);
+
+  const labels = [
+    "published academic results", "attendance records", "approved behavior reports",
+    "approved section homework", "student homework submissions", "approved library books",
+    "published audience-matched announcements", "participant-scoped conversations",
+  ];
+  for (let index = 0; index < queries.length; index += 1) {
+    expect(queries[index].error, `${labels[index]} must be readable through the authenticated student API`).toBeNull();
+  }
+
+  const [results, attendance, behavior, homework, submissions, books, announcements, conversations] =
+    queries.map((query) => query.data ?? []);
+
+  for (const row of [...results, ...attendance, ...behavior, ...homework, ...submissions, ...books, ...announcements, ...conversations]) {
+    expect(row.school_id).toBe(schoolId);
+  }
+  for (const row of [...results, ...attendance, ...behavior, ...submissions]) {
+    expect(row.student_membership_id).toBe(studentMembershipId);
+  }
+  expect(results.every((row) => row.status === "published")).toBe(true);
+  expect(behavior.every((row) => row.status === "approved")).toBe(true);
+  expect(homework.every((row) => row.status === "approved")).toBe(true);
+  expect(books.every((row) => row.school_review_status === "approved" && row.status === "approved")).toBe(true);
+  expect(announcements.every((row) => row.status === "published")).toBe(true);
+
+  const conversationIds = conversations.map((conversation) => conversation.id);
+  if (conversationIds.length) {
+    const { data: messages, error: messagesError } = await client.from("school_messages")
+      .select("id,school_id,conversation_id,sender_membership_id")
+      .eq("school_id", schoolId).in("conversation_id", conversationIds);
+    expect(messagesError, "student can read messages only in visible conversations").toBeNull();
+    expect((messages ?? []).every((message) => conversationIds.includes(message.conversation_id))).toBe(true);
+    expect((messages ?? []).every((message) => message.school_id === schoolId)).toBe(true);
+  }
+
+  // A valid student session must not obtain rows from another school's datasets.
+  const crossSchoolTables = [
+    "school_term_results", "school_attendance_records", "school_behavior_reports",
+    "school_homework_assignments", "school_homework_submissions", "library_books",
+    "school_announcements", "school_conversations",
+  ] as const;
+  for (const table of crossSchoolTables) {
+    const { data, error } = await client.from(table).select("id").eq("school_id", otherSchoolId);
+    expect(error, `${table} cross-school probe should be a normal RLS-filtered read`).toBeNull();
+    expect(data ?? [], `${table} must hide another school's records`).toHaveLength(0);
+  }
+});
