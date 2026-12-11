@@ -53,6 +53,17 @@ test("School Parent Portal covers linked-child workspaces responsively", async (
   }));
   await authenticatePage(page);
 
+  // A failed optional workspace must not prevent a parent from seeing their linked child.
+  await page.route("**/rest/v1/school_conversations**", async (route) => {
+    // Keep an optional workspace request pending while the child name is checked.
+    await new Promise((resolve) => setTimeout(resolve, 6_000));
+    await route.fulfill({
+      status: 500,
+      contentType: "application/json",
+      body: JSON.stringify({ code: "CI_OPTIONAL_QUERY_FAILURE", message: "Simulated conversations outage" }),
+    });
+  });
+
   const viewports = [
     { width: 1440, height: 1000, mobile: false },
     { width: 768, height: 1024, mobile: true },
@@ -73,7 +84,7 @@ test("School Parent Portal covers linked-child workspaces responsively", async (
     await page.setViewportSize(viewport);
     await page.goto("/school/parent", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: /Parent overview/i })).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText("CI Student", { exact: true }).first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText("CI Student", { exact: true }).first()).toBeVisible({ timeout: 4_000 });
     for (const [label, heading] of workspaces) {
       await navigate(page, label, viewport.mobile);
       await expect(page.getByRole("heading", { name: heading }).first()).toBeVisible();

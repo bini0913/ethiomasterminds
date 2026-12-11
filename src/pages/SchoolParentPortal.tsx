@@ -28,6 +28,18 @@ async function fetchAllRows<T>(
   }
 }
 
+async function fetchOptionalRows<T>(
+  label: string,
+  fetchPage: (from: number, to: number) => Promise<{ data: T[] | null; error: { message?: string } | null }>,
+): Promise<T[]> {
+  try {
+    return await fetchAllRows(fetchPage);
+  } catch (error) {
+    console.warn(`[Master Minds] School Parent Portal could not load ${label}; keeping the linked-child workspace available.`, error);
+    return [];
+  }
+}
+
 const navItems: SchoolNavItem[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "children", label: "My Children", icon: Users },
@@ -111,78 +123,87 @@ export default function SchoolParentPortal() {
         return;
       }
 
-      const [
-        childrenRows, resultRows, attendanceRows, behaviorRows, homeworkRows,
-        submissionRows, invoiceRows, notificationRows, announcementRows, conversationRows,
-      ] = await Promise.all([
-        fetchAllRows<any>(async (from, to) => await db.from("school_memberships")
-          .select("id,user_id,school_role,status,grade_label,section_id,student_number,school_username")
-          .eq("school_id", schoolId).in("id", studentIds)
-          .order("id", { ascending: true }).range(from, to)),
-        fetchAllRows<any>(async (from, to) => await db.from("school_term_results")
-          .select("id,term_id,student_membership_id,section_id,grade_label,subject_name,average_score,letter_grade,rank_position,overall_average_score,overall_rank_position,status,published_at")
-          .eq("school_id", schoolId).in("student_membership_id", studentIds).eq("status", "published")
-          .order("published_at", { ascending: false }).order("id", { ascending: true }).range(from, to)),
-        fetchAllRows<any>(async (from, to) => await db.from("school_attendance_records")
-          .select("id,session_id,student_membership_id,attendance_status,note,created_at")
-          .eq("school_id", schoolId).in("student_membership_id", studentIds)
-          .order("created_at", { ascending: false }).order("id", { ascending: true }).range(from, to)),
-        fetchAllRows<any>(async (from, to) => await db.from("school_behavior_reports")
-          .select("id,student_membership_id,report_type,severity,description,review_note,reviewed_at,created_at,status")
-          .eq("school_id", schoolId).in("student_membership_id", studentIds).eq("status", "approved")
-          .order("reviewed_at", { ascending: false }).order("id", { ascending: true }).range(from, to)),
-        fetchAllRows<any>(async (from, to) => await db.from("school_homework_assignments")
-          .select("id,title,section_id,subject_name,instructions,due_at,status,created_at")
-          .eq("school_id", schoolId).eq("status", "approved")
-          .order("due_at", { ascending: true }).order("id", { ascending: true }).range(from, to)),
-        fetchAllRows<any>(async (from, to) => await db.from("school_homework_submissions")
-          .select("id,homework_id,student_membership_id,status,grade,feedback,submitted_at")
-          .eq("school_id", schoolId).in("student_membership_id", studentIds)
-          .order("submitted_at", { ascending: false }).order("id", { ascending: true }).range(from, to)),
-        fetchAllRows<any>(async (from, to) => await db.from("school_student_invoices")
-          .select("id,invoice_number,student_membership_id,description,amount,paid_amount,balance,currency,due_date,status,published_at,created_at")
-          .eq("school_id", schoolId).in("student_membership_id", studentIds)
-          .order("created_at", { ascending: false }).order("id", { ascending: true }).range(from, to)),
-        fetchAllRows<any>(async (from, to) => await db.from("school_parent_notifications")
-          .select("id,student_membership_id,notification_type,title,message,read_at,created_at")
-          .eq("school_id", schoolId).eq("parent_membership_id", activeMembership.id)
-          .order("created_at", { ascending: false }).order("id", { ascending: true }).range(from, to)),
-        fetchAllRows<any>(async (from, to) => await db.from("school_announcements")
-          .select("id,title,body,audience_type,grade_label,section_id,created_at,status")
-          .eq("school_id", schoolId).eq("status", "published")
-          .order("created_at", { ascending: false }).order("id", { ascending: true }).range(from, to)),
-        fetchAllRows<any>(async (from, to) => await db.from("school_conversations")
-          .select("id,conversation_type,section_id,student_membership_id,subject_name,last_message_at")
-          .eq("school_id", schoolId)
-          .order("last_message_at", { ascending: false }).order("id", { ascending: true }).range(from, to)),
-      ]);
+      const childrenRows = await fetchAllRows<any>(async (from, to) => await db.from("school_memberships")
+        .select("id,user_id,school_role,status,grade_label,section_id,student_number,school_username")
+        .eq("school_id", schoolId).in("id", studentIds)
+        .order("id", { ascending: true }).range(from, to));
       if (!isCurrentRequest()) return;
 
-      const termRows = await fetchAllRows<any>(async (from, to) => await db.from("school_terms")
-        .select("id,name,term_number").eq("school_id", schoolId)
-        .order("term_number", { ascending: true }).order("id", { ascending: true }).range(from, to));
-      if (!isCurrentRequest()) return;
+      // The linked-child relationship is the parent portal's critical path.
+      // Render it before loading independent workspaces so one optional query
+      // (fees, conversations, attendance, etc.) cannot hide a valid child link.
+      setChildren(childrenRows);
+      setSelectedChildId((current) => (
+        !current || !childrenRows.some((child: any) => child.id === current)
+          ? childrenRows[0]?.id ?? ""
+          : current
+      ));
 
-      const sessionRows = await fetchAllRows<any>(async (from, to) => await db.from("school_attendance_sessions")
-        .select("id,attendance_date,section_id,status").eq("school_id", schoolId)
-        .order("attendance_date", { ascending: false }).order("id", { ascending: true }).range(from, to));
-      if (!isCurrentRequest()) return;
-
-      const paymentRows = await fetchAllRows<any>(async (from, to) => await db.from("school_fee_payments")
-        .select("id,invoice_id,amount,payment_method,reference,receipt_number,status,reversal_reason,received_at")
-        .eq("school_id", schoolId)
-        .order("received_at", { ascending: false }).order("id", { ascending: true }).range(from, to));
-      if (!isCurrentRequest()) return;
-
+      // Resolve the display name immediately. Do not make it wait behind
+      // optional parent workspaces such as conversations or fee history.
       const userIds = childrenRows.map((child: any) => child.user_id).filter(Boolean);
       const profileRows = userIds.length
-        ? await fetchAllRows<any>(async (from, to) => await db.from("profiles")
+        ? await fetchOptionalRows<any>("child profiles", async (from, to) => await db.from("profiles")
             .select("id,name,username,grade").in("id", userIds)
             .order("id", { ascending: true }).range(from, to))
         : [];
       if (!isCurrentRequest()) return;
+      setProfiles(Object.fromEntries(profileRows.map((profile: any) => [profile.id, profile])));
 
-      setChildren(childrenRows);
+      const [
+        resultRows, attendanceRows, behaviorRows, homeworkRows,
+        submissionRows, invoiceRows, notificationRows, announcementRows,
+        conversationRows, termRows, sessionRows, paymentRows,
+      ] = await Promise.all([
+        fetchOptionalRows<any>("term results", async (from, to) => await db.from("school_term_results")
+          .select("id,term_id,student_membership_id,section_id,grade_label,subject_name,average_score,letter_grade,rank_position,overall_average_score,overall_rank_position,status,published_at")
+          .eq("school_id", schoolId).in("student_membership_id", studentIds).eq("status", "published")
+          .order("published_at", { ascending: false }).order("id", { ascending: true }).range(from, to)),
+        fetchOptionalRows<any>("attendance records", async (from, to) => await db.from("school_attendance_records")
+          .select("id,session_id,student_membership_id,attendance_status,note,created_at")
+          .eq("school_id", schoolId).in("student_membership_id", studentIds)
+          .order("created_at", { ascending: false }).order("id", { ascending: true }).range(from, to)),
+        fetchOptionalRows<any>("behavior reports", async (from, to) => await db.from("school_behavior_reports")
+          .select("id,student_membership_id,report_type,severity,description,review_note,reviewed_at,created_at,status")
+          .eq("school_id", schoolId).in("student_membership_id", studentIds).eq("status", "approved")
+          .order("reviewed_at", { ascending: false }).order("id", { ascending: true }).range(from, to)),
+        fetchOptionalRows<any>("homework assignments", async (from, to) => await db.from("school_homework_assignments")
+          .select("id,title,section_id,subject_name,instructions,due_at,status,created_at")
+          .eq("school_id", schoolId).eq("status", "approved")
+          .order("due_at", { ascending: true }).order("id", { ascending: true }).range(from, to)),
+        fetchOptionalRows<any>("homework submissions", async (from, to) => await db.from("school_homework_submissions")
+          .select("id,homework_id,student_membership_id,status,grade,feedback,submitted_at")
+          .eq("school_id", schoolId).in("student_membership_id", studentIds)
+          .order("submitted_at", { ascending: false }).order("id", { ascending: true }).range(from, to)),
+        fetchOptionalRows<any>("student invoices", async (from, to) => await db.from("school_student_invoices")
+          .select("id,invoice_number,student_membership_id,description,amount,paid_amount,balance,currency,due_date,status,published_at,created_at")
+          .eq("school_id", schoolId).in("student_membership_id", studentIds)
+          .order("created_at", { ascending: false }).order("id", { ascending: true }).range(from, to)),
+        fetchOptionalRows<any>("parent notifications", async (from, to) => await db.from("school_parent_notifications")
+          .select("id,student_membership_id,notification_type,title,message,read_at,created_at")
+          .eq("school_id", schoolId).eq("parent_membership_id", activeMembership.id)
+          .order("created_at", { ascending: false }).order("id", { ascending: true }).range(from, to)),
+        fetchOptionalRows<any>("school announcements", async (from, to) => await db.from("school_announcements")
+          .select("id,title,body,audience_type,grade_label,section_id,created_at,status")
+          .eq("school_id", schoolId).eq("status", "published")
+          .order("created_at", { ascending: false }).order("id", { ascending: true }).range(from, to)),
+        fetchOptionalRows<any>("conversations", async (from, to) => await db.from("school_conversations")
+          .select("id,conversation_type,section_id,student_membership_id,subject_name,last_message_at")
+          .eq("school_id", schoolId)
+          .order("last_message_at", { ascending: false }).order("id", { ascending: true }).range(from, to)),
+        fetchOptionalRows<any>("school terms", async (from, to) => await db.from("school_terms")
+          .select("id,name,term_number").eq("school_id", schoolId)
+          .order("term_number", { ascending: true }).order("id", { ascending: true }).range(from, to)),
+        fetchOptionalRows<any>("attendance sessions", async (from, to) => await db.from("school_attendance_sessions")
+          .select("id,attendance_date,section_id,status").eq("school_id", schoolId)
+          .order("attendance_date", { ascending: false }).order("id", { ascending: true }).range(from, to)),
+        fetchOptionalRows<any>("fee payments", async (from, to) => await db.from("school_fee_payments")
+          .select("id,invoice_id,amount,payment_method,reference,receipt_number,status,reversal_reason,received_at")
+          .eq("school_id", schoolId)
+          .order("received_at", { ascending: false }).order("id", { ascending: true }).range(from, to)),
+      ]);
+      if (!isCurrentRequest()) return;
+
       setResults(resultRows);
       setAttendanceRecords(attendanceRows);
       setBehaviorReports(behaviorRows);
@@ -195,8 +216,6 @@ export default function SchoolParentPortal() {
       setTerms(termRows);
       setAttendanceSessions(sessionRows);
       setPayments(paymentRows);
-      setProfiles(Object.fromEntries(profileRows.map((profile: any) => [profile.id, profile])));
-      if (!selectedChildId || !studentIds.includes(selectedChildId)) setSelectedChildId(studentIds[0]);
     } catch (error: unknown) {
       if (!isCurrentRequest()) return;
       console.error("[Master Minds] SchoolParentPortal.tsx data load failed", error);
@@ -204,7 +223,7 @@ export default function SchoolParentPortal() {
     } finally {
       if (isCurrentRequest()) setLoading(false);
     }
-  }, [schoolId, activeMembership?.id, selectedChildId, db]);
+  }, [schoolId, activeMembership?.id, db]);
 
   useEffect(() => { void load(); }, [load]);
 
