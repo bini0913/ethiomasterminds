@@ -5,16 +5,23 @@ RETURNS boolean
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $function$
   SELECT auth.uid() IS NOT NULL AND EXISTS (
     SELECT 1
     FROM public.school_behavior_reports report
+    LEFT JOIN public.school_sections section
+      ON section.id = report.section_id
+     AND section.school_id = report.school_id
     WHERE report.id = p_report_id
       AND (
         public.school_is_manager(report.school_id)
         OR public.school_is_admin(report.school_id)
         OR public.school_is_homeroom_teacher(report.school_id, report.section_id)
+        OR public.school_leadership_has_permission(
+          report.school_id, 'review_discipline', section.grade_label,
+          report.student_membership_id, report.section_id
+        )
       )
   );
 $function$;
@@ -27,10 +34,11 @@ CREATE OR REPLACE FUNCTION public.school_review_homework(
 RETURNS boolean
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $function$
 DECLARE
   v_homework public.school_homework_assignments%ROWTYPE;
+  v_grade_label text;
   v_reviewer uuid;
 BEGIN
   SELECT * INTO v_homework
@@ -38,13 +46,21 @@ BEGIN
   WHERE id = p_homework_id
   FOR UPDATE;
 
+  SELECT section.grade_label INTO v_grade_label
+  FROM public.school_sections section
+  WHERE section.id = v_homework.section_id
+    AND section.school_id = v_homework.school_id;
+
   IF v_homework.id IS NULL
      OR v_homework.status <> 'pending'
      OR NOT (
        public.school_is_manager(v_homework.school_id)
        OR public.school_is_admin(v_homework.school_id)
+       OR public.school_leadership_has_permission(
+         v_homework.school_id, 'review_assessments', v_grade_label, NULL, v_homework.section_id
+       )
      ) THEN
-    RAISE EXCEPTION 'Only the School Manager or Extreme Admin can review pending homework';
+    RAISE EXCEPTION 'An authorized School Manager or academic leader is required to review pending homework';
   END IF;
 
   v_reviewer := public.school_my_membership_id(v_homework.school_id);
@@ -69,7 +85,7 @@ CREATE OR REPLACE FUNCTION public.school_review_library_book(
 RETURNS boolean
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $function$
 DECLARE
   v_book public.library_books%ROWTYPE;
@@ -82,24 +98,27 @@ BEGIN
 
   IF v_book.id IS NULL
      OR v_book.school_id IS NULL
+     OR v_book.school_review_status <> 'pending'
      OR NOT (
        public.school_is_manager(v_book.school_id)
        OR public.school_is_admin(v_book.school_id)
-     )
-     OR v_book.school_review_status <> 'pending' THEN
-    RAISE EXCEPTION 'Only the School Manager or Extreme Admin can review a pending school library item';
+       OR public.school_leadership_has_permission(
+         v_book.school_id, 'review_assessments', v_book.school_grade_label,
+         NULL, v_book.school_section_id
+       )
+     ) THEN
+    RAISE EXCEPTION 'An authorized School Manager or academic leader is required to review this school library item';
   END IF;
 
   SELECT id INTO v_reviewer_id
   FROM public.school_memberships
   WHERE school_id = v_book.school_id
     AND user_id = auth.uid()
-    AND school_role IN ('manager', 'admin')
     AND status = 'active'
   LIMIT 1;
 
   IF v_reviewer_id IS NULL AND NOT public._is_extreme_admin() THEN
-    RAISE EXCEPTION 'Active School Manager membership required';
+    RAISE EXCEPTION 'An active school membership is required';
   END IF;
 
   PERFORM set_config('app.school_book_transition', 'review', true);
@@ -140,7 +159,7 @@ CREATE OR REPLACE FUNCTION public.school_review_quiz(
 RETURNS boolean
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $function$
 DECLARE
   v_quiz public.quizzes%ROWTYPE;
@@ -153,24 +172,21 @@ BEGIN
 
   IF v_quiz.id IS NULL
      OR v_quiz.school_id IS NULL
+     OR v_quiz.school_review_status <> 'pending'
      OR NOT (
        public.school_is_manager(v_quiz.school_id)
        OR public.school_is_admin(v_quiz.school_id)
-     )
-     OR v_quiz.school_review_status <> 'pending' THEN
-    RAISE EXCEPTION 'Only the School Manager or Extreme Admin can review a pending school quiz';
+       OR public.school_leadership_has_permission(
+         v_quiz.school_id, 'review_assessments', v_quiz.grade,
+         NULL, v_quiz.school_section_id
+       )
+     ) THEN
+    RAISE EXCEPTION 'An authorized School Manager or academic leader is required to review this school quiz';
   END IF;
 
-  SELECT id INTO v_reviewer_id
-  FROM public.school_memberships
-  WHERE school_id = v_quiz.school_id
-    AND user_id = auth.uid()
-    AND school_role IN ('manager', 'admin')
-    AND status = 'active'
-  LIMIT 1;
-
+  v_reviewer_id := public.school_my_membership_id(v_quiz.school_id);
   IF v_reviewer_id IS NULL AND NOT public._is_extreme_admin() THEN
-    RAISE EXCEPTION 'Active School Manager membership required';
+    RAISE EXCEPTION 'An active school membership is required';
   END IF;
 
   PERFORM set_config('app.school_quiz_transition', 'review', true);
