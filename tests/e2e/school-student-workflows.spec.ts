@@ -539,3 +539,54 @@ test("student sees real published results, attendance and behavior history acros
   await page.getByRole("button", { name: "Load more reports" }).click();
   await expect(behaviorRows).toHaveCount(105);
 });
+
+
+test("student library shows a real school-approved resource and opens its PDF", async ({ page }, testInfo) => {
+  const teacherUserId = "00000000-0000-4000-8000-000000000002";
+  const pdfPath = `${teacherUserId}/ci-school-resource-${Date.now()}.pdf`;
+  const { client: teacherClient } = await signIn("ci-teacher@masterminds.test");
+  const uploaded = await teacherClient.storage.from("library-files").upload(
+    pdfPath,
+    Buffer.from("%PDF-1.4\\nCI school library fixture\\n%%EOF"),
+    { contentType: "application/pdf", upsert: false },
+  );
+  expect(uploaded.error).toBeNull();
+
+  const created = await teacherClient.from("library_books").insert({
+    title: "CI Approved Mathematics Resource",
+    author: "CI Teacher",
+    subject: "Mathematics",
+    description: "A real isolated school library resource for Student Portal verification.",
+    pdf_path: pdfPath,
+    uploader_id: teacherUserId,
+    uploader_role: "teacher",
+  }).select("id").single();
+  expect(created.error).toBeNull();
+  expect(created.data?.id).toBeTruthy();
+
+  const submitted = await teacherClient.rpc("school_submit_library_book", {
+    p_book_id: created.data.id,
+    p_section_id: "40000000-0000-4000-8000-000000000001",
+  });
+  expect(submitted.error).toBeNull();
+
+  const { client: extremeAdminClient } = await signIn("ci-extreme-admin@masterminds.test");
+  const reviewed = await extremeAdminClient.rpc("school_review_library_book", {
+    p_book_id: created.data.id,
+    p_approved: true,
+    p_feedback: "CI approved school resource",
+  });
+  expect(reviewed.error).toBeNull();
+  expect(reviewed.data).toBe(true);
+
+  await authenticatePage(page);
+  await page.goto("/school/student", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading", { name: /Hello, CI Student/i })).toBeVisible({ timeout: 30_000 });
+  await navigate(page, "Textbooks & Library", testInfo.project.name === "mobile-chromium");
+  await expect(page.getByText("CI Approved Mathematics Resource", { exact: true })).toBeVisible({ timeout: 20_000 });
+  const pdfPopupPromise = page.waitForEvent("popup");
+  await page.getByRole("link", { name: "Open PDF" }).click();
+  const pdfPopup = await pdfPopupPromise;
+  await expect.poll(() => pdfPopup.url()).toContain("/storage/v1/object/public/library-files/");
+  await pdfPopup.close();
+});
