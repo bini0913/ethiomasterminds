@@ -201,6 +201,56 @@ export default function SchoolStudentPortal() {
 
   useEffect(() => { void load(); }, [load]);
 
+  const loadMoreCollection = async (key: string) => {
+    if (!schoolId || !studentId || loadingCollections[key] || !hasMoreCollections[key]) return;
+    setLoadingCollections((current) => ({ ...current, [key]: true }));
+    try {
+      const lengths: Record<string, number> = {
+        results: results.length, behavior: behaviorReports.length, homework: homework.length,
+        books: books.length, quizzes: quizzes.length, quizAttempts: quizAttempts.length,
+      };
+      const offset = lengths[key] ?? 0;
+      let query: any;
+      switch (key) {
+        case "results":
+          query = db.from("school_term_results").select("id,term_id,section_id,grade_label,subject_name,average_score,letter_grade,rank_position,overall_average_score,overall_rank_position,status,published_at").eq("school_id", schoolId).eq("student_membership_id", studentId).eq("status", "published").order("published_at", { ascending: false }).order("id", { ascending: false }).range(offset, offset + 99);
+          break;
+        case "behavior":
+          query = db.from("school_behavior_reports").select("id,report_type,severity,description,review_note,reviewed_at,created_at,status").eq("school_id", schoolId).eq("student_membership_id", studentId).eq("status", "approved").order("reviewed_at", { ascending: false }).order("id", { ascending: false }).range(offset, offset + 99);
+          break;
+        case "homework":
+          query = db.from("school_homework_assignments").select("id,title,subject_name,instructions,due_at,status,created_at").eq("school_id", schoolId).eq("section_id", activeMembership?.section_id).eq("status", "approved").order("due_at", { ascending: true }).order("id", { ascending: true }).range(offset, offset + 99);
+          break;
+        case "books":
+          query = db.from("library_books").select("id,title,author,subject,description,pdf_path,school_review_status,status").eq("school_id", schoolId).eq("school_section_id", activeMembership?.section_id).eq("school_review_status", "approved").eq("status", "approved").order("created_at", { ascending: false }).order("id", { ascending: false }).range(offset, offset + 99);
+          break;
+        case "quizzes":
+          query = db.from("quizzes").select("id,title,description,subject,difficulty,time_limit,school_review_status,is_approved").eq("school_id", schoolId).eq("school_section_id", activeMembership?.section_id).eq("school_review_status", "approved").eq("is_approved", true).order("created_at", { ascending: false }).order("id", { ascending: false }).range(offset, offset + 99);
+          break;
+        case "quizAttempts":
+          query = db.rpc("school_student_list_quiz_attempts_page", { p_student_membership_id: studentId, p_limit: 100, p_offset: offset });
+          break;
+        default:
+          return;
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      const rows = data ?? [];
+      const append = (current: any[]) => [...current, ...rows.filter((row: any) => !current.some((item) => (item.id ?? item.attempt_id) === (row.id ?? row.attempt_id)))];
+      if (key === "results") setResults(append(results));
+      else if (key === "behavior") setBehaviorReports(append(behaviorReports));
+      else if (key === "homework") setHomework(append(homework));
+      else if (key === "books") setBooks(append(books));
+      else if (key === "quizzes") setQuizzes(append(quizzes));
+      else if (key === "quizAttempts") setQuizAttempts(append(quizAttempts));
+      setHasMoreCollections((current) => ({ ...current, [key]: rows.length === 100 }));
+    } catch (error: any) {
+      toast.error(error?.message || "More records could not be loaded.");
+    } finally {
+      setLoadingCollections((current) => ({ ...current, [key]: false }));
+    }
+  };
+
   const loadMoreAttendance = async () => {
     if (!schoolId || !studentId || loadingMoreAttendance || !hasMoreAttendance) return;
     setLoadingMoreAttendance(true);
