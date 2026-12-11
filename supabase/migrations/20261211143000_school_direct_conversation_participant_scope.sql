@@ -14,7 +14,6 @@ AS $function$
     WHERE conversation.id = p_conversation_id
       AND (
         public._is_extreme_admin()
-        OR public.school_is_admin(conversation.school_id)
         OR (
           conversation.conversation_type = 'class'
           AND EXISTS (
@@ -22,7 +21,7 @@ AS $function$
             FROM public.school_memberships membership
             WHERE membership.user_id = auth.uid()
               AND membership.school_id = conversation.school_id
-              AND membership.status IN ('active', 'suspended')
+              AND membership.status = 'active'
               AND (
                 (membership.school_role = 'teacher' AND EXISTS (
                   SELECT 1
@@ -38,7 +37,7 @@ AS $function$
                   WHERE link.parent_membership_id = membership.id
                     AND link.status = 'active'
                     AND student.section_id = conversation.section_id
-                    AND student.status IN ('active', 'suspended')
+                    AND student.status = 'active'
                 ))
               )
           )
