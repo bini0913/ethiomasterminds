@@ -451,3 +451,39 @@ test("student can load older announcement history without duplicates", async ({ 
   await page.getByRole("button", { name: "Load more announcements" }).click();
   await expect(longHistoryRows).toHaveCount(105, { timeout: 20_000 });
 });
+
+
+test("student can load older messages in their own direct conversation", async ({ page }, testInfo) => {
+  const { client: studentClient } = await signIn();
+  const created = await studentClient.rpc("school_create_conversation", {
+    p_school_id: schoolId,
+    p_conversation_type: "direct",
+    p_student_membership_id: studentMembershipId,
+    p_participant_membership_ids: [studentMembershipId, "70000000-0000-4000-8000-000000000004"],
+    p_subject_name: "CI message history pagination",
+  });
+  expect(created.error).toBeNull();
+  expect(created.data).toBeTruthy();
+
+  const { client: managerClient } = await signIn("ci-manager@masterminds.test");
+  const inserted = await managerClient.from("school_messages").insert(
+    Array.from({ length: 105 }, (_, index) => ({
+      school_id: schoolId,
+      conversation_id: created.data,
+      sender_membership_id: "70000000-0000-4000-8000-000000000004",
+      body: `CI history message ${String(index + 1).padStart(3, "0")}`,
+    })),
+  );
+  expect(inserted.error).toBeNull();
+
+  await authenticatePage(page);
+  await page.goto("/school/student", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading", { name: /Hello, CI Student/i })).toBeVisible({ timeout: 30_000 });
+  await navigate(page, "Messages", testInfo.project.name === "mobile-chromium");
+  await page.getByRole("button", { name: /CI message history pagination/ }).click();
+  const historyMessages = page.getByText(/^CI history message /);
+  await expect(historyMessages).toHaveCount(100, { timeout: 20_000 });
+  await page.getByRole("button", { name: "Load older messages" }).click();
+  await expect(historyMessages).toHaveCount(105, { timeout: 20_000 });
+  await expect(page.getByText("CI history message 001", { exact: true })).toBeVisible();
+});
