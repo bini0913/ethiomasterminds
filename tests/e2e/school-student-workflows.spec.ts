@@ -65,9 +65,9 @@ test("School Student Portal workspaces render on desktop, tablet and mobile", as
     for (const [label, heading] of workspaces) {
       await navigate(page, label, viewport.mobile);
       await expect(page.getByRole("heading", { name: heading }).first()).toBeVisible({ timeout: 15_000 });
+      const horizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+      expect(horizontalOverflow, `Student workspace ${label} must not overflow horizontally`).toBe(false);
     }
-    const horizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
-    expect(horizontalOverflow, "Student workspace must not overflow horizontally").toBe(false);
 
     const contact = page.getByLabel("Teacher or School Manager");
     await expect(contact.locator("option").filter({ hasText: "CI Teacher" })).toHaveCount(1);
