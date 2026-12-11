@@ -344,33 +344,26 @@ begin
   values (v_school_id, v_parent_membership, v_student_membership, 'active', '00000000-0000-4000-8000-000000000004')
   on conflict do nothing;
 
-  -- CI Extreme Admin receives a scoped manager membership only in this
-  -- ephemeral database so the legacy announcement author trigger can create
-  -- the audience matrix without restoring the retired School Admin role.
-  insert into public.school_memberships(id, school_id, user_id, school_role, status, age_at_enrollment, school_username, created_by)
-  values ('70000000-0000-4000-8000-000000000020', v_school_id, '00000000-0000-4000-8000-000000000008', 'manager', 'active', 30, 'ci_extreme_school_scope', '00000000-0000-4000-8000-000000000004')
-  on conflict (id) do nothing;
-
   insert into public.school_sections(id, school_id, academic_year_id, grade_label, section_name)
   values ('40000000-0000-4000-8000-000000000003', v_school_id, v_year_id, 'Grade 9', 'B')
   on conflict (id) do nothing;
 
   -- Audience fixture matrix: this Grade 9/A student should see school, grade 9,
   -- section A and students-only notices, but not grade 8, section B, staff or parents.
-  perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000008', true);
+  perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000004', true);
   perform set_config('request.jwt.claim.role', 'authenticated', true);
   insert into public.school_announcements(
     id, school_id, title, body, audience_type, grade_label, section_id,
     created_by_membership_id, status
   ) values
-    ('91000000-0000-4000-8000-000000000001', v_school_id, 'CI audience school', 'School-wide notice', 'school', null, null, '70000000-0000-4000-8000-000000000020', 'published'),
-    ('91000000-0000-4000-8000-000000000002', v_school_id, 'CI audience grade 9', 'Grade 9 notice', 'grade', 'Grade 9', null, '70000000-0000-4000-8000-000000000020', 'published'),
-    ('91000000-0000-4000-8000-000000000003', v_school_id, 'CI audience grade 8', 'Grade 8 notice', 'grade', 'Grade 8', null, '70000000-0000-4000-8000-000000000020', 'published'),
-    ('91000000-0000-4000-8000-000000000004', v_school_id, 'CI audience section A', 'Section A notice', 'section', 'Grade 9', v_section_id, '70000000-0000-4000-8000-000000000020', 'published'),
-    ('91000000-0000-4000-8000-000000000005', v_school_id, 'CI audience section B', 'Section B notice', 'section', 'Grade 9', '40000000-0000-4000-8000-000000000003', '70000000-0000-4000-8000-000000000020', 'published'),
-    ('91000000-0000-4000-8000-000000000006', v_school_id, 'CI audience students', 'Students-only notice', 'students', null, null, '70000000-0000-4000-8000-000000000020', 'published'),
-    ('91000000-0000-4000-8000-000000000007', v_school_id, 'CI audience staff', 'Staff-only notice', 'staff', null, null, '70000000-0000-4000-8000-000000000020', 'published'),
-    ('91000000-0000-4000-8000-000000000008', v_school_id, 'CI audience parents', 'Parents-only notice', 'parents', null, null, '70000000-0000-4000-8000-000000000020', 'published')
+    ('91000000-0000-4000-8000-000000000001', v_school_id, 'CI audience school', 'School-wide notice', 'school', null, null, v_manager_membership, 'published'),
+    ('91000000-0000-4000-8000-000000000002', v_school_id, 'CI audience grade 9', 'Grade 9 notice', 'grade', 'Grade 9', null, v_manager_membership, 'published'),
+    ('91000000-0000-4000-8000-000000000003', v_school_id, 'CI audience grade 8', 'Grade 8 notice', 'grade', 'Grade 8', null, v_manager_membership, 'published'),
+    ('91000000-0000-4000-8000-000000000004', v_school_id, 'CI audience section A', 'Section A notice', 'section', 'Grade 9', v_section_id, v_manager_membership, 'published'),
+    ('91000000-0000-4000-8000-000000000005', v_school_id, 'CI audience section B', 'Section B notice', 'section', 'Grade 9', '40000000-0000-4000-8000-000000000003', v_manager_membership, 'published'),
+    ('91000000-0000-4000-8000-000000000006', v_school_id, 'CI audience students', 'Students-only notice', 'students', null, null, v_manager_membership, 'published'),
+    ('91000000-0000-4000-8000-000000000007', v_school_id, 'CI audience staff', 'Staff-only notice', 'staff', null, null, v_manager_membership, 'published'),
+    ('91000000-0000-4000-8000-000000000008', v_school_id, 'CI audience parents', 'Parents-only notice', 'parents', null, null, v_manager_membership, 'published')
   on conflict (id) do nothing;
 
   -- More than one page of student-targeted notices verifies the UI's
@@ -387,7 +380,7 @@ begin
     'students',
     null,
     null,
-    '70000000-0000-4000-8000-000000000020',
+    v_manager_membership,
     'published',
     now() - (series.sequence * interval '1 second')
   from generate_series(1, 105) as series(sequence)
