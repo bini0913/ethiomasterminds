@@ -125,7 +125,7 @@ export default function LearnJourneyRoad({ topics }: { topics: Topic[] }) {
       const lessonsDone = persistedTopicProgress.get(topic.id)?.lessons_completed ?? (topicLessons.length > 0 && topicLessons.every((lesson) => completedKeys.has(`${lesson.id}:${lesson.version}`))); const mastered = persistedTopicProgress.get(topic.id)?.challenge_completed ?? false; const needsReview = lessonsDone && !mastered && answeredCount >= REVIEW_EVIDENCE_MIN_QUESTIONS && accuracy < REVIEW_ACCURACY_THRESHOLD;
       const nodes: RoadNode[] = topicLessons.map((lesson) => {
         total++; const isDone = completedKeys.has(`${lesson.id}:${lesson.version}`); if (isDone) completed++;
-        const state: NodeState = isDone ? mastered ? "mastered" : needsReview ? "review" : "completed" : !assigned ? "active" : "available";
+        const state: NodeState = isDone ? mastered ? "mastered" : needsReview ? "review" : "completed" : !assigned ? "active" : "locked";
         if (!isDone && !assigned) assigned = true;
         const node = { key: lesson.id, kind: "lesson" as const, lesson, topic, state, questionCount: questionIndexes(lesson).length }; if (!recommendation && (state === "active" || state === "review")) recommendation = node; return node;
       });
