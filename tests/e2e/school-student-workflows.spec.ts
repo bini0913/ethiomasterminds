@@ -129,6 +129,11 @@ test("School Student Portal workspaces render on desktop, tablet and mobile", as
     .single();
   expect(teacherConversationError).toBeNull();
 
+  const managerNonParticipantConversation = await managerClient.from("school_conversations").select("id")
+    .eq("school_id", schoolId).eq("id", teacherConversation!.id);
+  expect(managerNonParticipantConversation.error).toBeNull();
+  expect(managerNonParticipantConversation.data ?? []).toHaveLength(0);
+
   const managerNonParticipantRead = await managerClient.from("school_messages").select("id")
     .eq("school_id", schoolId).eq("conversation_id", teacherConversation!.id);
   expect(managerNonParticipantRead.error).toBeNull();
