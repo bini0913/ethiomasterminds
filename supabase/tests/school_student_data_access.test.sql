@@ -74,14 +74,14 @@ SELECT ok(EXISTS (
   SELECT 1 FROM pg_policies
   WHERE schemaname = 'public' AND tablename = 'school_announcements'
     AND policyname = 'school_announcements_insert'
-    AND with_check LIKE '%is_school_manager_or_admin%'
+    AND with_check LIKE '%school_is_manager%'
 ), 'School Manager can create audience-targeted announcements');
 SELECT ok(position('school_role IN (''admin'', ''manager'')' IN pg_get_functiondef('public.school_validate_announcement()'::regprocedure)) > 0,
   'announcement validation recognizes active School Manager creators');
-SELECT ok(position('is_school_manager_or_admin' IN pg_get_functiondef('public.school_review_announcement(uuid,boolean,text)'::regprocedure)) > 0,
+SELECT ok(position('school_is_manager' IN pg_get_functiondef('public.school_review_announcement(uuid,boolean,text)'::regprocedure)) > 0,
   'School Manager can review teacher-submitted announcements');
 
-SELECT ok(position('is_school_manager_or_admin' IN pg_get_functiondef('public.school_can_manage_announcement(uuid)'::regprocedure)) > 0,
+SELECT ok(position('school_is_manager' IN pg_get_functiondef('public.school_can_manage_announcement(uuid)'::regprocedure)) > 0,
   'School Manager can edit draft and rejected school announcements');
 
 SELECT * FROM finish();
