@@ -293,6 +293,9 @@ jobs:
       - name: Verify Learn publication view security boundaries
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/learn_publication_view_security.test.sql
 
+      - name: Verify school event trigger execute boundaries
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/security_trigger_function_execute.test.sql
+
       - name: Verify local Supabase password authentication before browser tests
         shell: bash
         run: |
