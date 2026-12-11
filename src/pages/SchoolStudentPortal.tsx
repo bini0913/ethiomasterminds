@@ -108,6 +108,7 @@ export default function SchoolStudentPortal() {
       setAttendanceRecords([]);
       setHasMoreAttendance(false);
       setHasMoreCollections({});
+      setLoadingCollections({});
       setHasMoreMessages(false);
       setAttendanceSessions([]);
       setBehaviorReports([]);
@@ -271,6 +272,7 @@ export default function SchoolStudentPortal() {
 
   const loadMoreAttendance = async () => {
     if (!schoolId || !studentId || loadingMoreAttendance || !hasMoreAttendance) return;
+    const identity = `${schoolId}:${studentId}`;
     setLoadingMoreAttendance(true);
     try {
       const start = attendanceRecords.length;
@@ -280,6 +282,7 @@ export default function SchoolStudentPortal() {
         .order("created_at", { ascending: false }).order("id", { ascending: false })
         .range(start, start + 99);
       if (error) throw error;
+      if (loadedIdentity.current !== identity) return;
       const rows = data ?? [];
       setAttendanceRecords((current) => [...current, ...rows.filter((row) => !current.some((item) => item.id === row.id))]);
       setHasMoreAttendance(rows.length === 100);
@@ -288,6 +291,7 @@ export default function SchoolStudentPortal() {
         const { data: sessions, error: sessionError } = await db.from("school_attendance_sessions")
           .select("id,attendance_date,section_id,status").eq("school_id", schoolId).in("id", sessionIds);
         if (sessionError) throw sessionError;
+        if (loadedIdentity.current !== identity) return;
         setAttendanceSessions((current) => [...current, ...(sessions ?? []).filter((row) => !current.some((item) => item.id === row.id))]);
       }
     } catch (error: any) { toast.error(error?.message || "More attendance records could not be loaded."); }
@@ -296,6 +300,7 @@ export default function SchoolStudentPortal() {
 
   const loadMoreAnnouncements = async () => {
     if (!schoolId || loadingMoreAnnouncements || !hasMoreAnnouncements) return;
+    const identity = `${schoolId}:${studentId}`;
     setLoadingMoreAnnouncements(true);
     try {
       const start = announcements.length;
@@ -303,6 +308,7 @@ export default function SchoolStudentPortal() {
         .select("id,title,body,audience_type,created_at,status").eq("school_id", schoolId).eq("status", "published")
         .order("created_at", { ascending: false }).order("id", { ascending: false }).range(start, start + 99);
       if (error) throw error;
+      if (loadedIdentity.current !== identity) return;
       const rows = data ?? [];
       setAnnouncements((current) => [...current, ...rows.filter((row) => !current.some((item) => item.id === row.id))]);
       setHasMoreAnnouncements(rows.length === 100);
@@ -312,6 +318,7 @@ export default function SchoolStudentPortal() {
 
   const loadMoreConversations = async () => {
     if (!schoolId || loadingMoreConversations || !hasMoreConversations) return;
+    const identity = `${schoolId}:${studentId}`;
     setLoadingMoreConversations(true);
     try {
       const start = conversations.length;
@@ -320,6 +327,7 @@ export default function SchoolStudentPortal() {
         .eq("school_id", schoolId).order("last_message_at", { ascending: false }).order("id", { ascending: false })
         .range(start, start + 99);
       if (error) throw error;
+      if (loadedIdentity.current !== identity) return;
       const rows = data ?? [];
       setConversations((current) => [...current, ...rows.filter((row) => !current.some((item) => item.id === row.id))]);
       setHasMoreConversations(rows.length === 100);
