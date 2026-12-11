@@ -31,7 +31,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: local-supabase-ci-${{ github.ref }}
+  group: local-supabase-ci-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 
 permissions:
