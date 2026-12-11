@@ -54,6 +54,7 @@ export default function SchoolStudentPortal() {
   const [lastQuizResult, setLastQuizResult] = useState<any>(null);
   const [quizRemainingSeconds, setQuizRemainingSeconds] = useState(0);
   const quizAutoSubmitAttempt = useRef<string | null>(null);
+  const submitSchoolQuizRef = useRef<(() => Promise<void>) | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -516,6 +517,8 @@ export default function SchoolStudentPortal() {
     }
   };
 
+  submitSchoolQuizRef.current = submitSchoolQuiz;
+
   useEffect(() => {
     if (!activeQuizAttempt?.expires_at) {
       setQuizRemainingSeconds(0);
@@ -526,7 +529,7 @@ export default function SchoolStudentPortal() {
       setQuizRemainingSeconds(remaining);
       if (remaining <= 10 && quizAutoSubmitAttempt.current !== activeQuizAttempt.attempt_id && !quizSubmitting) {
         quizAutoSubmitAttempt.current = activeQuizAttempt.attempt_id;
-        void submitSchoolQuiz();
+        void submitSchoolQuizRef.current?.();
       }
     };
     updateRemaining();
