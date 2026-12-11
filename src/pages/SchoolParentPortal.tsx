@@ -139,6 +139,17 @@ export default function SchoolParentPortal() {
           : current
       ));
 
+      // Resolve the display name immediately. Do not make it wait behind
+      // optional parent workspaces such as conversations or fee history.
+      const userIds = childrenRows.map((child: any) => child.user_id).filter(Boolean);
+      const profileRows = userIds.length
+        ? await fetchOptionalRows<any>("child profiles", async (from, to) => await db.from("profiles")
+            .select("id,name,username,grade").in("id", userIds)
+            .order("id", { ascending: true }).range(from, to))
+        : [];
+      if (!isCurrentRequest()) return;
+      setProfiles(Object.fromEntries(profileRows.map((profile: any) => [profile.id, profile])));
+
       const [
         resultRows, attendanceRows, behaviorRows, homeworkRows,
         submissionRows, invoiceRows, notificationRows, announcementRows,
@@ -193,14 +204,6 @@ export default function SchoolParentPortal() {
       ]);
       if (!isCurrentRequest()) return;
 
-      const userIds = childrenRows.map((child: any) => child.user_id).filter(Boolean);
-      const profileRows = userIds.length
-        ? await fetchOptionalRows<any>("child profiles", async (from, to) => await db.from("profiles")
-            .select("id,name,username,grade").in("id", userIds)
-            .order("id", { ascending: true }).range(from, to))
-        : [];
-      if (!isCurrentRequest()) return;
-
       setResults(resultRows);
       setAttendanceRecords(attendanceRows);
       setBehaviorReports(behaviorRows);
@@ -213,7 +216,6 @@ export default function SchoolParentPortal() {
       setTerms(termRows);
       setAttendanceSessions(sessionRows);
       setPayments(paymentRows);
-      setProfiles(Object.fromEntries(profileRows.map((profile: any) => [profile.id, profile])));
     } catch (error: unknown) {
       if (!isCurrentRequest()) return;
       console.error("[Master Minds] SchoolParentPortal.tsx data load failed", error);
