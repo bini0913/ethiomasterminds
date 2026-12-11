@@ -398,7 +398,7 @@ test("student completes homework submission with a private attachment", async ({
   expect(created.error).toBeNull();
   expect(created.data).toBeTruthy();
 
-  const { client: adminClient } = await signIn("ci-admin@masterminds.test");
+  const { client: adminClient } = await signIn("ci-extreme-admin@masterminds.test");
   const reviewed = await adminClient.rpc("school_review_homework", {
     p_homework_id: created.data,
     p_approved: true,
