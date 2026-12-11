@@ -239,6 +239,17 @@ begin
   values (v_term_id, v_school_id, v_year_id, 'CI Term 1', 1, date '2026-09-01', date '2026-12-31')
   on conflict (id) do nothing;
 
+  -- Keep the CI teacher fixture strictly subject-only on repeated seed runs.
+  -- Older seed revisions could leave a homeroom assignment for this same identity.
+  delete from public.school_teacher_assignments
+   where school_id = v_school_id
+     and teacher_membership_id = v_teacher_membership;
+
+  update public.school_sections
+     set homeroom_teacher_id = null
+   where id = v_section_id
+     and school_id = v_school_id;
+
   insert into public.school_teacher_assignments(school_id, teacher_membership_id, section_id, subject_name, assignment_kind, created_by)
   values (v_school_id, v_teacher_membership, v_section_id, 'Mathematics', 'subject', '00000000-0000-4000-8000-000000000004')
   on conflict do nothing;
