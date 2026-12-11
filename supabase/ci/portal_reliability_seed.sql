@@ -257,6 +257,35 @@ begin
   values (v_school_id, v_parent_membership, v_student_membership, 'active', '00000000-0000-4000-8000-000000000004')
   on conflict do nothing;
 
+  -- A dedicated CI School Admin owns audience-targeting fixtures.
+  insert into public.school_memberships(id, school_id, user_id, school_role, status, age_at_enrollment, school_username, created_by)
+  values ('70000000-0000-4000-8000-000000000020', v_school_id, '00000000-0000-4000-8000-000000000003', 'admin', 'active', 30, 'ci_school_admin', '00000000-0000-4000-8000-000000000004')
+  on conflict (id) do nothing;
+
+  insert into public.school_sections(id, school_id, academic_year_id, grade_label, section_name)
+  values ('40000000-0000-4000-8000-000000000003', v_school_id, v_year_id, 'Grade 9', 'B')
+  on conflict (id) do nothing;
+
+  -- Audience fixture matrix: this Grade 9/A student should see school, grade 9,
+  -- section A and students-only notices, but not grade 8, section B, staff or parents.
+  perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000003', true);
+  perform set_config('request.jwt.claim.role', 'authenticated', true);
+  insert into public.school_announcements(
+    id, school_id, title, body, audience_type, grade_label, section_id,
+    created_by_membership_id, status
+  ) values
+    ('91000000-0000-4000-8000-000000000001', v_school_id, 'CI audience school', 'School-wide notice', 'school', null, null, '70000000-0000-4000-8000-000000000020', 'published'),
+    ('91000000-0000-4000-8000-000000000002', v_school_id, 'CI audience grade 9', 'Grade 9 notice', 'grade', 'Grade 9', null, '70000000-0000-4000-8000-000000000020', 'published'),
+    ('91000000-0000-4000-8000-000000000003', v_school_id, 'CI audience grade 8', 'Grade 8 notice', 'grade', 'Grade 8', null, '70000000-0000-4000-8000-000000000020', 'published'),
+    ('91000000-0000-4000-8000-000000000004', v_school_id, 'CI audience section A', 'Section A notice', 'section', 'Grade 9', v_section_id, '70000000-0000-4000-8000-000000000020', 'published'),
+    ('91000000-0000-4000-8000-000000000005', v_school_id, 'CI audience section B', 'Section B notice', 'section', 'Grade 9', '40000000-0000-4000-8000-000000000003', '70000000-0000-4000-8000-000000000020', 'published'),
+    ('91000000-0000-4000-8000-000000000006', v_school_id, 'CI audience students', 'Students-only notice', 'students', null, null, '70000000-0000-4000-8000-000000000020', 'published'),
+    ('91000000-0000-4000-8000-000000000007', v_school_id, 'CI audience staff', 'Staff-only notice', 'staff', null, null, '70000000-0000-4000-8000-000000000020', 'published'),
+    ('91000000-0000-4000-8000-000000000008', v_school_id, 'CI audience parents', 'Parents-only notice', 'parents', null, null, '70000000-0000-4000-8000-000000000020', 'published')
+  on conflict (id) do nothing;
+  perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000004', true);
+  perform set_config('request.jwt.claim.role', 'service_role', true);
+
   insert into public.school_division_grade_mappings(school_id, division_scope, grade_label, created_by_membership_id, updated_by_membership_id)
   values
     (v_school_id, 'kg', 'KG 1', v_manager_membership, v_manager_membership),
