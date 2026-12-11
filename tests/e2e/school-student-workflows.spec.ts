@@ -135,7 +135,7 @@ test("School Student Portal workspaces render on desktop, tablet and mobile", as
   });
   expect(managerNonParticipantSend.error).not.toBeNull();
 
-  await page.getByRole("button", { name: /CI Manager/ }).click();
+  await page.getByRole("button", { name: "Direct conversation CI" }).last().click();
   await expect(page.getByText("School Manager reply integration test")).toBeVisible();
   await expect(page.getByText("Teacher conversation switching test")).toHaveCount(0);
 
