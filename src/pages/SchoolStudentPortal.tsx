@@ -546,7 +546,85 @@ export default function SchoolStudentPortal() {
   const renderHomework = () => (
     <div className="space-y-5">
       <SchoolPageHeading title="Homework & assignments" description="Read approved assignments and submit your work to the teacher." />
-      {homework.length ? <><div className="space-y-3">{homework.map((item) => { const submission = submissions.find((row) => row.homework_id === item.id); return <SchoolPanel key={item.id} title={item.title} description={`${item.subject_name} · Due ${item.due_at ? new Date(item.due_at).toLocaleString() : "No due date"}`}><p className="whitespace-pre-wrap text-sm text-slate-700">{item.instructions}</p><div className="mt-3"><SchoolStatus value={submission?.status || "not_submitted"} /></div><SchoolField label="Your response"><textarea className={schoolTextareaClass} rows={4} disabled={submission?.status === "submitted" || submission?.status === "graded"} value={homeworkDrafts[item.id] ?? submission?.response_text ?? ""} onChange={(event) => setHomeworkDrafts((current) => ({ ...current, [item.id]: event.target.value }))} placeholder="Write your homework response…" /></SchoolField><SchoolField label="Attachment (optional, max 10 MB)"><input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.txt,.doc,.docx" disabled={submission?.status === "submitted" || submission?.status === "graded"} className={schoolInputClass + " py-2"} onChange={(event) => setHomeworkFiles((current) => ({ ...current, [item.id]: event.target.files?.[0] ?? null }))} />{homeworkFiles[item.id] && <p className="mt-1 text-xs text-slate-500">Selected: {homeworkFiles[item.id]?.name}</p>}{submission?.attachment_path && !homeworkFiles[item.id] && <button type="button" onClick={() => void openHomeworkAttachment(submission.attachment_path)} className="mt-2 inline-flex items-center text-xs font-semibold text-blue-700 hover:underline"><FileText className="mr-1 h-3.5 w-3.5" />View current attachment</button>}</SchoolField><div className="mt-3 flex flex-wrap items-center justify-between gap-2">{submission?.feedback && <p className="text-xs text-slate-600">Teacher feedback: {submission.feedback}</p>}{submission?.grade !== null && submission?.grade !== undefined && <p className="text-xs font-semibold text-slate-700">Grade: {submission.grade}</p>}<SchoolPrimaryButton onClick={() => void submitHomework(item)} disabled={submission?.status === "graded" || submission?.status === "submitted" || homeworkUploading[item.id]}>{homeworkUploading[item.id] ? "Uploading & submitting…" : submission?.status === "graded" ? "Already graded" : submission?.status === "submitted" ? "Submitted — awaiting teacher" : "Submit homework"}</SchoolPrimaryButton></div></SchoolPanel>; })}</div>{hasMoreCollections.homework && <div className="flex justify-center"><SchoolSecondaryButton onClick={() => void loadMoreCollection("homework")} disabled={loadingCollections.homework}>{loadingCollections.homework ? "Loading…" : "Load more homework"}</SchoolSecondaryButton></div></> : <SchoolEmptyState title="No homework assigned" description="Approved homework from your teachers will appear here." />}
+      {homework.length ? (
+        <>
+          <div className="space-y-3">
+            {homework.map((item) => {
+              const submission = submissions.find((row) => row.homework_id === item.id);
+              return (
+                <SchoolPanel
+                  key={item.id}
+                  title={item.title}
+                  description={`${item.subject_name} · Due ${item.due_at ? new Date(item.due_at).toLocaleString() : "No due date"}`}
+                >
+                  <p className="whitespace-pre-wrap text-sm text-slate-700">{item.instructions}</p>
+                  <div className="mt-3"><SchoolStatus value={submission?.status || "not_submitted"} /></div>
+                  <SchoolField label="Your response">
+                    <textarea
+                      className={schoolTextareaClass}
+                      rows={4}
+                      disabled={submission?.status === "submitted" || submission?.status === "graded"}
+                      value={homeworkDrafts[item.id] ?? submission?.response_text ?? ""}
+                      onChange={(event) => setHomeworkDrafts((current) => ({ ...current, [item.id]: event.target.value }))}
+                      placeholder="Write your homework response…"
+                    />
+                  </SchoolField>
+                  <SchoolField label="Attachment (optional, max 10 MB)">
+                    <input
+                      type="file"
+                      accept=".pdf,.jpg,.jpeg,.png,.webp,.txt,.doc,.docx"
+                      disabled={submission?.status === "submitted" || submission?.status === "graded"}
+                      className={schoolInputClass + " py-2"}
+                      onChange={(event) => setHomeworkFiles((current) => ({ ...current, [item.id]: event.target.files?.[0] ?? null }))}
+                    />
+                    {homeworkFiles[item.id] && <p className="mt-1 text-xs text-slate-500">Selected: {homeworkFiles[item.id]?.name}</p>}
+                    {submission?.attachment_path && !homeworkFiles[item.id] && (
+                      <button
+                        type="button"
+                        onClick={() => void openHomeworkAttachment(submission.attachment_path)}
+                        className="mt-2 inline-flex items-center text-xs font-semibold text-blue-700 hover:underline"
+                      >
+                        <FileText className="mr-1 h-3.5 w-3.5" />
+                        View current attachment
+                      </button>
+                    )}
+                  </SchoolField>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                    {submission?.feedback && <p className="text-xs text-slate-600">Teacher feedback: {submission.feedback}</p>}
+                    {submission?.grade !== null && submission?.grade !== undefined && (
+                      <p className="text-xs font-semibold text-slate-700">Grade: {submission.grade}</p>
+                    )}
+                    <SchoolPrimaryButton
+                      onClick={() => void submitHomework(item)}
+                      disabled={submission?.status === "graded" || submission?.status === "submitted" || homeworkUploading[item.id]}
+                    >
+                      {homeworkUploading[item.id]
+                        ? "Uploading & submitting…"
+                        : submission?.status === "graded"
+                          ? "Already graded"
+                          : submission?.status === "submitted"
+                            ? "Submitted — awaiting teacher"
+                            : "Submit homework"}
+                    </SchoolPrimaryButton>
+                  </div>
+                </SchoolPanel>
+              );
+            })}
+          </div>
+          {hasMoreCollections.homework && (
+            <div className="flex justify-center">
+              <SchoolSecondaryButton
+                onClick={() => void loadMoreCollection("homework")}
+                disabled={loadingCollections.homework}
+              >
+                {loadingCollections.homework ? "Loading…" : "Load more homework"}
+              </SchoolSecondaryButton>
+            </div>
+          )}
+        </>
+      ) : (
+        <SchoolEmptyState title="No homework assigned" description="Approved homework from your teachers will appear here." />
+      )}
     </div>
   );
 
