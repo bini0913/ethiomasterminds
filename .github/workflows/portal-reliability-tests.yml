@@ -362,6 +362,7 @@ jobs:
           npx playwright test tests/e2e/school-teacher-workflows.spec.ts --project=desktop-chromium --project=mobile-chromium
 
       - name: Test School Finance responsive workflows and role boundaries
+        id: school_finance_workflows
         if: always() && !cancelled() && env.VITE_SUPABASE_URL != '' && env.VITE_SUPABASE_PUBLISHABLE_KEY != '' && env.DB_URL != '' && env.CI_TEST_PASSWORD != ''
         run: |
           npm install --no-save --legacy-peer-deps @playwright/test
