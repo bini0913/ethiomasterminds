@@ -6,7 +6,7 @@ BEGIN;
 CREATE OR REPLACE FUNCTION public.learn_assert_student_lesson_access(p_lesson_id uuid)
 RETURNS uuid
 LANGUAGE plpgsql
-SECURITY DEFINER
+SECURITY INVOKER
 SET search_path = public, pg_temp
 AS $$
 DECLARE
