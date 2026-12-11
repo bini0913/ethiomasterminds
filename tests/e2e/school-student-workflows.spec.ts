@@ -590,3 +590,17 @@ test("student library shows a real school-approved resource and opens its PDF", 
   await expect.poll(() => pdfPopup.url()).toContain("/storage/v1/object/public/library-files/");
   await pdfPopup.close();
 });
+
+
+test("student can load older approved homework assignments", async ({ page }, testInfo) => {
+  await authenticatePage(page);
+  await page.goto("/school/student", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading", { name: /Hello, CI Student/i })).toBeVisible({ timeout: 30_000 });
+  await navigate(page, "Homework", testInfo.project.name === "mobile-chromium");
+  const historyAssignments = page.getByText(/^CI Homework History /);
+  const firstPageCount = await historyAssignments.count();
+  expect(firstPageCount).toBeGreaterThan(0);
+  expect(firstPageCount).toBeLessThan(105);
+  await page.getByRole("button", { name: "Load more homework" }).click();
+  await expect(historyAssignments).toHaveCount(105, { timeout: 20_000 });
+});
