@@ -158,6 +158,7 @@ DECLARE
   v_correct_answers integer := 0;
   v_score_points integer := 0;
   v_total_points integer := 0;
+  v_processed_questions integer := 0;
   v_elapsed integer;
   v_percentage numeric(5,2);
 BEGIN
@@ -176,13 +177,6 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Quiz attempt not found';
   END IF;
-  IF v_attempt.submitted_at IS NOT NULL THEN
-    RAISE EXCEPTION 'This quiz attempt has already been submitted';
-  END IF;
-  IF clock_timestamp() > v_attempt.expires_at + interval '15 seconds' THEN
-    RAISE EXCEPTION 'The quiz time limit has expired';
-  END IF;
-
   SELECT * INTO v_student
   FROM public.school_memberships
   WHERE id = v_attempt.student_membership_id
@@ -208,6 +202,25 @@ BEGIN
     RAISE EXCEPTION 'The approved quiz is no longer available to this enrollment';
   END IF;
 
+  IF v_attempt.submitted_at IS NOT NULL THEN
+    v_elapsed := greatest(0, extract(epoch FROM (v_attempt.submitted_at - v_attempt.started_at))::integer);
+    RETURN jsonb_build_object(
+      'attempt_id', v_attempt.id,
+      'quiz_id', v_attempt.quiz_id,
+      'correct_answers', v_attempt.correct_answers,
+      'total_questions', v_attempt.total_questions,
+      'score_points', v_attempt.score_points,
+      'total_points', v_attempt.total_points,
+      'percentage', round((v_attempt.score_points::numeric / nullif(v_attempt.total_points, 0)::numeric) * 100, 2),
+      'time_taken_seconds', v_elapsed,
+      'already_submitted', true
+    );
+  END IF;
+
+  IF clock_timestamp() > v_attempt.expires_at + interval '15 seconds' THEN
+    RAISE EXCEPTION 'The quiz time limit has expired';
+  END IF;
+
   IF jsonb_object_length(p_answers) <> cardinality(v_attempt.question_ids) THEN
     RAISE EXCEPTION 'Submit one answer selection for every question';
   END IF;
@@ -228,6 +241,7 @@ BEGIN
     WHERE q.id = ANY(v_attempt.question_ids)
       AND q.quiz_id = v_attempt.quiz_id
   LOOP
+    v_processed_questions := v_processed_questions + 1;
     v_answer := p_answers ->> v_question.id::text;
     IF v_answer IS NOT NULL AND NOT EXISTS (
       SELECT 1
@@ -249,6 +263,9 @@ BEGIN
     END IF;
   END LOOP;
 
+  IF v_processed_questions <> v_attempt.total_questions THEN
+    RAISE EXCEPTION 'The quiz question set changed during this attempt';
+  END IF;
   IF v_total_points < 1 THEN
     RAISE EXCEPTION 'This quiz has no scoreable questions';
   END IF;
@@ -272,7 +289,8 @@ BEGIN
     'score_points', v_score_points,
     'total_points', v_total_points,
     'percentage', v_percentage,
-    'time_taken_seconds', v_elapsed
+    'time_taken_seconds', v_elapsed,
+    'already_submitted', false
   );
 END;
 $function$;
