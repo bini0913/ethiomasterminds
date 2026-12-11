@@ -510,3 +510,32 @@ test("student can load older messages in their own direct conversation", async (
     await expect(page.getByText(message.body, { exact: true })).toBeVisible();
   }
 });
+
+
+test("student sees real published results, attendance and behavior history across pages", async ({ page }, testInfo) => {
+  const mobile = testInfo.project.name === "mobile-chromium";
+  await authenticatePage(page);
+  await page.goto("/school/student", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading", { name: /Hello, CI Student/i })).toBeVisible({ timeout: 30_000 });
+
+  await navigate(page, "My Results", mobile);
+  await expect(page.getByText("CI Result Subject 001", { exact: true })).toBeVisible();
+  const resultRows = page.locator("table tbody tr");
+  await expect(resultRows).toHaveCount(100);
+  await page.getByRole("button", { name: "Load more results" }).click();
+  await expect(resultRows).toHaveCount(105);
+  await expect(page.getByText("CI Result Subject 105", { exact: true })).toBeVisible();
+
+  await navigate(page, "Attendance", mobile);
+  const attendanceRows = page.locator("table tbody tr");
+  await expect(attendanceRows).toHaveCount(100);
+  await expect(page.getByText("CI attendance history 001", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Load more attendance" }).click();
+  await expect(attendanceRows).toHaveCount(105);
+
+  await navigate(page, "Behavior", mobile);
+  const behaviorRows = page.getByText(/^CI behavior history /);
+  await expect(behaviorRows).toHaveCount(100);
+  await page.getByRole("button", { name: "Load more reports" }).click();
+  await expect(behaviorRows).toHaveCount(105);
+});
