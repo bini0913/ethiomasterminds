@@ -91,6 +91,7 @@ export default function SchoolStudentPortal() {
   const [homeworkUploading, setHomeworkUploading] = useState<Record<string, boolean>>({});
 
   const loadRequestId = useRef(0);
+  const conversationRequestId = useRef(0);
   const loadedIdentity = useRef(`${schoolId ?? ""}:${studentId ?? ""}`);
 
   const load = useCallback(async () => {
@@ -209,6 +210,7 @@ export default function SchoolStudentPortal() {
 
   const loadMoreCollection = async (key: string) => {
     if (!schoolId || !studentId || loadingCollections[key] || !hasMoreCollections[key]) return;
+    const identity = `${schoolId}:${studentId}`;
     setLoadingCollections((current) => ({ ...current, [key]: true }));
     try {
       const lengths: Record<string, number> = {
@@ -241,6 +243,7 @@ export default function SchoolStudentPortal() {
       }
       const { data, error } = await query;
       if (error) throw error;
+      if (loadedIdentity.current !== identity) return;
       const rows = data ?? [];
       const append = (current: any[]) => [...current, ...rows.filter((row: any) => !current.some((item) => (item.id ?? item.attempt_id) === (row.id ?? row.attempt_id)))];
       if (key === "homework" && rows.length) {
@@ -398,6 +401,7 @@ export default function SchoolStudentPortal() {
   };
 
   useEffect(() => {
+    conversationRequestId.current += 1;
     if (!selectedConversationId || !schoolId) { setMessages([]); setHasMoreMessages(false); setMessageHistoryCount(0); return; }
     setMessages([]);
     setHasMoreMessages(false);
@@ -444,6 +448,8 @@ export default function SchoolStudentPortal() {
   const loadMoreMessages = async () => {
     if (!selectedConversationId || !schoolId || loadingMoreMessages || !hasMoreMessages) return;
     setLoadingMoreMessages(true);
+    const requestId = conversationRequestId.current;
+    const conversationId = selectedConversationId;
     try {
       const offset = messageHistoryCount;
       const { data, error } = await db.from("school_messages")
@@ -452,6 +458,7 @@ export default function SchoolStudentPortal() {
         .order("created_at", { ascending: false }).order("id", { ascending: false })
         .range(offset, offset + 99);
       if (error) throw error;
+      if (requestId !== conversationRequestId.current || conversationId !== selectedConversationId) return;
       const older = [...(data ?? [])].reverse();
       setMessages((current) => [...older.filter((row) => !current.some((item) => item.id === row.id)), ...current]);
       setHasMoreMessages((data ?? []).length === 100);
