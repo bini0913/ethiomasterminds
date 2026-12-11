@@ -42,6 +42,7 @@ export default function SchoolStudentPortal() {
   const [loadingCollections, setLoadingCollections] = useState<Record<string, boolean>>({});
   const [hasMoreMessages, setHasMoreMessages] = useState(false);
   const [loadingMoreMessages, setLoadingMoreMessages] = useState(false);
+  const [messageHistoryCount, setMessageHistoryCount] = useState(0);
   const [loadingMoreAttendance, setLoadingMoreAttendance] = useState(false);
   const [attendanceSessions, setAttendanceSessions] = useState<any[]>([]);
   const [behaviorReports, setBehaviorReports] = useState<any[]>([]);
@@ -384,15 +385,16 @@ export default function SchoolStudentPortal() {
   };
 
   useEffect(() => {
-    if (!selectedConversationId || !schoolId) { setMessages([]); setHasMoreMessages(false); return; }
+    if (!selectedConversationId || !schoolId) { setMessages([]); setHasMoreMessages(false); setMessageHistoryCount(0); return; }
     setMessages([]);
     setHasMoreMessages(false);
+    setMessageHistoryCount(0);
     let cancelled = false;
     const fetchMessages = async () => {
       const { data, error } = await db.from("school_messages").select("id,body,sender_membership_id,created_at").eq("school_id", schoolId).eq("conversation_id", selectedConversationId).order("created_at", { ascending: false }).order("id", { ascending: false }).range(0, 99);
       if (!cancelled) {
         if (error) toast.error(error.message);
-        else { setMessages([...(data ?? [])].reverse()); setHasMoreMessages((data ?? []).length === 100); }
+        else { setMessages([...(data ?? [])].reverse()); setHasMoreMessages((data ?? []).length === 100); setMessageHistoryCount((data ?? []).length); }
       }
     };
     void fetchMessages();
@@ -430,7 +432,7 @@ export default function SchoolStudentPortal() {
     if (!selectedConversationId || !schoolId || loadingMoreMessages || !hasMoreMessages) return;
     setLoadingMoreMessages(true);
     try {
-      const offset = messages.length;
+      const offset = messageHistoryCount;
       const { data, error } = await db.from("school_messages")
         .select("id,body,sender_membership_id,created_at")
         .eq("school_id", schoolId).eq("conversation_id", selectedConversationId)
@@ -440,6 +442,7 @@ export default function SchoolStudentPortal() {
       const older = [...(data ?? [])].reverse();
       setMessages((current) => [...older.filter((row) => !current.some((item) => item.id === row.id)), ...current]);
       setHasMoreMessages((data ?? []).length === 100);
+      setMessageHistoryCount((current) => current + (data ?? []).length);
     } catch (error: any) {
       toast.error(error?.message || "Older messages could not be loaded.");
     } finally {
@@ -459,6 +462,7 @@ export default function SchoolStudentPortal() {
     const { data } = await db.from("school_messages").select("id,body,sender_membership_id,created_at").eq("school_id", schoolId).eq("conversation_id", selectedConversationId).order("created_at", { ascending: false }).order("id", { ascending: false }).range(0, 99);
     setMessages([...(data ?? [])].reverse());
     setHasMoreMessages((data ?? []).length === 100);
+    setMessageHistoryCount((data ?? []).length);
   };
 
   const renderOverview = () => (
