@@ -507,8 +507,11 @@ export default function SchoolStudentPortal() {
       setActiveQuizAttempt(null);
       setQuizAnswers({});
       const { data: history, error: historyError } = await db.rpc("school_student_list_quiz_attempts", { p_student_membership_id: studentId });
-      if (historyError) throw historyError;
-      setQuizAttempts(history ?? []);
+      if (historyError) {
+        toast.error("Your quiz was submitted, but previous results could not be refreshed.");
+      } else {
+        setQuizAttempts(history ?? []);
+      }
       toast.success("Quiz submitted and graded securely.");
     } catch (error: any) {
       toast.error(error?.message || "Your quiz could not be submitted. Your answers are still on this page.");
