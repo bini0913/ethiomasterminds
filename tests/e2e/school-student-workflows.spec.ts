@@ -301,7 +301,7 @@ test("authenticated student reads every School Student data source through scope
     expect(queries[index].error, `${labels[index]} must be readable through the authenticated student API`).toBeNull();
   }
 
-  const [results, attendance, behavior, homework, submissions, books, announcements, conversations] =
+  const [results, attendance, behavior, homework, submissions, books, announcements, conversations]: any[][] =
     queries.map((query) => query.data ?? []);
 
   for (const row of [...results, ...attendance, ...behavior, ...homework, ...submissions, ...books, ...announcements, ...conversations]) {
@@ -333,7 +333,7 @@ test("authenticated student reads every School Student data source through scope
     "school_announcements", "school_conversations",
   ] as const;
   for (const table of crossSchoolTables) {
-    const { data, error } = await client.from(table).select("id").eq("school_id", otherSchoolId);
+    const { data, error } = await (client as any).from(table).select("id").eq("school_id", otherSchoolId);
     expect(error, `${table} cross-school probe should be a normal RLS-filtered read`).toBeNull();
     expect(data ?? [], `${table} must hide another school's records`).toHaveLength(0);
   }
