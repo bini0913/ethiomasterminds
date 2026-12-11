@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(18);
+select plan(19);
 
 select ok(to_regclass('public.school_homework_assignments') is not null, 'school homework assignments exist');
 select ok(to_regclass('public.school_homework_submissions') is not null, 'student homework submissions exist');
@@ -32,6 +32,12 @@ select ok(position('school_is_manager' in pg_get_functiondef('public.school_revi
   'School Manager can review pending library resources');
 select ok(position('school_is_manager' in pg_get_functiondef('public.school_review_quiz(uuid,boolean,text)'::regprocedure)) > 0,
   'School Manager can review pending school quizzes');
+
+select ok(
+  position('school_can_teach_subject(new.school_id, new.section_id, new.subject_name)' in lower(pg_get_functiondef('public.school_validate_homework_assignment()'::regprocedure))) > 0
+  and position('school_can_teach_subject(new.section_id, new.subject_name)' in lower(pg_get_functiondef('public.school_validate_homework_assignment()'::regprocedure))) = 0,
+  'homework creation uses the current school-scoped teacher subject guard'
+);
 
 select * from finish();
 rollback;
