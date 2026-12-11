@@ -429,6 +429,8 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     await student.page.getByRole("button", { name: /Learn QA Lesson 2 — Up next/ }).click();
     await expect(student.page.getByRole("button", { name: "Start lesson", exact: true })).toBeVisible();
     await student.page.getByRole("button", { name: "Start lesson", exact: true }).click();
+    await expect(student.page.getByRole("heading", { name: "Learn QA Lesson 2", exact: true })).toBeVisible();
+    await student.page.getByRole("button", { name: "Start lesson", exact: true }).click();
     await expect(student.page.getByText("Second lesson", { exact: true })).toBeVisible();
     await student.page.getByRole("button", { name: "Continue", exact: true }).click();
     await expect(student.page.getByText("This lesson becomes available after the first lesson is completed.", { exact: true })).toBeVisible();
