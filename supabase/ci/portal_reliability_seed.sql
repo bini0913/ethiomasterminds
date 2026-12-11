@@ -289,10 +289,19 @@ begin
   )
   select md5('ci-attendance-session-' || series.sequence::text)::uuid,
     v_school_id, v_section_id, current_date - series.sequence,
-    v_teacher_membership, 'submitted', now(),
+    v_teacher_membership, 'open', NULL,
     now() - (series.sequence * interval '1 second')
   from generate_series(1, 105) as series(sequence)
   on conflict do nothing;
+
+  -- The attendance-session trigger requires the signed-in homeroom teacher
+  -- to create an open session first; submission timestamps are DB-managed.
+  update public.school_attendance_sessions
+  set status = 'submitted'
+  where school_id = v_school_id
+    and section_id = v_section_id
+    and attendance_date between current_date - 105 and current_date - 1
+    and status = 'open';
 
   insert into public.school_attendance_records(
     id, school_id, session_id, student_membership_id, attendance_status,
