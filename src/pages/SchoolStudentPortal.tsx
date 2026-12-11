@@ -663,7 +663,45 @@ export default function SchoolStudentPortal() {
   const renderLibrary = () => (
     <div className="space-y-5">
       <SchoolPageHeading title="Textbooks & digital library" description="School-approved textbooks, notes, and learning resources for your section." />
-      {books.length ? <><div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{books.map((book) => <SchoolPanel key={book.id} title={book.title} description={`${book.subject} · ${book.author || "School resource"}`}><p className="line-clamp-3 text-sm text-slate-600">{book.description}</p>{bookUrls[String(book.id)] ? <a href={bookUrls[String(book.id)]} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center text-sm font-semibold text-blue-700 hover:underline"><FileText className="mr-2 h-4 w-4" />Open PDF</a> : <p className="mt-3 text-sm text-slate-500">PDF unavailable. Please retry later.</p>}</SchoolPanel>)}</div>{hasMoreCollections.books && <div className="flex justify-center"><SchoolSecondaryButton onClick={() => void loadMoreCollection("books")} disabled={loadingCollections.books}>{loadingCollections.books ? "Loading…" : "Load more resources"}</SchoolSecondaryButton></div></> : <SchoolEmptyState title="No approved resources yet" description="Your teacher's approved textbooks and notes will appear here." />}
+      {books.length ? (
+        <>
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {books.map((book) => (
+              <SchoolPanel
+                key={book.id}
+                title={book.title}
+                description={`${book.subject} · ${book.author || "School resource"}`}
+              >
+                <p className="line-clamp-3 text-sm text-slate-600">{book.description}</p>
+                {bookUrls[String(book.id)] ? (
+                  <a
+                    href={bookUrls[String(book.id)]}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-3 inline-flex items-center text-sm font-semibold text-blue-700 hover:underline"
+                  >
+                    <FileText className="mr-2 h-4 w-4" />Open PDF
+                  </a>
+                ) : (
+                  <p className="mt-3 text-sm text-slate-500">PDF unavailable. Please retry later.</p>
+                )}
+              </SchoolPanel>
+            ))}
+          </div>
+          {hasMoreCollections.books && (
+            <div className="flex justify-center">
+              <SchoolSecondaryButton
+                onClick={() => void loadMoreCollection("books")}
+                disabled={loadingCollections.books}
+              >
+                {loadingCollections.books ? "Loading…" : "Load more resources"}
+              </SchoolSecondaryButton>
+            </div>
+          )}
+        </>
+      ) : (
+        <SchoolEmptyState title="No approved resources yet" description="Your teacher's approved textbooks and notes will appear here." />
+      )}
     </div>
   );
 
@@ -740,24 +778,133 @@ export default function SchoolStudentPortal() {
 
   const renderQuizzes = () => (
     <div className="space-y-5">
-      <SchoolPageHeading title="School quizzes" description="Complete quizzes approved by academic leadership. Your answers are graded securely by the school system." />
-      {activeQuizAttempt ? <SchoolPanel title={activeQuizAttempt.quiz_title || "School quiz"} description={`Started ${new Date(activeQuizAttempt.started_at).toLocaleString()} · Submit by ${new Date(activeQuizAttempt.expires_at).toLocaleTimeString()}`}>
-        <div className="space-y-5">
-          {activeQuizAttempt.questions.map((question: any, index: number) => <div key={question.id} className="rounded-lg border border-slate-200 p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Question {index + 1} of {activeQuizAttempt.questions.length}</p>
-            <p className="mt-2 font-medium text-slate-900">{question.question_text}</p>
-            <div className="mt-3 grid gap-2 sm:grid-cols-2">{(Array.isArray(question.options) ? question.options : []).map((option: string, optionIndex: number) => <label key={optionIndex} className="flex cursor-pointer items-center gap-2 rounded-md border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50">
-              <input type="radio" name={`school-quiz-${question.id}`} value={option} checked={quizAnswers[String(question.id)] === option} onChange={() => setQuizAnswers((current) => ({ ...current, [String(question.id)]: option }))} />
-              <span>{option}</span>
-            </label>)}</div>
-          </div>)}
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"><p className="text-xs font-semibold text-slate-600">Time remaining: {Math.floor(quizRemainingSeconds / 60)}:{String(quizRemainingSeconds % 60).padStart(2, "0")}</p><p className="text-xs text-slate-500">Unanswered questions will be marked incorrect. The server enforces the quiz deadline.</p><SchoolPrimaryButton type="button" onClick={() => void submitSchoolQuiz()} disabled={quizSubmitting}>{quizSubmitting ? "Submitting…" : "Submit quiz"}</SchoolPrimaryButton></div>
-        </div>
-      </SchoolPanel> : <>
-        {lastQuizResult && <SchoolPanel title="Quiz result" description="Your submission has been graded by the school system."><div className="grid gap-3 sm:grid-cols-3"><SchoolMetric label="Score" value={`${lastQuizResult.percentage}%`} icon={GraduationCap} /><SchoolMetric label="Correct answers" value={`${lastQuizResult.correct_answers} / ${lastQuizResult.total_questions}`} icon={ClipboardList} /><SchoolMetric label="Points" value={`${lastQuizResult.score_points} / ${lastQuizResult.total_points}`} icon={BookOpen} /></div></SchoolPanel>}
-        {quizzes.length ? <><div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{quizzes.map((quiz) => <SchoolPanel key={quiz.id} title={quiz.title} description={`${quiz.subject} · ${quiz.difficulty}`}><p className="text-sm text-slate-600">{quiz.description}</p><p className="mt-2 text-xs text-slate-500">{quiz.time_limit} minute time limit</p><div className="mt-3 flex items-center justify-between"><SchoolStatus value="approved" /><SchoolPrimaryButton type="button" onClick={() => void startSchoolQuiz(quiz)} disabled={quizStartingId !== null}>{quizStartingId === quiz.id ? "Opening…" : "Start quiz"}</SchoolPrimaryButton></div></SchoolPanel>)}</div>{hasMoreCollections.quizzes && <div className="flex justify-center"><SchoolSecondaryButton onClick={() => void loadMoreCollection("quizzes")} disabled={loadingCollections.quizzes}>{loadingCollections.quizzes ? "Loading…" : "Load more quizzes"}</SchoolSecondaryButton></div></> : <SchoolEmptyState title="No approved quizzes" description="Your teachers' quizzes will appear after academic leadership approval." />}
-        <SchoolPanel title="Previous quiz results">{quizAttempts.length ? <div className="divide-y divide-slate-100">{quizAttempts.map((attempt: any) => <div key={attempt.attempt_id} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between"><div><p className="font-medium text-slate-800">{attempt.quiz_title}</p><p className="text-xs text-slate-500">{attempt.subject} · {new Date(attempt.submitted_at).toLocaleString()}</p></div><div className="text-sm font-semibold text-slate-800">{attempt.percentage}% · {attempt.correct_answers}/{attempt.total_questions} correct</div></div>)}</div> : <p className="text-sm text-slate-500">Your completed school quiz results will appear here.</p>}{hasMoreCollections.quizAttempts && <div className="mt-3 flex justify-center"><SchoolSecondaryButton onClick={() => void loadMoreCollection("quizAttempts")} disabled={loadingCollections.quizAttempts}>{loadingCollections.quizAttempts ? "Loading…" : "Load more quiz history"}</SchoolSecondaryButton></div>}</SchoolPanel>
-      </>}
+      <SchoolPageHeading
+        title="School quizzes"
+        description="Complete quizzes approved by academic leadership. Your answers are graded securely by the school system."
+      />
+      {activeQuizAttempt ? (
+        <SchoolPanel
+          title={activeQuizAttempt.quiz_title || "School quiz"}
+          description={`Started ${new Date(activeQuizAttempt.started_at).toLocaleString()} · Submit by ${new Date(activeQuizAttempt.expires_at).toLocaleTimeString()}`}
+        >
+          <div className="space-y-5">
+            {activeQuizAttempt.questions.map((question: any, index: number) => (
+              <div key={question.id} className="rounded-lg border border-slate-200 p-4">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Question {index + 1} of {activeQuizAttempt.questions.length}
+                </p>
+                <p className="mt-2 font-medium text-slate-900">{question.question_text}</p>
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  {(Array.isArray(question.options) ? question.options : []).map((option: string, optionIndex: number) => (
+                    <label key={optionIndex} className="flex cursor-pointer items-center gap-2 rounded-md border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50">
+                      <input
+                        type="radio"
+                        name={`school-quiz-${question.id}`}
+                        value={option}
+                        checked={quizAnswers[String(question.id)] === option}
+                        onChange={() => setQuizAnswers((current) => ({ ...current, [String(question.id)]: option }))}
+                      />
+                      <span>{option}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            ))}
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-xs font-semibold text-slate-600">
+                Time remaining: {Math.floor(quizRemainingSeconds / 60)}:{String(quizRemainingSeconds % 60).padStart(2, "0")}
+              </p>
+              <p className="text-xs text-slate-500">
+                Unanswered questions will be marked incorrect. The server enforces the quiz deadline.
+              </p>
+              <SchoolPrimaryButton type="button" onClick={() => void submitSchoolQuiz()} disabled={quizSubmitting}>
+                {quizSubmitting ? "Submitting…" : "Submit quiz"}
+              </SchoolPrimaryButton>
+            </div>
+          </div>
+        </SchoolPanel>
+      ) : (
+        <>
+          {lastQuizResult && (
+            <SchoolPanel title="Quiz result" description="Your submission has been graded by the school system.">
+              <div className="grid gap-3 sm:grid-cols-3">
+                <SchoolMetric label="Score" value={`${lastQuizResult.percentage}%`} icon={GraduationCap} />
+                <SchoolMetric label="Correct answers" value={`${lastQuizResult.correct_answers} / ${lastQuizResult.total_questions}`} icon={ClipboardList} />
+                <SchoolMetric label="Points" value={`${lastQuizResult.score_points} / ${lastQuizResult.total_points}`} icon={BookOpen} />
+              </div>
+            </SchoolPanel>
+          )}
+          {quizzes.length ? (
+            <>
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {quizzes.map((quiz) => (
+                  <SchoolPanel
+                    key={quiz.id}
+                    title={quiz.title}
+                    description={`${quiz.subject} · ${quiz.difficulty}`}
+                  >
+                    <p className="text-sm text-slate-600">{quiz.description}</p>
+                    <p className="mt-2 text-xs text-slate-500">{quiz.time_limit} minute time limit</p>
+                    <div className="mt-3 flex items-center justify-between">
+                      <SchoolStatus value="approved" />
+                      <SchoolPrimaryButton
+                        type="button"
+                        onClick={() => void startSchoolQuiz(quiz)}
+                        disabled={quizStartingId !== null}
+                      >
+                        {quizStartingId === quiz.id ? "Opening…" : "Start quiz"}
+                      </SchoolPrimaryButton>
+                    </div>
+                  </SchoolPanel>
+                ))}
+              </div>
+              {hasMoreCollections.quizzes && (
+                <div className="flex justify-center">
+                  <SchoolSecondaryButton
+                    onClick={() => void loadMoreCollection("quizzes")}
+                    disabled={loadingCollections.quizzes}
+                  >
+                    {loadingCollections.quizzes ? "Loading…" : "Load more quizzes"}
+                  </SchoolSecondaryButton>
+                </div>
+              )}
+            </>
+          ) : (
+            <SchoolEmptyState title="No approved quizzes" description="Your teachers' quizzes will appear after academic leadership approval." />
+          )}
+          <SchoolPanel title="Previous quiz results">
+            {quizAttempts.length ? (
+              <div className="divide-y divide-slate-100">
+                {quizAttempts.map((attempt: any) => (
+                  <div key={attempt.attempt_id} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <p className="font-medium text-slate-800">{attempt.quiz_title}</p>
+                      <p className="text-xs text-slate-500">
+                        {attempt.subject} · {new Date(attempt.submitted_at).toLocaleString()}
+                      </p>
+                    </div>
+                    <div className="text-sm font-semibold text-slate-800">
+                      {attempt.percentage}% · {attempt.correct_answers}/{attempt.total_questions} correct
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-slate-500">Your completed school quiz results will appear here.</p>
+            )}
+            {hasMoreCollections.quizAttempts && (
+              <div className="mt-3 flex justify-center">
+                <SchoolSecondaryButton
+                  onClick={() => void loadMoreCollection("quizAttempts")}
+                  disabled={loadingCollections.quizAttempts}
+                >
+                  {loadingCollections.quizAttempts ? "Loading…" : "Load more quiz history"}
+                </SchoolSecondaryButton>
+              </div>
+            )}
+          </SchoolPanel>
+        </>
+      )}
     </div>
   );
 
