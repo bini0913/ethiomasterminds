@@ -52,6 +52,8 @@ export default function SchoolStudentPortal() {
   const [quizStartingId, setQuizStartingId] = useState<string | null>(null);
   const [quizSubmitting, setQuizSubmitting] = useState(false);
   const [lastQuizResult, setLastQuizResult] = useState<any>(null);
+  const [quizRemainingSeconds, setQuizRemainingSeconds] = useState(0);
+  const quizAutoSubmitAttempt = useRef<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -482,6 +484,7 @@ export default function SchoolStudentPortal() {
       }
       setActiveQuizAttempt(data);
       setQuizAnswers({});
+      quizAutoSubmitAttempt.current = null;
     } catch (error: any) {
       toast.error(error?.message || "The quiz could not be started.");
     } finally {
@@ -513,6 +516,24 @@ export default function SchoolStudentPortal() {
     }
   };
 
+  useEffect(() => {
+    if (!activeQuizAttempt?.expires_at) {
+      setQuizRemainingSeconds(0);
+      return;
+    }
+    const updateRemaining = () => {
+      const remaining = Math.max(0, Math.ceil((new Date(activeQuizAttempt.expires_at).getTime() - Date.now()) / 1000));
+      setQuizRemainingSeconds(remaining);
+      if (remaining <= 10 && quizAutoSubmitAttempt.current !== activeQuizAttempt.attempt_id && !quizSubmitting) {
+        quizAutoSubmitAttempt.current = activeQuizAttempt.attempt_id;
+        void submitSchoolQuiz();
+      }
+    };
+    updateRemaining();
+    const timer = window.setInterval(updateRemaining, 1000);
+    return () => window.clearInterval(timer);
+  }, [activeQuizAttempt, quizSubmitting]);
+
   const renderQuizzes = () => (
     <div className="space-y-5">
       <SchoolPageHeading title="School quizzes" description="Complete quizzes approved by academic leadership. Your answers are graded securely by the school system." />
@@ -526,7 +547,7 @@ export default function SchoolStudentPortal() {
               <span>{option}</span>
             </label>)}</div>
           </div>)}
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"><p className="text-xs text-slate-500">Unanswered questions will be marked incorrect. The server enforces the quiz deadline.</p><SchoolPrimaryButton type="button" onClick={() => void submitSchoolQuiz()} disabled={quizSubmitting}>{quizSubmitting ? "Submitting…" : "Submit quiz"}</SchoolPrimaryButton></div>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"><p className="text-xs font-semibold text-slate-600">Time remaining: {Math.floor(quizRemainingSeconds / 60)}:{String(quizRemainingSeconds % 60).padStart(2, "0")}</p><p className="text-xs text-slate-500">Unanswered questions will be marked incorrect. The server enforces the quiz deadline.</p><SchoolPrimaryButton type="button" onClick={() => void submitSchoolQuiz()} disabled={quizSubmitting}>{quizSubmitting ? "Submitting…" : "Submit quiz"}</SchoolPrimaryButton></div>
         </div>
       </SchoolPanel> : <>
         {lastQuizResult && <SchoolPanel title="Quiz result" description="Your submission has been graded by the school system."><div className="grid gap-3 sm:grid-cols-3"><SchoolMetric label="Score" value={`${lastQuizResult.percentage}%`} /><SchoolMetric label="Correct answers" value={`${lastQuizResult.correct_answers} / ${lastQuizResult.total_questions}`} /><SchoolMetric label="Points" value={`${lastQuizResult.score_points} / ${lastQuizResult.total_points}`} /></div></SchoolPanel>}
