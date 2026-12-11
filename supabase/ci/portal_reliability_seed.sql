@@ -253,7 +253,7 @@ begin
     now(), '00000000-0000-4000-8000-000000000004',
     now() - (series.sequence * interval '1 second')
   from generate_series(1, 105) as series(sequence)
-  on conflict (term_id, student_membership_id, subject_name) do nothing;
+  on conflict do nothing;
 
   insert into public.school_teacher_assignments(school_id, teacher_membership_id, section_id, subject_name, assignment_kind, created_by)
   values (v_school_id, v_teacher_membership, v_section_id, 'Mathematics', 'subject', '00000000-0000-4000-8000-000000000004')
@@ -292,7 +292,7 @@ begin
     v_teacher_membership, 'submitted', now(),
     now() - (series.sequence * interval '1 second')
   from generate_series(1, 105) as series(sequence)
-  on conflict (school_id, section_id, attendance_date) do nothing;
+  on conflict do nothing;
 
   insert into public.school_attendance_records(
     id, school_id, session_id, student_membership_id, attendance_status,
@@ -305,7 +305,7 @@ begin
   from generate_series(1, 105) as series(sequence)
   join public.school_attendance_sessions session
     on session.id = md5('ci-attendance-session-' || series.sequence::text)::uuid
-  on conflict (session_id, student_membership_id) do nothing;
+  on conflict do nothing;
 
   insert into public.school_behavior_reports(
     id, school_id, student_membership_id, section_id, reported_by_membership_id,
