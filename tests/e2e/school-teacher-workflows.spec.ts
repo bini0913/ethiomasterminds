@@ -127,7 +127,7 @@ test("School Teacher data and controls respect subject-only assignment boundarie
   expect(ownMemberships?.length ?? 0, "CI teacher must resolve to one active school membership").toBe(1);
   expect(visibleSchoolsError, "Teacher must be able to read their active school").toBeNull();
   expect(visibleSchools?.length ?? 0, "CI teacher's active school must be visible").toBe(1);
-  expect(ownAssignments?.length ?? 0, "CI teacher's active membership must resolve at least one assignment").toBeGreaterThan(0);
+  expect(ownAssignments?.length ?? 0, "CI subject-only teacher must resolve exactly one assignment").toBe(1);
   const { data: exactAssignmentRows, error: exactAssignmentError } = await client
     .from("school_teacher_assignments")
     .select("id,section_id,subject_name,assignment_kind")
@@ -143,6 +143,9 @@ test("School Teacher data and controls respect subject-only assignment boundarie
     exactSectionError: exactSectionError?.message ?? null,
     exactSectionRows,
   }));
+  expect(exactAssignmentError).toBeNull();
+  expect(exactAssignmentRows).toHaveLength(1);
+  expect(exactAssignmentRows?.[0]).toMatchObject({ subject_name: "Mathematics", assignment_kind: "subject" });
 
   await page.goto("/school/teacher", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: "Teacher workspace" })).toBeVisible({ timeout: 25_000 });
