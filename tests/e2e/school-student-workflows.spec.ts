@@ -410,14 +410,17 @@ test("student completes homework submission with a private attachment", async ({
   await page.goto("/school/student", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: /Hello, CI Student/i })).toBeVisible({ timeout: 30_000 });
   await navigate(page, "Homework", testInfo.project.name === "mobile-chromium");
-  await expect(page.getByText(homeworkTitle, { exact: true })).toBeVisible({ timeout: 15_000 });
-  await page.getByPlaceholder("Write your homework response…").last().fill("My completed homework response.");
-  await page.locator('input[type="file"]').last().setInputFiles({
+  const homeworkCard = page.locator("section.rounded-lg.border").filter({
+    has: page.getByRole("heading", { name: homeworkTitle, exact: true }),
+  });
+  await expect(homeworkCard).toBeVisible({ timeout: 15_000 });
+  await homeworkCard.getByPlaceholder("Write your homework response…").fill("My completed homework response.");
+  await homeworkCard.locator('input[type="file"]').setInputFiles({
     name: "ci-homework.pdf",
     mimeType: "application/pdf",
     buffer: Buffer.from("%PDF-1.4\\nCI student attachment fixture\\n%%EOF"),
   });
-  await page.getByRole("button", { name: "Submit homework" }).last().click();
+  await homeworkCard.getByRole("button", { name: "Submit homework" }).click();
   await expect(page.getByText("Submitted — awaiting teacher")).toBeVisible({ timeout: 30_000 });
 
   const { client: studentClient } = await signIn();
