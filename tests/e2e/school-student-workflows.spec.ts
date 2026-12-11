@@ -127,6 +127,11 @@ test("School Student Portal workspaces render on desktop, tablet and mobile", as
     .single();
   expect(teacherConversationError).toBeNull();
 
+  const managerNonParticipantRead = await managerClient.from("school_messages").select("id")
+    .eq("school_id", schoolId).eq("conversation_id", teacherConversation!.id);
+  expect(managerNonParticipantRead.error).toBeNull();
+  expect(managerNonParticipantRead.data ?? []).toHaveLength(0);
+
   const managerNonParticipantSend = await managerClient.from("school_messages").insert({
     school_id: schoolId,
     conversation_id: teacherConversation!.id,
@@ -286,7 +291,7 @@ test("authenticated student reads every School Student data source through scope
     client.from("library_books").select("id,school_id,school_section_id,school_review_status,status")
       .eq("school_id", schoolId).eq("school_section_id", "40000000-0000-4000-8000-000000000001")
       .eq("school_review_status", "approved").eq("status", "approved"),
-    client.from("school_announcements").select("id,school_id,status,audience_type")
+    client.from("school_announcements").select("id,school_id,status,audience_type,title")
       .eq("school_id", schoolId).eq("status", "published"),
     client.from("school_conversations").select("id,school_id,conversation_type,student_membership_id")
       .eq("school_id", schoolId),
@@ -315,6 +320,10 @@ test("authenticated student reads every School Student data source through scope
   expect(homework.every((row) => row.status === "approved")).toBe(true);
   expect(books.every((row) => row.school_review_status === "approved" && row.status === "approved")).toBe(true);
   expect(announcements.every((row) => row.status === "published")).toBe(true);
+  expect(new Set(announcements.map((row) => row.title))).toEqual(new Set([
+    "CI audience school", "CI audience grade 9", "CI audience section A", "CI audience students",
+  ]));
+  expect(announcements.some((row) => ["CI audience grade 8", "CI audience section B", "CI audience staff", "CI audience parents"].includes(row.title))).toBe(false);
 
   const conversationIds = conversations.map((conversation) => conversation.id);
   if (conversationIds.length) {
@@ -338,3 +347,64 @@ test("authenticated student reads every School Student data source through scope
     expect(data ?? [], `${table} must hide another school's records`).toHaveLength(0);
   }
 });
+
+
+test("student completes homework submission with a private attachment", async ({ page }) => {
+  test.setTimeout(120_000);
+  const homeworkTitle = `CI Student attachment homework ${Date.now()}`;
+  const { client: teacherClient } = await signIn("ci-teacher@masterminds.test");
+  const created = await teacherClient.rpc("school_teacher_create_submit_homework", {
+    p_section_id: "40000000-0000-4000-8000-000000000001",
+    p_subject_name: "Mathematics",
+    p_title: homeworkTitle,
+    p_instructions: "Upload the requested PDF and submit your response.",
+    p_due_at: new Date(Date.now() + 86_400_000).toISOString(),
+    p_total_points: 10,
+  });
+  expect(created.error).toBeNull();
+  expect(created.data).toBeTruthy();
+
+  const { client: adminClient } = await signIn("ci-admin@masterminds.test");
+  const reviewed = await adminClient.rpc("school_review_homework", {
+    p_homework_id: created.data,
+    p_approved: true,
+    p_feedback: "CI approved attachment workflow",
+  });
+  expect(reviewed.error).toBeNull();
+
+  await authenticatePage(page);
+  await page.goto("/school/student", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading", { name: /Hello, CI Student/i })).toBeVisible({ timeout: 30_000 });
+  await navigate(page, "Homework", false);
+  await expect(page.getByText(homeworkTitle, { exact: true })).toBeVisible({ timeout: 15_000 });
+  await page.getByPlaceholder("Write your homework response…").last().fill("My completed homework response.");
+  await page.locator('input[type="file"]').last().setInputFiles({
+    name: "ci-homework.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4\\nCI student attachment fixture\\n%%EOF"),
+  });
+  await page.getByRole("button", { name: "Submit homework" }).last().click();
+  await expect(page.getByText("Submitted — awaiting teacher")).toBeVisible({ timeout: 30_000 });
+
+  const { client: studentClient } = await signIn();
+  const { data: submission, error: submissionError } = await studentClient
+    .from("school_homework_submissions")
+    .select("id,homework_id,student_membership_id,response_text,attachment_path,status")
+    .eq("homework_id", created.data)
+    .eq("student_membership_id", studentMembershipId)
+    .single();
+  expect(submissionError).toBeNull();
+  expect(submission?.status).toBe("submitted");
+  expect(submission?.response_text).toBe("My completed homework response.");
+  expect(submission?.attachment_path).toContain(`${schoolId}/${created.data}/${studentMembershipId}/`);
+
+  const ownSignedUrl = await studentClient.storage.from("school-homework-attachments").createSignedUrl(submission!.attachment_path, 60);
+  expect(ownSignedUrl.error).toBeNull();
+  expect(ownSignedUrl.data?.signedUrl).toBeTruthy();
+
+  const { client: otherStudentClient } = await signIn("ci-other-school-student@masterminds.test");
+  const otherSignedUrl = await otherStudentClient.storage.from("school-homework-attachments").createSignedUrl(submission!.attachment_path, 60);
+  expect(otherSignedUrl.data?.signedUrl).toBeFalsy();
+  expect(otherSignedUrl.error).not.toBeNull();
+});
+
