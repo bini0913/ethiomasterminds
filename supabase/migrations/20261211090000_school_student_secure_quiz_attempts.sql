@@ -179,7 +179,7 @@ BEGIN
   IF v_attempt.submitted_at IS NOT NULL THEN
     RAISE EXCEPTION 'This quiz attempt has already been submitted';
   END IF;
-  IF clock_timestamp() > v_attempt.expires_at THEN
+  IF clock_timestamp() > v_attempt.expires_at + interval '15 seconds' THEN
     RAISE EXCEPTION 'The quiz time limit has expired';
   END IF;
 
