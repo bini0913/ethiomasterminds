@@ -117,17 +117,25 @@ export default function SchoolParentPortal() {
         .order("id", { ascending: true }).range(from, to));
       if (!isCurrentRequest()) return;
 
-      const userIds = childrenRows.map((child: any) => child.user_id).filter(Boolean);
-      const profileRows = userIds.length
-        ? await fetchAllRows<any>(async (from, to) => await db.from("profiles")
-            .select("id,name,username,grade").in("id", userIds)
-            .order("id", { ascending: true }).range(from, to))
-        : [];
-      if (!isCurrentRequest()) return;
-
+      // Publish the authorized linked-child memberships immediately. Profile enrichment
+      // must never gate whether the parent can see that a child is linked.
       setChildren(childrenRows);
-      setProfiles(Object.fromEntries(profileRows.map((profile: any) => [profile.id, profile])));
       if (!selectedChildId || !studentIds.includes(selectedChildId)) setSelectedChildId(studentIds[0]);
+
+      const userIds = childrenRows.map((child: any) => child.user_id).filter(Boolean);
+      if (userIds.length) {
+        try {
+          const profileRows = await fetchAllRows<any>(async (from, to) => await db.from("profiles")
+            .select("id,name,username,grade").in("id", userIds)
+            .order("id", { ascending: true }).range(from, to));
+          if (!isCurrentRequest()) return;
+          setProfiles(Object.fromEntries(profileRows.map((profile: any) => [profile.id, profile])));
+        } catch (profileError) {
+          console.error("[Master Minds] SchoolParentPortal.tsx linked-child profile enrichment failed", profileError);
+          // Keep the already-authorized child memberships visible with their school usernames.
+        }
+      }
+      if (!isCurrentRequest()) return;
 
       const [
         resultRows, attendanceRows, behaviorRows, homeworkRows,
