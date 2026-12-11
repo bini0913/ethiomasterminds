@@ -206,7 +206,7 @@ test("student staff-contact RPC is scoped to the exact active student membership
   expect(crossStudent.error).not.toBeNull();
 });
 
-test("school quiz launch, submission, scoring and history are membership-bound", async ({ page }) => {
+test("school quiz launch, submission, scoring and history are membership-bound", async ({ page }, testInfo) => {
   const quizTitle = `CI School Quiz ${Date.now()}`;
   const { client: teacherClient } = await signIn("ci-teacher@masterminds.test");
   const { data: quizId, error: createError } = await teacherClient.rpc("school_teacher_create_and_submit_quiz", {
@@ -278,7 +278,7 @@ test("school quiz launch, submission, scoring and history are membership-bound",
   await authenticatePage(page);
   await page.goto("/school/student", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: /Hello, CI Student/i })).toBeVisible({ timeout: 30_000 });
-  await navigate(page, "School Quizzes", false);
+  await navigate(page, "School Quizzes", testInfo.project.name === "mobile-chromium");
   await expect(page.getByText(quizTitle, { exact: true })).toBeVisible({ timeout: 15_000 });
   await page.getByRole("button", { name: "Start quiz" }).last().click();
   await expect(page.getByText("What is 2 + 2?")).toBeVisible();
@@ -377,7 +377,7 @@ test("authenticated student reads every School Student data source through scope
 });
 
 
-test("student completes homework submission with a private attachment", async ({ page }) => {
+test("student completes homework submission with a private attachment", async ({ page }, testInfo) => {
   test.setTimeout(120_000);
   const homeworkTitle = `CI Student attachment homework ${Date.now()}`;
   const { client: teacherClient } = await signIn("ci-teacher@masterminds.test");
@@ -403,7 +403,7 @@ test("student completes homework submission with a private attachment", async ({
   await authenticatePage(page);
   await page.goto("/school/student", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: /Hello, CI Student/i })).toBeVisible({ timeout: 30_000 });
-  await navigate(page, "Homework", false);
+  await navigate(page, "Homework", testInfo.project.name === "mobile-chromium");
   await expect(page.getByText(homeworkTitle, { exact: true })).toBeVisible({ timeout: 15_000 });
   await page.getByPlaceholder("Write your homework response…").last().fill("My completed homework response.");
   await page.locator('input[type="file"]').last().setInputFiles({
