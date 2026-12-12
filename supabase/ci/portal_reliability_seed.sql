@@ -264,8 +264,9 @@ begin
    where school_id = v_school_id
      and teacher_membership_id = v_teacher_membership;
 
+  -- school_sections.homeroom_teacher_id references public.users(id), not memberships.
   update public.school_sections
-     set homeroom_teacher_id = v_teacher_membership
+     set homeroom_teacher_id = '00000000-0000-4000-8000-000000000002'
    where id = v_section_id
      and school_id = v_school_id;
 
