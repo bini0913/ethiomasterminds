@@ -99,7 +99,9 @@ test("School Parent Portal covers linked-child workspaces responsively", async (
       }
       if (label === "Messages") {
         const contacts = page.getByLabel("Teacher or School Admin");
-        await expect(contacts.locator("option").filter({ hasText: "CI Teacher" })).toHaveCount(1);
+        // The contact list is subject-scoped, so a teacher assigned to multiple
+        // subjects can legitimately appear more than once.
+        await expect(contacts.locator("option").filter({ hasText: "CI Teacher" }).first()).toBeAttached();
       }
       if (label === "Notifications") {
         await expect(page.getByText("School fee invoice published").first()).toBeVisible();
