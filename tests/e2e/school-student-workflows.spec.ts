@@ -470,7 +470,13 @@ test("student completes homework submission with a private attachment", async ({
   expect(submission?.response_text).toBe("My completed homework response.");
   expect(submission?.attachment_path).toContain(`${schoolId}/${created.data}/${studentMembershipId}/`);
 
-  const popupPromise = page.waitForEvent("popup");
+  // A PDF response may be handled by Chromium's built-in viewer or download
+  // pipeline, in which case the popup can remain at about:blank. Assert the
+  // actual signed-object request initiated by the UI instead of viewer URL state.
+  const attachmentPopupPromise = page.waitForEvent("popup");
+  const signedObjectRequestPromise = page.context().waitForEvent("request", (request) =>
+    request.url().includes("/storage/v1/object/sign/school-homework-attachments/"),
+  );
   await homeworkCard.getByRole("button", { name: "View current attachment", exact: true }).click();
   const attachmentPopup = await popupPromise;
   // Headless Chromium downloads application/pdf responses instead of rendering
