@@ -4,7 +4,7 @@ import {
   Library, BookOpen, Megaphone, MessageSquare, Send, RefreshCw, FileText,
 } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, SUPABASE_URL } from "@/integrations/supabase/client";
 import { useSchoolPortal } from "@/context/SchoolPortalContext";
 import SchoolPortalShell, { SchoolNavItem } from "@/components/school/SchoolPortalShell";
 import {
@@ -398,7 +398,7 @@ export default function SchoolStudentPortal() {
       // Supabase clients expose the project URL publicly; StorageBucketApi.url is
       // protected and must not be read here. Resolve absolute and relative signed
       // URLs against the project origin without duplicating the storage path.
-      const projectUrl = supabase.supabaseUrl.replace(/\/$/, "");
+      const projectUrl = SUPABASE_URL.replace(/\/$/, "");
       const storageBase = `${projectUrl}/storage/v1/`;
       const signedPath = data.signedUrl.startsWith("http") || data.signedUrl.startsWith("/storage/v1/")
         ? data.signedUrl
