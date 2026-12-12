@@ -397,8 +397,13 @@ export default function SchoolStudentPortal() {
       }
       // Supabase Storage may return a path-relative URL. Resolve it against the
       // Storage API endpoint (not the project origin) so /storage/v1 is retained.
-      const storageBase = `${supabase.storage.url.replace(/\\/+$/, "")}/`;
-      const signedPath = data.signedUrl.startsWith("http") ? data.signedUrl : data.signedUrl.replace(/^\\/+/, "");
+      const storageUrl = supabase.storage.url;
+      const storageBase = storageUrl.endsWith("/") ? storageUrl : `${storageUrl}/`;
+      const signedPath = data.signedUrl.startsWith("http")
+        ? data.signedUrl
+        : data.signedUrl.startsWith("/")
+          ? data.signedUrl.slice(1)
+          : data.signedUrl;
       const signedUrl = new URL(signedPath, storageBase).toString();
       popup.location.replace(signedUrl);
       popup.focus();
