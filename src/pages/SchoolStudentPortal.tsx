@@ -396,7 +396,10 @@ export default function SchoolStudentPortal() {
         return toast.error(error?.message || "Attachment is unavailable.");
       }
       // replace() reliably navigates the reserved blank tab without exposing a public URL.
-      popup.location.href = data.signedUrl;
+      // Storage clients may return a path-relative signed URL. A blank popup has
+      // no application base URL, so resolve it against the configured Supabase origin.
+      const signedUrl = new URL(data.signedUrl, import.meta.env.VITE_SUPABASE_URL).toString();
+      popup.location.assign(signedUrl);
       popup.focus();
     } catch (error: any) {
       popup.close();
