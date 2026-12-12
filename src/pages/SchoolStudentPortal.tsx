@@ -399,7 +399,11 @@ export default function SchoolStudentPortal() {
       // protected and must not be read here. Resolve absolute and relative signed
       // URLs against the project origin without duplicating the storage path.
       const projectUrl = supabase.supabaseUrl.replace(/\/$/, "");
-      const signedUrl = new URL(data.signedUrl, `${projectUrl}/`).toString();
+      const storageBase = `${projectUrl}/storage/v1/`;
+      const signedPath = data.signedUrl.startsWith("http") || data.signedUrl.startsWith("/storage/v1/")
+        ? data.signedUrl
+        : data.signedUrl.replace(/^\/+/, "");
+      const signedUrl = new URL(signedPath, storageBase).toString();
       popup.location.replace(signedUrl);
       popup.focus();
     } catch (error: any) {
