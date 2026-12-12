@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(18);
+select plan(20);
 
 select ok(exists (select 1 from information_schema.columns where table_schema='public' and table_name='quizzes' and column_name='school_id'), 'quizzes support school scoping');
 select ok(exists (select 1 from information_schema.columns where table_schema='public' and table_name='quizzes' and column_name='school_review_status'), 'school quizzes have a review state');
@@ -25,6 +25,20 @@ select ok(has_function_privilege('authenticated', 'public.school_can_view_librar
 select ok(not has_table_privilege('authenticated', 'public.school_content_review_events', 'INSERT'), 'review audit records cannot be forged by clients');
 select ok(exists (select 1 from pg_policies where schemaname='public' and tablename='quizzes' and policyname='authenticated can view public/own quizzes'), 'quiz visibility policy distinguishes individual and school content');
 select ok(exists (select 1 from pg_policies where schemaname='public' and tablename='library_books' and policyname='authenticated can view approved books'), 'library visibility policy distinguishes individual and school resources');
+select ok(
+  pg_get_functiondef('public.sync_library_book_uploads()'::regprocedure)
+    ILIKE '%school_review_status = NEW.school_review_status%',
+  'library upload synchronization keeps school review status aligned with its book'
+);
+select ok(
+  pg_get_triggerdef((
+    select oid from pg_trigger
+    where tgname = 'sync_library_book_uploads_trigger'
+      and tgrelid = 'public.library_books'::regclass
+      and not tgisinternal
+  )) ILIKE '%school_review_status%',
+  'library upload synchronization runs when school review scope changes'
+);
 
 select * from finish();
 rollback;
