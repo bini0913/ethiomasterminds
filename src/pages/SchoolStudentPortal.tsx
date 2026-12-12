@@ -395,11 +395,12 @@ export default function SchoolStudentPortal() {
         popup.close();
         return toast.error(error?.message || "Attachment is unavailable.");
       }
-      // replace() reliably navigates the reserved blank tab without exposing a public URL.
-      // Storage clients may return a path-relative signed URL. A blank popup has
-      // no application base URL, so resolve it against the configured Supabase origin.
-      const signedUrl = new URL(data.signedUrl, import.meta.env.VITE_SUPABASE_URL).toString();
-      popup.location.assign(signedUrl);
+      // Supabase Storage may return a path-relative URL. Resolve it against the
+      // Storage API endpoint (not the project origin) so /storage/v1 is retained.
+      const storageBase = `${supabase.storage.url.replace(/\\/+$/, "")}/`;
+      const signedPath = data.signedUrl.startsWith("http") ? data.signedUrl : data.signedUrl.replace(/^\\/+/, "");
+      const signedUrl = new URL(signedPath, storageBase).toString();
+      popup.location.replace(signedUrl);
       popup.focus();
     } catch (error: any) {
       popup.close();
