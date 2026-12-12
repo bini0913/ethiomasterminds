@@ -258,6 +258,18 @@ begin
   from generate_series(1, 105) as series(sequence)
   on conflict do nothing;
 
+  -- Reset only this deterministic CI teacher's assignments before rebuilding both roles.
+  -- The subject and homeroom assignments are both required by the portal coverage below.
+  delete from public.school_teacher_assignments
+   where school_id = v_school_id
+     and teacher_membership_id = v_teacher_membership;
+
+  -- school_sections.homeroom_teacher_id references public.users(id), not memberships.
+  update public.school_sections
+     set homeroom_teacher_id = '00000000-0000-4000-8000-000000000002'
+   where id = v_section_id
+     and school_id = v_school_id;
+
   insert into public.school_teacher_assignments(school_id, teacher_membership_id, section_id, subject_name, assignment_kind, created_by)
   values (v_school_id, v_teacher_membership, v_section_id, 'Mathematics', 'subject', '00000000-0000-4000-8000-000000000004')
   on conflict do nothing;

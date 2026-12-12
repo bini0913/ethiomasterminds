@@ -302,6 +302,25 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     await admin.page.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(lessonCard).toContainText("published");
 
+    console.log("LEARN_STUDIO_QA: sequential lesson fixture");
+    // Add a second lesson in the same topic to prove that the road and server
+    // both keep later lessons locked until the earlier lesson is completed.
+    await author.page.getByRole("button", { name: "Lessons", exact: true }).click();
+    await author.page.getByLabel("Parent topic").selectOption({ label: "Learn QA Topic" });
+    await author.page.getByLabel("Lesson title").fill("Learn QA Lesson 2");
+    await author.page.getByLabel("Sequence").fill("2");
+    await author.page.getByLabel("Estimated minutes").fill("6");
+    await author.page.getByLabel("Learning objectives (one per line)").fill("Explain the second step in the topic");
+    await author.page.getByLabel("Textbook / source reference").fill("Pages 5–6");
+    await author.page.getByRole("button", { name: "Heading", exact: true }).click();
+    await author.page.getByLabel("Heading text").fill("Second lesson");
+    await author.page.getByRole("button", { name: "Text", exact: true }).click();
+    await author.page.getByRole("textbox", { name: "Text", exact: true }).fill("This lesson becomes available after the first lesson is completed.");
+    await author.page.getByRole("button", { name: "Create draft", exact: true }).click();
+    await submitForReview(author.page, "Learn QA Lesson 2");
+    await reviewAsTeacher(reviewer.page, "Learn QA Lesson 2");
+    await publishAsAdmin(admin.page, "Lessons", "Learn QA Lesson 2");
+
     console.log("LEARN_STUDIO_QA: student visibility");
     // Students cannot enter the Content Studio and receive the new version only after publication.
     await student.page.goto("/learn/studio", { waitUntil: "domcontentloaded" });
@@ -348,6 +367,19 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     // Verify the challenge is locked until the lesson is completed.
     const challengeNode = student.page.getByRole("button", { name: /Topic challenge — Locked/ });
     await expect(challengeNode).toBeVisible();
+    const secondLessonNode = student.page.getByRole("button", { name: /Learn QA Lesson 2 — Locked/ });
+    await expect(secondLessonNode).toBeVisible();
+    const secondLesson = await student.client
+      .from("learn_published_lessons")
+      .select("id")
+      .eq("title", "Learn QA Lesson 2")
+      .single();
+    expect(secondLesson.error).toBeNull();
+    expect(secondLesson.data?.id).toBeTruthy();
+
+    // A direct URL must not bypass the visual lock on the second lesson.
+    await student.page.goto(`/learn/lesson/${secondLesson.data!.id}`, { waitUntil: "domcontentloaded" });
+    await expect(student.page.getByRole("heading", { name: "Learn QA Unit", exact: true })).toBeVisible({ timeout: 20_000 });
 
     // Check the learning road at phone, tablet and desktop widths before entering the lesson.
     for (const viewport of [
@@ -387,6 +419,21 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     await student.page.getByRole("radio", { name: /Correct answer/ }).click();
     await student.page.getByRole("button", { name: "Check", exact: true }).click();
     await expect(student.page.getByText("Excellent!", { exact: true })).toBeVisible();
+    await student.page.getByRole("button", { name: "Finish lesson", exact: true }).click();
+    await expect(student.page.getByRole("heading", { name: "Lesson complete!", exact: true })).toBeVisible();
+    await student.page.getByRole("button", { name: "Back to learning road", exact: true }).click();
+    await expect(student.page.getByRole("heading", { name: "Learn QA Unit", exact: true })).toBeVisible();
+
+    // The second lesson becomes the next available step only after lesson one is complete.
+    await expect(student.page.getByRole("button", { name: /Learn QA Lesson 2 — Up next/ })).toBeVisible();
+    await student.page.getByRole("button", { name: /Learn QA Lesson 2 — Up next/ }).click();
+    await expect(student.page.getByRole("button", { name: "Start lesson", exact: true })).toBeVisible();
+    await student.page.getByRole("button", { name: "Start lesson", exact: true }).click();
+    await expect(student.page.getByRole("heading", { name: "Learn QA Lesson 2", exact: true })).toBeVisible();
+    await student.page.getByRole("button", { name: "Start lesson", exact: true }).click();
+    await expect(student.page.getByText("Second lesson", { exact: true })).toBeVisible();
+    await student.page.getByRole("button", { name: "Continue", exact: true }).click();
+    await expect(student.page.getByText("This lesson becomes available after the first lesson is completed.", { exact: true })).toBeVisible();
     await student.page.getByRole("button", { name: "Finish lesson", exact: true }).click();
     await expect(student.page.getByRole("heading", { name: "Lesson complete!", exact: true })).toBeVisible();
     await student.page.getByRole("button", { name: "Back to learning road", exact: true }).click();

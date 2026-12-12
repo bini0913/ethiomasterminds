@@ -84,18 +84,24 @@ test("School Parent Portal covers linked-child workspaces responsively", async (
     await page.setViewportSize(viewport);
     await page.goto("/school/parent", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: /Parent overview/i })).toBeVisible({ timeout: 30_000 });
+    const linkedChildPicker = page.getByLabel("Viewing child");
+    await expect(linkedChildPicker).toBeVisible({ timeout: 4_000 });
+    await expect(linkedChildPicker).toHaveValue("70000000-0000-4000-8000-000000000001");
+    await expect(linkedChildPicker.locator("option").filter({ hasText: /CI Student|ci_student/ })).toHaveCount(1);
     await expect(page.getByText("CI Student", { exact: true }).first()).toBeVisible({ timeout: 30_000 });
     for (const [label, heading] of workspaces) {
       await navigate(page, label, viewport.mobile);
       await expect(page.getByRole("heading", { name: heading }).first()).toBeVisible();
       if (label === "School Fees") {
-        await expect(page.getByText("CI-2026-0001", { exact: true })).toBeVisible({ timeout: 20_000 });
+        await expect(page.getByText("CI-2026-0001", { exact: true }).first()).toBeVisible({ timeout: 20_000 });
         await expect(page.getByRole("button", { name: "Print receipt" }).first()).toBeVisible();
         await expect(page.getByRole("row").filter({ hasText: /reversed/i })).toBeVisible();
       }
       if (label === "Messages") {
         const contacts = page.getByLabel("Teacher or School Admin");
-        await expect(contacts.locator("option").filter({ hasText: "CI Teacher" })).toHaveCount(1);
+        // The contact list is subject-scoped, so a teacher assigned to multiple
+        // subjects can legitimately appear more than once.
+        await expect(contacts.locator("option").filter({ hasText: "CI Teacher" }).first()).toBeAttached();
       }
       if (label === "Notifications") {
         await expect(page.getByText("School fee invoice published").first()).toBeVisible();
@@ -123,8 +129,13 @@ test("Parent can print a reversed receipt and message an assigned teacher", asyn
 
   await page.getByRole("button", { name: "Messages", exact: true }).click();
   const contact = page.getByLabel("Teacher or School Admin");
-  await expect(contact.locator("option").filter({ hasText: "CI Teacher" })).toHaveCount(1);
-  await contact.selectOption({ label: /CI Teacher/ });
+  const teacherOptions = contact.locator("option").filter({ hasText: "CI Teacher" });
+  await expect(teacherOptions.first()).toBeAttached();
+  // The RPC returns one contact row per assigned subject; the same teacher can
+  // therefore appear more than once. Select a real returned membership value.
+  const teacherMembershipId = await teacherOptions.first().getAttribute("value");
+  expect(teacherMembershipId).toBeTruthy();
+  await contact.selectOption(teacherMembershipId!);
   await page.getByRole("button", { name: "Start conversation" }).click();
   const composer = page.getByPlaceholder("Write a message…");
   await expect(composer).toBeVisible();
