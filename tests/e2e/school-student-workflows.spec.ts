@@ -284,7 +284,7 @@ test("school quiz launch, submission, scoring and history are membership-bound",
   await page.goto("/school/student", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: /Hello, CI Student/i })).toBeVisible({ timeout: 30_000 });
   await navigate(page, "School Quizzes", testInfo.project.name === "mobile-chromium");
-  await expect(page.getByText(quizTitle, { exact: true })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(quizTitle, { exact: true }).first()).toBeVisible({ timeout: 15_000 });
   await page.getByRole("button", { name: "Start quiz" }).first().click();
   await expect(page.getByText("What is 2 + 2?")).toBeVisible();
   await page.getByRole("radio", { name: "4" }).check();
@@ -445,9 +445,19 @@ test("student completes homework submission with a private attachment", async ({
     buffer: Buffer.from("%PDF-1.4\\nCI student attachment fixture\\n%%EOF"),
   });
   await homeworkCard.getByRole("button", { name: "Submit homework" }).click();
-  await expect(page.getByText("Submitted — awaiting teacher")).toBeVisible({ timeout: 30_000 });
+  await expect(homeworkCard.getByRole("button", { name: "Submitted — awaiting teacher", exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Homework submitted to your teacher.", { exact: true })).toBeVisible({ timeout: 10_000 });
 
   const { client: studentClient } = await signIn();
+  await expect.poll(async () => {
+    const { data } = await studentClient
+      .from("school_homework_submissions")
+      .select("id")
+      .eq("homework_id", created.data)
+      .eq("student_membership_id", studentMembershipId)
+      .maybeSingle();
+    return data?.id ?? null;
+  }, { timeout: 15_000 }).not.toBeNull();
   const { data: submission, error: submissionError } = await studentClient
     .from("school_homework_submissions")
     .select("id,homework_id,student_membership_id,response_text,attachment_path,status")
@@ -460,9 +470,9 @@ test("student completes homework submission with a private attachment", async ({
   expect(submission?.attachment_path).toContain(`${schoolId}/${created.data}/${studentMembershipId}/`);
 
   const popupPromise = page.waitForEvent("popup");
-  await page.getByRole("button", { name: /View current attachment/ }).click();
+  await homeworkCard.getByRole("button", { name: "View current attachment", exact: true }).click();
   const attachmentPopup = await popupPromise;
-  await expect.poll(() => attachmentPopup.url()).toContain("/storage/v1/object/sign/school-homework-attachments/");
+  await expect.poll(() => attachmentPopup.url(), { timeout: 20_000, intervals: [250, 500, 1_000] }).toContain("/storage/v1/object/sign/school-homework-attachments/");
   await attachmentPopup.close();
 
   const ownSignedUrl = await studentClient.storage.from("school-homework-attachments").createSignedUrl(submission!.attachment_path, 60);
