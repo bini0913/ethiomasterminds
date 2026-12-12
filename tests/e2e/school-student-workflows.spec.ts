@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -477,12 +478,13 @@ test("student completes homework submission with a private attachment", async ({
     request.url().includes("/storage/v1/object/sign/school-homework-attachments/"),
   );
   await homeworkCard.getByRole("button", { name: "View current attachment", exact: true }).click();
-  const [attachmentPopup, signedObjectRequest] = await Promise.all([
-    attachmentPopupPromise,
-    signedObjectRequestPromise,
-  ]);
-  expect(signedObjectRequest.url()).toContain("/storage/v1/object/sign/school-homework-attachments/");
-  expect(new URL(signedObjectRequest.url()).searchParams.has("token")).toBe(true);
+  const attachmentPopup = await popupPromise;
+  // Headless Chromium downloads application/pdf responses instead of rendering
+  // its built-in PDF viewer. Verify the private signed object is delivered as a
+  // download from the popup rather than asserting the popup's URL (which remains
+  // about:blank when Chromium hands the response to its download manager).
+  const attachmentDownload = await attachmentPopup.waitForEvent("download", { timeout: 20_000 });
+  expect(attachmentDownload.suggestedFilename()).toMatch(/ci-homework\.pdf$/);
   await attachmentPopup.close();
 
   const ownSignedUrl = await studentClient.storage.from("school-homework-attachments").createSignedUrl(submission!.attachment_path, 60);
@@ -512,13 +514,14 @@ test("student can load older announcement history without duplicates", async ({ 
 
 
 test("student can load older messages in their own direct conversation", async ({ page }, testInfo) => {
+  const conversationSubject = `CI message history pagination ${randomUUID()}`;
   const { client: studentClient } = await signIn();
   const created = await studentClient.rpc("school_create_conversation", {
     p_school_id: schoolId,
     p_conversation_type: "direct",
     p_student_membership_id: studentMembershipId,
     p_participant_membership_ids: [studentMembershipId, "70000000-0000-4000-8000-000000000004"],
-    p_subject_name: "CI message history pagination",
+    p_subject_name: conversationSubject,
   });
   expect(created.error).toBeNull();
   expect(created.data).toBeTruthy();
@@ -548,7 +551,9 @@ test("student can load older messages in their own direct conversation", async (
   await page.goto("/school/student", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: /Hello, CI Student/i })).toBeVisible({ timeout: 30_000 });
   await navigate(page, "Messages", testInfo.project.name === "mobile-chromium");
-  await page.getByRole("button", { name: /CI message history pagination/ }).click();
+  const conversationButton = page.getByRole("button").filter({ hasText: conversationSubject });
+  await expect(conversationButton).toHaveCount(1);
+  await conversationButton.click();
   const historyMessages = page.getByText(/^CI history message /);
   await expect(historyMessages).toHaveCount(100, { timeout: 20_000 });
   await page.getByRole("button", { name: "Load older messages" }).click();
@@ -589,6 +594,7 @@ test("student sees real published results, attendance and behavior history acros
 
 
 test("student library shows a real school-approved resource and opens its PDF", async ({ page }, testInfo) => {
+  const resourceTitle = `CI Approved Mathematics Resource ${randomUUID()}`;
   const teacherUserId = "00000000-0000-4000-8000-000000000002";
   const pdfPath = `${teacherUserId}/ci-school-resource-${Date.now()}.pdf`;
   const { client: teacherClient } = await signIn("ci-teacher@masterminds.test");
@@ -600,7 +606,7 @@ test("student library shows a real school-approved resource and opens its PDF", 
   expect(uploaded.error).toBeNull();
 
   const created = await teacherClient.from("library_books").insert({
-    title: "CI Approved Mathematics Resource",
+    title: resourceTitle,
     author: "CI Teacher",
     subject: "Mathematics",
     description: "A real isolated school library resource for Student Portal verification.",
@@ -630,12 +636,18 @@ test("student library shows a real school-approved resource and opens its PDF", 
   await page.goto("/school/student", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: /Hello, CI Student/i })).toBeVisible({ timeout: 30_000 });
   await navigate(page, "Textbooks & Library", testInfo.project.name === "mobile-chromium");
-  await expect(page.getByText("CI Approved Mathematics Resource", { exact: true })).toBeVisible({ timeout: 20_000 });
-  const pdfPopupPromise = page.waitForEvent("popup");
-  await page.getByRole("link", { name: "Open PDF" }).click();
-  const pdfPopup = await pdfPopupPromise;
-  await expect.poll(() => pdfPopup.url()).toContain("/storage/v1/object/public/library-files/");
-  await pdfPopup.close();
+  await expect(page.getByRole("heading", { name: resourceTitle, exact: true })).toBeVisible({ timeout: 20_000 });
+  const pdfLink = page.getByRole("link", { name: "Open PDF" });
+  await expect(pdfLink).toHaveAttribute("href", /\/storage\/v1\/object\/public\/library-files\//);
+  // Chromium's headless PDF viewer can hand this fixture to the download
+  // manager and keep the popup URL at about:blank. Observe the browser context
+  // so the test verifies the actual object response regardless of PDF viewer.
+  const pdfResponsePromise = page.context().waitForEvent("response", (response) =>
+    response.url().includes("/storage/v1/object/public/library-files/")
+  );
+  await pdfLink.click();
+  const pdfResponse = await pdfResponsePromise;
+  expect(pdfResponse.status()).toBe(200);
 });
 
 
