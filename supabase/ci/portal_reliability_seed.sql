@@ -21,6 +21,7 @@ declare
   v_suspended_membership uuid := '70000000-0000-4000-8000-000000000015';
   v_cross_school_membership uuid := '70000000-0000-4000-8000-000000000016';
   v_other_student_membership uuid := '70000000-0000-4000-8000-000000000018';
+  v_subject_only_teacher_membership uuid := '70000000-0000-4000-8000-000000000020';
   v_school_id uuid := '20000000-0000-4000-8000-000000000001';
   v_network_id uuid;
   v_year_id uuid := '30000000-0000-4000-8000-000000000001';
@@ -56,7 +57,8 @@ begin
       ('00000000-0000-4000-8000-000000000013'::uuid, 'ci-high-school-director@masterminds.test', 'ci_high_school_director', 'CI High School Director', 30, null, null, 'teacher'::public.app_role),
       ('00000000-0000-4000-8000-000000000014'::uuid, 'ci-unassigned-teacher@masterminds.test', 'ci_unassigned_teacher', 'CI Unassigned Teacher', 25, null, null, 'teacher'::public.app_role),
       ('00000000-0000-4000-8000-000000000015'::uuid, 'ci-suspended-teacher@masterminds.test', 'ci_suspended_teacher', 'CI Suspended Teacher', 25, null, null, 'teacher'::public.app_role),
-      ('00000000-0000-4000-8000-000000000016'::uuid, 'ci-cross-school-teacher@masterminds.test', 'ci_cross_school_teacher', 'CI Cross School Teacher', 25, null, null, 'teacher'::public.app_role)
+      ('00000000-0000-4000-8000-000000000016'::uuid, 'ci-cross-school-teacher@masterminds.test', 'ci_cross_school_teacher', 'CI Cross School Teacher', 25, null, null, 'teacher'::public.app_role),
+      ('00000000-0000-4000-8000-000000000020'::uuid, 'ci-subject-only-teacher@masterminds.test', 'ci_subject_only_teacher', 'CI Subject Only Teacher', 25, null, null, 'teacher'::public.app_role)
     ) as users(id,email,username,display_name,age,grade,guardian_email,role)
   loop
     perform set_config('request.jwt.claim.role', 'service_role', true);
@@ -199,7 +201,8 @@ begin
     (v_high_membership, v_school_id, '00000000-0000-4000-8000-000000000013', 'teacher', 'active', 30, 'ci_high_school_director', '00000000-0000-4000-8000-000000000004'),
     (v_unassigned_membership, v_school_id, '00000000-0000-4000-8000-000000000014', 'teacher', 'active', 25, 'ci_unassigned_teacher', '00000000-0000-4000-8000-000000000004'),
     (v_suspended_membership, v_school_id, '00000000-0000-4000-8000-000000000015', 'teacher', 'active', 25, 'ci_suspended_teacher', '00000000-0000-4000-8000-000000000004'),
-    (v_cross_school_membership, v_other_school_id, '00000000-0000-4000-8000-000000000016', 'teacher', 'active', 25, 'ci_cross_school_teacher', '00000000-0000-4000-8000-000000000004')
+    (v_cross_school_membership, v_other_school_id, '00000000-0000-4000-8000-000000000016', 'teacher', 'active', 25, 'ci_cross_school_teacher', '00000000-0000-4000-8000-000000000004'),
+    (v_subject_only_teacher_membership, v_school_id, '00000000-0000-4000-8000-000000000020', 'teacher', 'active', 25, 'ci_subject_only_teacher', '00000000-0000-4000-8000-000000000004')
   on conflict (id) do nothing;
 
   insert into public.school_sections(id, school_id, academic_year_id, grade_label, section_name)
@@ -272,6 +275,11 @@ begin
 
   insert into public.school_teacher_assignments(school_id, teacher_membership_id, section_id, subject_name, assignment_kind, created_by)
   values (v_school_id, v_teacher_membership, v_section_id, 'CI Homeroom', 'homeroom', '00000000-0000-4000-8000-000000000004')
+  on conflict do nothing;
+
+  -- Separate subject-only identity for the homeroom attendance boundary E2E.
+  insert into public.school_teacher_assignments(school_id, teacher_membership_id, section_id, subject_name, assignment_kind, created_by)
+  values (v_school_id, v_subject_only_teacher_membership, v_section_id, 'Mathematics', 'subject', '00000000-0000-4000-8000-000000000004')
   on conflict do nothing;
 
   -- Seed more than one page of approved homework through the guarded teacher
