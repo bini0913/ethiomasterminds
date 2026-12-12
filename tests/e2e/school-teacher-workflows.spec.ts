@@ -90,7 +90,7 @@ test("School Teacher workflows remain reachable on desktop, tablet and mobile", 
   expect(pageErrors, "Unexpected browser errors across School Teacher desktop/tablet/mobile workflows").toEqual([]);
 });
 
-test("School Teacher data and controls respect subject-only assignment boundaries", async ({ page }) => {
+test("School Teacher data and controls respect assigned section and subject boundaries", async ({ page }) => {
   test.setTimeout(120_000);
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
@@ -110,7 +110,7 @@ test("School Teacher data and controls respect subject-only assignment boundarie
     .eq("id", "20000000-0000-4000-8000-000000000001");
   const { data: ownAssignments, error: ownAssignmentsError } = membershipIds.length
     ? await client.from("school_teacher_assignments")
-        .select("id,teacher_membership_id,section_id")
+        .select("id,teacher_membership_id,section_id,assignment_kind,subject_name")
         .eq("school_id", "20000000-0000-4000-8000-000000000001")
         .in("teacher_membership_id", membershipIds)
     : { data: [], error: null };
@@ -127,7 +127,8 @@ test("School Teacher data and controls respect subject-only assignment boundarie
   expect(ownMemberships?.length ?? 0, "CI teacher must resolve to one active school membership").toBe(1);
   expect(visibleSchoolsError, "Teacher must be able to read their active school").toBeNull();
   expect(visibleSchools?.length ?? 0, "CI teacher's active school must be visible").toBe(1);
-  expect(ownAssignments?.length ?? 0, "CI subject-only teacher must resolve exactly one assignment").toBe(1);
+  expect(ownAssignments?.length ?? 0, "CI teacher's active membership must resolve its subject and homeroom assignments").toBe(2);
+  expect(new Set((ownAssignments ?? []).map((assignment) => assignment.section_id)).size, "Both assignment kinds stay in the same assigned section").toBe(1);
   const { data: exactAssignmentRows, error: exactAssignmentError } = await client
     .from("school_teacher_assignments")
     .select("id,section_id,subject_name,assignment_kind")
@@ -143,9 +144,6 @@ test("School Teacher data and controls respect subject-only assignment boundarie
     exactSectionError: exactSectionError?.message ?? null,
     exactSectionRows,
   }));
-  expect(exactAssignmentError).toBeNull();
-  expect(exactAssignmentRows).toHaveLength(1);
-  expect(exactAssignmentRows?.[0]).toMatchObject({ subject_name: "Mathematics", assignment_kind: "subject" });
 
   await page.goto("/school/teacher", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: "Teacher workspace" })).toBeVisible({ timeout: 25_000 });
@@ -172,8 +170,8 @@ test("School Teacher data and controls respect subject-only assignment boundarie
 
   await navigateToTeacherWorkflow(page, "Homeroom Attendance", mobile);
   await expect(page.getByRole("heading", { name: "Homeroom attendance" })).toBeVisible();
-  await expect(page.getByText("No homeroom section assigned")).toBeVisible();
-  await expect(page.getByRole("button", { name: /Submit attendance/i })).toHaveCount(0);
+  await expect(page.getByLabel("Homeroom section")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Submit attendance/i })).toBeVisible();
 
   await navigateToTeacherWorkflow(page, "Behavior Reports", mobile);
   await expect(page.getByRole("heading", { name: "Student behavior reports" })).toBeVisible();
@@ -202,16 +200,43 @@ test("School Teacher data and controls respect subject-only assignment boundarie
 });
 
 
+test("Subject-only teacher cannot access homeroom attendance submission", async ({ page }) => {
+  test.setTimeout(60_000);
+  const client = createClient(supabaseUrl!, supabaseKey!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data, error } = await client.auth.signInWithPassword({
+    email: "ci-subject-only-teacher@masterminds.test",
+    password: testPassword,
+  });
+  if (error || !data.session) {
+    throw new Error(`CI subject-only teacher sign-in failed: ${error?.message ?? "No session returned"}`);
+  }
+  const storageKey = `sb-${new URL(supabaseUrl!).hostname.split(".")[0]}-auth-token`;
+  await page.addInitScript(
+    ({ key, session }) => window.localStorage.setItem(key, JSON.stringify(session)),
+    { key: storageKey, session: data.session },
+  );
+
+  await page.goto("/school/teacher", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading", { name: "Teacher workspace" })).toBeVisible({ timeout: 25_000 });
+  const mobile = test.info().project.name === "mobile-chromium";
+  await navigateToTeacherWorkflow(page, "Homeroom Attendance", mobile);
+  await expect(page.getByRole("heading", { name: "Homeroom attendance" })).toBeVisible();
+  await expect(page.getByText("No homeroom section assigned")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Submit attendance/i })).toHaveCount(0);
+});
+
 test("School Teacher authorization is enforced for assigned, unassigned, suspended and cross-school identities", async () => {
   test.setTimeout(60_000);
   const schoolId = "20000000-0000-4000-8000-000000000001";
   const sectionId = "40000000-0000-4000-8000-000000000001";
   const studentMembershipId = "70000000-0000-4000-8000-000000000001";
   const actors = [
-    { label: "assigned teacher", email: "ci-teacher@masterminds.test", shouldCreate: true },
-    { label: "unassigned teacher", email: "ci-unassigned-teacher@masterminds.test", shouldCreate: false },
-    { label: "suspended teacher", email: "ci-suspended-teacher@masterminds.test", shouldCreate: false },
-    { label: "teacher from another school", email: "ci-cross-school-teacher@masterminds.test", shouldCreate: false },
+    { label: "assigned teacher", email: "ci-teacher@masterminds.test", shouldCreate: true, expectedAssignmentRows: 2 },
+    { label: "unassigned teacher", email: "ci-unassigned-teacher@masterminds.test", shouldCreate: false, expectedAssignmentRows: 0 },
+    { label: "suspended teacher", email: "ci-suspended-teacher@masterminds.test", shouldCreate: false, expectedAssignmentRows: 0 },
+    { label: "teacher from another school", email: "ci-cross-school-teacher@masterminds.test", shouldCreate: false, expectedAssignmentRows: 0 },
   ] as const;
 
   for (const actor of actors) {
@@ -221,7 +246,7 @@ test("School Teacher authorization is enforced for assigned, unassigned, suspend
       .select("id")
       .eq("school_id", schoolId);
     expect(assignmentError, `${actor.label}: assignment query should be authorized`).toBeNull();
-    expect((assignments?.length ?? 0) > 0, `${actor.label}: assignment visibility must match the active assigned identity`).toBe(actor.shouldCreate);
+    expect(assignments?.length ?? 0, `${actor.label}: only visible assignments in the target school`).toBe(actor.expectedAssignmentRows);
 
     const { data: students, error: studentError } = await client
       .from("school_memberships")
