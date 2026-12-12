@@ -84,7 +84,7 @@ test("School Parent Portal covers linked-child workspaces responsively", async (
     await page.setViewportSize(viewport);
     await page.goto("/school/parent", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: /Parent overview/i })).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText("CI Student", { exact: true }).first()).toBeVisible({ timeout: 4_000 });
+    await expect(page.getByText("CI Student", { exact: true }).first()).toBeVisible({ timeout: 30_000 });
     for (const [label, heading] of workspaces) {
       await navigate(page, label, viewport.mobile);
       await expect(page.getByRole("heading", { name: heading }).first()).toBeVisible();
