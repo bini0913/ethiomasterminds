@@ -90,7 +90,7 @@ test("School Teacher workflows remain reachable on desktop, tablet and mobile", 
   expect(pageErrors, "Unexpected browser errors across School Teacher desktop/tablet/mobile workflows").toEqual([]);
 });
 
-test("School Teacher data and controls respect subject-only assignment boundaries", async ({ page }) => {
+test("School Teacher data and controls respect assigned section and subject boundaries", async ({ page }) => {
   test.setTimeout(120_000);
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
@@ -110,7 +110,7 @@ test("School Teacher data and controls respect subject-only assignment boundarie
     .eq("id", "20000000-0000-4000-8000-000000000001");
   const { data: ownAssignments, error: ownAssignmentsError } = membershipIds.length
     ? await client.from("school_teacher_assignments")
-        .select("id,teacher_membership_id,section_id")
+        .select("id,teacher_membership_id,section_id,assignment_kind,subject_name")
         .eq("school_id", "20000000-0000-4000-8000-000000000001")
         .in("teacher_membership_id", membershipIds)
     : { data: [], error: null };
@@ -170,8 +170,8 @@ test("School Teacher data and controls respect subject-only assignment boundarie
 
   await navigateToTeacherWorkflow(page, "Homeroom Attendance", mobile);
   await expect(page.getByRole("heading", { name: "Homeroom attendance" })).toBeVisible();
-  await expect(page.getByText("No homeroom section assigned")).toBeVisible();
-  await expect(page.getByRole("button", { name: /Submit attendance/i })).toHaveCount(0);
+  await expect(page.getByLabel("Homeroom section")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Submit attendance/i })).toBeVisible();
 
   await navigateToTeacherWorkflow(page, "Behavior Reports", mobile);
   await expect(page.getByRole("heading", { name: "Student behavior reports" })).toBeVisible();
