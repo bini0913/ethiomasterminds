@@ -12,7 +12,8 @@ const loginDestinations = [
   { label: "school student", username: "ci_student", email: "ci-student@masterminds.test", path: "/school/student" },
   { label: "Super Admin", username: "ci_super_admin", email: "ci-super-admin@masterminds.test", path: "/super-admin" },
   { label: "Extreme Admin", username: "ci_extreme_admin", email: "ci-extreme-admin@masterminds.test", path: "/root-control-portal-9xA7" },
-  { label: "standalone teacher", username: "ci_unassigned_teacher", email: "ci-unassigned-teacher@masterminds.test", path: "/teacher" },
+  { label: "standalone teacher", username: "ci_standalone_teacher", email: "ci-standalone-teacher@masterminds.test", path: "/teacher" },
+  { label: "standalone finance", username: "ci_standalone_finance", email: "ci-standalone-finance@masterminds.test", path: "/finance" },
 ] as const;
 
 for (const destination of loginDestinations) {
