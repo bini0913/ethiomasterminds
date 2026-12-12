@@ -396,7 +396,7 @@ export default function SchoolStudentPortal() {
         return toast.error(error?.message || "Attachment is unavailable.");
       }
       // replace() reliably navigates the reserved blank tab without exposing a public URL.
-      popup.location.replace(data.signedUrl);
+      popup.location.href = data.signedUrl;
       popup.focus();
     } catch (error: any) {
       popup.close();
