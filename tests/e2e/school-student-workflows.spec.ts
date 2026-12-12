@@ -630,10 +630,18 @@ test("student library shows a real school-approved resource and opens its PDF", 
   await expect(page.getByRole("heading", { name: /Hello, CI Student/i })).toBeVisible({ timeout: 30_000 });
   await navigate(page, "Textbooks & Library", testInfo.project.name === "mobile-chromium");
   await expect(page.getByText("CI Approved Mathematics Resource", { exact: true })).toBeVisible({ timeout: 20_000 });
+  const pdfLink = page.getByRole("link", { name: "Open PDF" });
+  await expect(pdfLink).toHaveAttribute("href", /\/storage\/v1\/object\/public\/library-files\//);
   const pdfPopupPromise = page.waitForEvent("popup");
-  await page.getByRole("link", { name: "Open PDF" }).click();
+  await pdfLink.click();
   const pdfPopup = await pdfPopupPromise;
-  await expect.poll(() => pdfPopup.url()).toContain("/storage/v1/object/public/library-files/");
+  // Chromium's headless PDF viewer can hand this fixture to the download
+  // manager and keep the popup URL at about:blank. Verify the actual object
+  // response instead of requiring a particular PDF viewer implementation.
+  const pdfResponse = await pdfPopup.waitForResponse((response) =>
+    response.url().includes("/storage/v1/object/public/library-files/")
+  );
+  expect(pdfResponse.status()).toBe(200);
   await pdfPopup.close();
 });
 
