@@ -200,6 +200,33 @@ test("School Teacher data and controls respect assigned section and subject boun
 });
 
 
+test("Subject-only teacher cannot access homeroom attendance submission", async ({ page }) => {
+  test.setTimeout(60_000);
+  const client = createClient(supabaseUrl!, supabaseKey!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data, error } = await client.auth.signInWithPassword({
+    email: "ci-subject-only-teacher@masterminds.test",
+    password: testPassword,
+  });
+  if (error || !data.session) {
+    throw new Error(`CI subject-only teacher sign-in failed: ${error?.message ?? "No session returned"}`);
+  }
+  const storageKey = `sb-${new URL(supabaseUrl!).hostname.split(".")[0]}-auth-token`;
+  await page.addInitScript(
+    ({ key, session }) => window.localStorage.setItem(key, JSON.stringify(session)),
+    { key: storageKey, session: data.session },
+  );
+
+  await page.goto("/school/teacher", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading", { name: "Teacher workspace" })).toBeVisible({ timeout: 25_000 });
+  const mobile = test.info().project.name === "mobile-chromium";
+  await navigateToTeacherWorkflow(page, "Homeroom Attendance", mobile);
+  await expect(page.getByRole("heading", { name: "Homeroom attendance" })).toBeVisible();
+  await expect(page.getByText("No homeroom section assigned")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Submit attendance/i })).toHaveCount(0);
+});
+
 test("School Teacher authorization is enforced for assigned, unassigned, suspended and cross-school identities", async () => {
   test.setTimeout(60_000);
   const schoolId = "20000000-0000-4000-8000-000000000001";
