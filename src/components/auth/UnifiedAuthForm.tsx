@@ -234,9 +234,14 @@ const UnifiedAuthForm: React.FC<UnifiedAuthFormProps> = ({
         case "extreme_admin": navigate("/root-control-portal-9xA7", { replace: true }); break;
         case "admin": navigate("/admin", { replace: true }); break;
         case "manager": navigate("/school/manager", { replace: true }); break;
-        case "teacher": navigate("/teacher", { replace: true }); break;
-        case "finance": navigate("/finance", { replace: true }); break;
-        default: navigate("/", { replace: true }); onSuccess();
+        // School membership and leadership appointments are resolved by the
+        // landing route. Do not bypass that resolver with the legacy portals:
+        // school teachers, finance staff, and HR Directors have school-scoped
+        // destinations, while standalone accounts still resolve to /teacher
+        // or /finance when they have no active school membership.
+        default:
+          navigate("/", { replace: true });
+          onSuccess();
       }
     } catch (error) {
       console.error("Login error:", error);
