@@ -88,13 +88,14 @@ test("School Parent Portal covers linked-child workspaces responsively", async (
     await expect(linkedChildPicker).toBeVisible({ timeout: 4_000 });
     await expect(linkedChildPicker).toHaveValue("70000000-0000-4000-8000-000000000001");
     await expect(linkedChildPicker.locator("option").filter({ hasText: /CI Student|ci_student/ })).toHaveCount(1);
+    await expect(page.getByText("CI Student", { exact: true }).first()).toBeVisible({ timeout: 30_000 });
     for (const [label, heading] of workspaces) {
       await navigate(page, label, viewport.mobile);
       await expect(page.getByRole("heading", { name: heading }).first()).toBeVisible();
       if (label === "School Fees") {
-        await expect(page.getByText("CI-2026-0001", { exact: true }).first()).toBeVisible({ timeout: 20_000 });
+        await expect(page.getByText("CI-2026-0001", { exact: true })).toBeVisible({ timeout: 20_000 });
         await expect(page.getByRole("button", { name: "Print receipt" }).first()).toBeVisible();
-        await expect(page.getByRole("row").filter({ hasText: /reversed/i }).first()).toBeVisible();
+        await expect(page.getByRole("row").filter({ hasText: /reversed/i })).toBeVisible();
       }
       if (label === "Messages") {
         const contacts = page.getByLabel("Teacher or School Admin");
@@ -127,10 +128,7 @@ test("Parent can print a reversed receipt and message an assigned teacher", asyn
   await page.getByRole("button", { name: "Messages", exact: true }).click();
   const contact = page.getByLabel("Teacher or School Admin");
   await expect(contact.locator("option").filter({ hasText: "CI Teacher" })).toHaveCount(1);
-  const teacherOption = contact.locator("option").filter({ hasText: "CI Teacher" });
-  const teacherOptionValue = await teacherOption.getAttribute("value");
-  expect(teacherOptionValue).toBeTruthy();
-  await contact.selectOption(teacherOptionValue!);
+  await contact.selectOption({ label: /CI Teacher/ });
   await page.getByRole("button", { name: "Start conversation" }).click();
   const composer = page.getByPlaceholder("Write a message…");
   await expect(composer).toBeVisible();
