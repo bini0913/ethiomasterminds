@@ -35,11 +35,22 @@ for (const destination of loginDestinations) {
     expect(data.session).toBeTruthy();
 
     await page.route("**/functions/v1/username-auth", async (route) => {
+      const corsHeaders = {
+        "Access-Control-Allow-Origin": "http://127.0.0.1:4173",
+        "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+        "Access-Control-Allow-Methods": "POST, OPTIONS",
+      };
+      if (route.request().method() === "OPTIONS") {
+        await route.fulfill({ status: 204, headers: corsHeaders });
+        return;
+      }
+
       const body = route.request().postDataJSON() as { action?: string; username?: string };
       expect(body.action).toBe("login");
       expect(body.username).toBe(destination.username);
       await route.fulfill({
         status: 200,
+        headers: corsHeaders,
         contentType: "application/json",
         body: JSON.stringify({
           access_token: data.session!.access_token,
