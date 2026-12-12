@@ -306,74 +306,6 @@ test("school quiz launch, submission, scoring and history are membership-bound",
 });
 
 
-test("school quiz attempts are membership-bound and never expose answer keys", async () => {
-  const { client: teacherClient } = await signIn("ci-teacher@masterminds.test");
-  const { data: quizId, error: createError } = await teacherClient.rpc("school_teacher_create_and_submit_quiz", {
-    p_title: `CI School Quiz ${Date.now()}`,
-    p_description: "Automated student quiz attempt integration test",
-    p_section_id: "40000000-0000-4000-8000-000000000001",
-    p_subject_name: "Mathematics",
-    p_difficulty: "easy",
-    p_time_limit: 1,
-    p_questions: [{ question_text: "What is 2 + 2?", options: ["3", "4"], correct_answer: "4", points: 10 }],
-  });
-  expect(createError).toBeNull();
-  expect(quizId).toBeTruthy();
-
-  const { client: reviewerClient } = await signIn("ci-extreme-admin@masterminds.test");
-  const review = await reviewerClient.rpc("school_review_quiz", {
-    p_quiz_id: quizId,
-    p_approved: true,
-    p_feedback: "CI approved quiz fixture",
-  });
-  expect(review.error).toBeNull();
-  expect(review.data).toBe(true);
-
-  const { client: studentClient } = await signIn();
-  const started = await studentClient.rpc("school_student_start_quiz_attempt", {
-    p_student_membership_id: studentMembershipId,
-    p_quiz_id: quizId,
-  });
-  expect(started.error).toBeNull();
-  expect(started.data?.attempt_id).toBeTruthy();
-  expect(started.data?.questions).toHaveLength(1);
-  expect(started.data?.questions[0]?.options).toEqual(["3", "4"]);
-  expect(JSON.stringify(started.data)).not.toContain("correct_answer");
-
-  const submitted = await studentClient.rpc("school_student_submit_quiz_attempt", {
-    p_attempt_id: started.data.attempt_id,
-    p_answers: { [started.data.questions[0].id]: "4" },
-  });
-  expect(submitted.error).toBeNull();
-  expect(Number(submitted.data?.percentage)).toBe(100);
-  expect(submitted.data?.correct_answers).toBe(1);
-  expect(submitted.data?.total_questions).toBe(1);
-
-  const ownHistory = await studentClient.rpc("school_student_list_quiz_attempts", {
-    p_student_membership_id: studentMembershipId,
-  });
-  expect(ownHistory.error).toBeNull();
-  expect(ownHistory.data?.some((attempt: any) => attempt.attempt_id === started.data.attempt_id)).toBe(true);
-
-  const crossEnrollmentHistory = await studentClient.rpc("school_student_list_quiz_attempts", {
-    p_student_membership_id: otherSchoolStudentMembershipId,
-  });
-  expect(crossEnrollmentHistory.error).not.toBeNull();
-
-  const crossEnrollmentStart = await studentClient.rpc("school_student_start_quiz_attempt", {
-    p_student_membership_id: otherSchoolStudentMembershipId,
-    p_quiz_id: quizId,
-  });
-  expect(crossEnrollmentStart.error).not.toBeNull();
-
-  const replay = await studentClient.rpc("school_student_submit_quiz_attempt", {
-    p_attempt_id: started.data.attempt_id,
-    p_answers: { [started.data.questions[0].id]: "4" },
-  });
-  expect(replay.error).toBeNull();
-  expect(replay.data?.already_submitted).toBe(true);
-});
-
 test("authenticated student reads every School Student data source through scoped RLS", async () => {
   const { client } = await signIn();
   const otherSchoolId = "20000000-0000-4000-8000-000000000002";
@@ -698,4 +630,73 @@ test("student can load older approved homework assignments", async ({ page }, te
   expect(firstPageCount).toBeLessThan(105);
   await page.getByRole("button", { name: "Load more homework" }).click();
   await expect(historyAssignments).toHaveCount(105, { timeout: 20_000 });
+});
+
+
+test("school quiz attempts are membership-bound and never expose answer keys", async () => {
+  const { client: teacherClient } = await signIn("ci-teacher@masterminds.test");
+  const { data: quizId, error: createError } = await teacherClient.rpc("school_teacher_create_and_submit_quiz", {
+    p_title: `CI School Quiz ${Date.now()}`,
+    p_description: "Automated student quiz attempt integration test",
+    p_section_id: "40000000-0000-4000-8000-000000000001",
+    p_subject_name: "Mathematics",
+    p_difficulty: "easy",
+    p_time_limit: 1,
+    p_questions: [{ question_text: "What is 2 + 2?", options: ["3", "4"], correct_answer: "4", points: 10 }],
+  });
+  expect(createError).toBeNull();
+  expect(quizId).toBeTruthy();
+
+  const { client: reviewerClient } = await signIn("ci-extreme-admin@masterminds.test");
+  const review = await reviewerClient.rpc("school_review_quiz", {
+    p_quiz_id: quizId,
+    p_approved: true,
+    p_feedback: "CI approved quiz fixture",
+  });
+  expect(review.error).toBeNull();
+  expect(review.data).toBe(true);
+
+  const { client: studentClient } = await signIn();
+  const started = await studentClient.rpc("school_student_start_quiz_attempt", {
+    p_student_membership_id: studentMembershipId,
+    p_quiz_id: quizId,
+  });
+  expect(started.error).toBeNull();
+  expect(started.data?.attempt_id).toBeTruthy();
+  expect(started.data?.questions).toHaveLength(1);
+  expect(started.data?.questions[0]?.options).toEqual(["3", "4"]);
+  expect(JSON.stringify(started.data)).not.toContain("correct_answer");
+
+  const submitted = await studentClient.rpc("school_student_submit_quiz_attempt", {
+    p_attempt_id: started.data.attempt_id,
+    p_answers: { [started.data.questions[0].id]: "4" },
+  });
+  expect(submitted.error).toBeNull();
+  expect(Number(submitted.data?.percentage)).toBe(100);
+  expect(submitted.data?.correct_answers).toBe(1);
+  expect(submitted.data?.total_questions).toBe(1);
+
+  const ownHistory = await studentClient.rpc("school_student_list_quiz_attempts", {
+    p_student_membership_id: studentMembershipId,
+  });
+  expect(ownHistory.error).toBeNull();
+  expect(ownHistory.data?.some((attempt: any) => attempt.attempt_id === started.data.attempt_id)).toBe(true);
+
+  const crossEnrollmentHistory = await studentClient.rpc("school_student_list_quiz_attempts", {
+    p_student_membership_id: otherSchoolStudentMembershipId,
+  });
+  expect(crossEnrollmentHistory.error).not.toBeNull();
+
+  const crossEnrollmentStart = await studentClient.rpc("school_student_start_quiz_attempt", {
+    p_student_membership_id: otherSchoolStudentMembershipId,
+    p_quiz_id: quizId,
+  });
+  expect(crossEnrollmentStart.error).not.toBeNull();
+
+  const replay = await studentClient.rpc("school_student_submit_quiz_attempt", {
+    p_attempt_id: started.data.attempt_id,
+    p_answers: { [started.data.questions[0].id]: "4" },
+  });
+  expect(replay.error).toBeNull();
+  expect(replay.data?.already_submitted).toBe(true);
 });
