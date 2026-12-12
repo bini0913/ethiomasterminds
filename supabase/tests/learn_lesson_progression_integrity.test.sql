@@ -3,7 +3,7 @@ SET LOCAL search_path = public, extensions;
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(8);
+SELECT plan(12);
 
 SELECT ok(
   NOT has_function_privilege('anon', 'public.learn_save_lesson_progress(uuid,integer,integer,boolean)', 'EXECUTE'),
@@ -37,6 +37,26 @@ SELECT ok(
   position('set search_path' IN lower(pg_get_functiondef('public.learn_save_lesson_progress(uuid,integer,integer,boolean)'::regprocedure))) > 0
   AND position('pg_temp' IN lower(pg_get_functiondef('public.learn_save_lesson_progress(uuid,integer,integer,boolean)'::regprocedure))) > 0,
   'security definer function uses a fixed search path'
+);
+
+SELECT ok(
+  NOT has_function_privilege('anon', 'public.learn_assert_student_lesson_access(uuid)', 'EXECUTE'),
+  'anonymous users cannot call the student lesson access check'
+);
+SELECT ok(
+  has_function_privilege('authenticated', 'public.learn_assert_student_lesson_access(uuid)', 'EXECUTE'),
+  'authenticated students can call the self-scoped lesson access check'
+);
+SELECT ok(
+  position('v_prior_incomplete > 0' IN lower(pg_get_functiondef('public.learn_assert_student_lesson_access(uuid)'::regprocedure))) > 0
+  AND position('prior_topic.sequence_number < v_topic_sequence' IN lower(pg_get_functiondef('public.learn_assert_student_lesson_access(uuid)'::regprocedure))) > 0
+  AND position('prior_lesson.sequence_number < v_lesson_sequence' IN lower(pg_get_functiondef('public.learn_assert_student_lesson_access(uuid)'::regprocedure))) > 0,
+  'server-side lesson access requires every earlier published lesson in the unit to be complete'
+);
+
+SELECT ok(
+  NOT (SELECT prosecdef FROM pg_proc WHERE oid = 'public.learn_assert_student_lesson_access(uuid)'::regprocedure),
+  'student lesson access validation runs as the caller rather than as a definer'
 );
 
 SELECT * FROM finish();

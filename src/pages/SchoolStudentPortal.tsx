@@ -4,7 +4,7 @@ import {
   Library, BookOpen, Megaphone, MessageSquare, Send, RefreshCw, FileText,
 } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, SUPABASE_URL } from "@/integrations/supabase/client";
 import { useSchoolPortal } from "@/context/SchoolPortalContext";
 import SchoolPortalShell, { SchoolNavItem } from "@/components/school/SchoolPortalShell";
 import {
@@ -384,11 +384,32 @@ export default function SchoolStudentPortal() {
     }
   };
   const openHomeworkAttachment = async (path: string) => {
+    // Reserve the popup synchronously in the click handler so browser popup blockers
+    // do not prevent opening the private file after the signed-URL request completes.
     const popup = window.open("about:blank", "_blank");
     if (!popup) return toast.error("Allow pop-ups to view the private attachment.");
-    const { data, error } = await db.storage.from("school-homework-attachments").createSignedUrl(path, 60);
-    if (error || !data?.signedUrl) { popup.close(); return toast.error(error?.message || "Attachment is unavailable."); }
-    popup.location.href = data.signedUrl;
+
+    try {
+      const { data, error } = await db.storage.from("school-homework-attachments").createSignedUrl(path, 60);
+      if (error || !data?.signedUrl) {
+        popup.close();
+        return toast.error(error?.message || "Attachment is unavailable.");
+      }
+      // Supabase clients expose the project URL publicly; StorageBucketApi.url is
+      // protected and must not be read here. Resolve absolute and relative signed
+      // URLs against the project origin without duplicating the storage path.
+      const projectUrl = SUPABASE_URL.replace(/\/$/, "");
+      const storageBase = `${projectUrl}/storage/v1/`;
+      const signedPath = data.signedUrl.startsWith("http") || data.signedUrl.startsWith("/storage/v1/")
+        ? data.signedUrl
+        : data.signedUrl.replace(/^\/+/, "");
+      const signedUrl = new URL(signedPath, storageBase).toString();
+      popup.location.replace(signedUrl);
+      popup.focus();
+    } catch (error: any) {
+      popup.close();
+      toast.error(error?.message || "Attachment could not be opened. Please retry.");
+    }
   };
 
   const createConversation = async (event: React.FormEvent) => {

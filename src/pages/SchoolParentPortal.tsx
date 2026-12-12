@@ -440,6 +440,7 @@ ${isReversed && payment.reversal_reason ? '<p><strong>Reversal reason:</strong> 
     <div className="space-y-6">
       <SchoolPageHeading title="Parent overview" description="Follow your children's school progress, attendance, behavior, homework, and fees." />
       {renderChildSelector()}
+      {selectedChild && <p className="text-sm font-medium text-slate-700">{childName(selectedChild)}</p>}
       {!selectedChild ? <SchoolEmptyState title="No linked children" description="Contact your child's Division Director or School Manager to link your parent account to your children." /> : <>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <SchoolMetric label="Published subject results" value={selectedResults.length} detail="Official results only" icon={GraduationCap} />

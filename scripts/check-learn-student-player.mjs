@@ -11,6 +11,7 @@ const masteryMigration = read("../supabase/migrations/20261201123000_learn_maste
 const progressionMigration = read("../supabase/migrations/20261202100000_learn_lesson_progression_integrity.sql");
 const challengeGateMigration = read("../supabase/migrations/20261202120000_learn_topic_challenge_prerequisite.sql");
 const bossChallengeMigration = read("../supabase/migrations/20261202130000_learn_boss_challenge_attempt_context.sql");
+const sequentialAccessMigration = read("../supabase/migrations/20261211211000_learn_enforce_sequential_lesson_access.sql");
 const parentScopeMigration = read("../supabase/migrations/20261202230000_learn_content_parent_integrity.sql");
 const reviewCycleMigration = read("../supabase/migrations/20261202231000_learn_content_review_revision_cycle.sql");
 const today = read("../src/components/learn/LearnTodayPanel.tsx");
@@ -40,7 +41,11 @@ assert.ok(migration.includes("learn_assert_student_lesson_access"), "Database RP
 assert.ok(migration.includes("JOIN public.academic_profiles academic ON academic.user_id=auth.uid()"), "Published lesson reads must be scoped to the signed-in student curriculum");
 assert.ok(contract.includes('"schemaVersion": 2'), "Structured lesson contract must be documented");
 assert.ok((road.includes("roadPath(section.nodes.length)") || road.includes("roadPath(nodes.length)")) && road.includes("motion.path"), "Learning road must render a connected animated SVG track");
-assert.ok(road.includes(': !assigned ? "active" : "available"') || road.includes('else state = "available"'), "Published lessons must remain explorable instead of strict sequential locks");
+assert.ok(road.includes(': !assigned ? "active" : "locked"'), "Future lessons must remain locked until earlier lessons are completed");
+assert.ok(player.includes('rpc("learn_assert_student_lesson_access"') && sequentialAccessMigration.includes("v_prior_incomplete > 0"), "The student player and server must enforce sequential lesson access");
+assert.ok(sequentialAccessMigration.includes("prior_topic.sequence_number < v_topic_sequence") && sequentialAccessMigration.includes("prior_lesson.sequence_number < v_lesson_sequence"), "Sequential access must follow topic and lesson order across a unit");
+assert.ok(sequentialAccessMigration.includes("progress.lesson_version = prior_lesson.version") && sequentialAccessMigration.includes("progress.completed"), "Only completion of the current published version unlocks the next lesson");
+assert.ok(sequentialAccessMigration.includes("SECURITY INVOKER"), "The student access gate must not introduce another exposed SECURITY DEFINER function");
 assert.ok(road.includes("openTopic === section.topic.id") && road.includes("aria-expanded={expanded}"), "Topics must be collapsible and expose their expanded state accessibly");
 assert.ok(road.includes("w-[min(17rem,calc(100vw-5rem))]") && road.includes("role=\"group\""), "Node previews must remain viewport-safe and use non-modal semantics");
 assert.ok(road.includes("answeredCount >= REVIEW_EVIDENCE_MIN_QUESTIONS") && road.includes("const REVIEW_EVIDENCE_MIN_QUESTIONS = 5") && road.includes("const REVIEW_ACCURACY_THRESHOLD = 0.8") && road.includes("accuracy < REVIEW_ACCURACY_THRESHOLD") && road.includes("persistedTopicProgress.get(topic.id)?.challenge_completed"), "Road review recommendations must use the five-question, below-80% evidence threshold while mastery comes from persisted challenge completion");
