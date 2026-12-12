@@ -395,16 +395,11 @@ export default function SchoolStudentPortal() {
         popup.close();
         return toast.error(error?.message || "Attachment is unavailable.");
       }
-      // Supabase Storage may return a path-relative URL. Resolve it against the
-      // Storage API endpoint (not the project origin) so /storage/v1 is retained.
-      const storageUrl = supabase.storage.url;
-      const storageBase = storageUrl.endsWith("/") ? storageUrl : `${storageUrl}/`;
-      const signedPath = data.signedUrl.startsWith("http")
-        ? data.signedUrl
-        : data.signedUrl.startsWith("/")
-          ? data.signedUrl.slice(1)
-          : data.signedUrl;
-      const signedUrl = new URL(signedPath, storageBase).toString();
+      // Supabase clients expose the project URL publicly; StorageBucketApi.url is
+      // protected and must not be read here. Resolve absolute and relative signed
+      // URLs against the project origin without duplicating the storage path.
+      const projectUrl = supabase.supabaseUrl.replace(/\/$/, "");
+      const signedUrl = new URL(data.signedUrl, `${projectUrl}/`).toString();
       popup.location.replace(signedUrl);
       popup.focus();
     } catch (error: any) {
