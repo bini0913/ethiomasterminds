@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -507,13 +508,14 @@ test("student can load older announcement history without duplicates", async ({ 
 
 
 test("student can load older messages in their own direct conversation", async ({ page }, testInfo) => {
+  const conversationSubject = `CI message history pagination ${randomUUID()}`;
   const { client: studentClient } = await signIn();
   const created = await studentClient.rpc("school_create_conversation", {
     p_school_id: schoolId,
     p_conversation_type: "direct",
     p_student_membership_id: studentMembershipId,
     p_participant_membership_ids: [studentMembershipId, "70000000-0000-4000-8000-000000000004"],
-    p_subject_name: "CI message history pagination",
+    p_subject_name: conversationSubject,
   });
   expect(created.error).toBeNull();
   expect(created.data).toBeTruthy();
@@ -543,7 +545,9 @@ test("student can load older messages in their own direct conversation", async (
   await page.goto("/school/student", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: /Hello, CI Student/i })).toBeVisible({ timeout: 30_000 });
   await navigate(page, "Messages", testInfo.project.name === "mobile-chromium");
-  await page.getByRole("button", { name: /CI message history pagination/ }).click();
+  const conversationButton = page.getByRole("button").filter({ hasText: conversationSubject });
+  await expect(conversationButton).toHaveCount(1);
+  await conversationButton.click();
   const historyMessages = page.getByText(/^CI history message /);
   await expect(historyMessages).toHaveCount(100, { timeout: 20_000 });
   await page.getByRole("button", { name: "Load older messages" }).click();
