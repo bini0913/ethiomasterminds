@@ -445,9 +445,19 @@ test("student completes homework submission with a private attachment", async ({
     buffer: Buffer.from("%PDF-1.4\\nCI student attachment fixture\\n%%EOF"),
   });
   await homeworkCard.getByRole("button", { name: "Submit homework" }).click();
-  await expect(page.getByText("Submitted — awaiting teacher")).toBeVisible({ timeout: 30_000 });
+  await expect(homeworkCard.getByRole("button", { name: "Submitted — awaiting teacher", exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Homework submitted to your teacher.", { exact: true })).toBeVisible({ timeout: 10_000 });
 
   const { client: studentClient } = await signIn();
+  await expect.poll(async () => {
+    const { data } = await studentClient
+      .from("school_homework_submissions")
+      .select("id")
+      .eq("homework_id", created.data)
+      .eq("student_membership_id", studentMembershipId)
+      .maybeSingle();
+    return data?.id ?? null;
+  }, { timeout: 15_000 }).not.toBeNull();
   const { data: submission, error: submissionError } = await studentClient
     .from("school_homework_submissions")
     .select("id,homework_id,student_membership_id,response_text,attachment_path,status")
@@ -460,7 +470,7 @@ test("student completes homework submission with a private attachment", async ({
   expect(submission?.attachment_path).toContain(`${schoolId}/${created.data}/${studentMembershipId}/`);
 
   const popupPromise = page.waitForEvent("popup");
-  await page.getByRole("button", { name: /View current attachment/ }).click();
+  await homeworkCard.getByRole("button", { name: "View current attachment", exact: true }).click();
   const attachmentPopup = await popupPromise;
   await expect.poll(() => attachmentPopup.url()).toContain("/storage/v1/object/sign/school-homework-attachments/");
   await attachmentPopup.close();
