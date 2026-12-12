@@ -127,8 +127,13 @@ test("Parent can print a reversed receipt and message an assigned teacher", asyn
 
   await page.getByRole("button", { name: "Messages", exact: true }).click();
   const contact = page.getByLabel("Teacher or School Admin");
-  await expect(contact.locator("option").filter({ hasText: "CI Teacher" })).toHaveCount(1);
-  await contact.selectOption({ label: /CI Teacher/ });
+  const teacherOptions = contact.locator("option").filter({ hasText: "CI Teacher" });
+  await expect(teacherOptions.first()).toBeAttached();
+  // The RPC returns one contact row per assigned subject; the same teacher can
+  // therefore appear more than once. Select a real returned membership value.
+  const teacherMembershipId = await teacherOptions.first().getAttribute("value");
+  expect(teacherMembershipId).toBeTruthy();
+  await contact.selectOption(teacherMembershipId!);
   await page.getByRole("button", { name: "Start conversation" }).click();
   const composer = page.getByPlaceholder("Write a message…");
   await expect(composer).toBeVisible();
