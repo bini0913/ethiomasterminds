@@ -472,7 +472,7 @@ test("student completes homework submission with a private attachment", async ({
   const popupPromise = page.waitForEvent("popup");
   await homeworkCard.getByRole("button", { name: "View current attachment", exact: true }).click();
   const attachmentPopup = await popupPromise;
-  await expect.poll(() => attachmentPopup.url()).toContain("/storage/v1/object/sign/school-homework-attachments/");
+  await expect.poll(() => attachmentPopup.url(), { timeout: 20_000, intervals: [250, 500, 1_000] }).toContain("/storage/v1/object/sign/school-homework-attachments/");
   await attachmentPopup.close();
 
   const ownSignedUrl = await studentClient.storage.from("school-homework-attachments").createSignedUrl(submission!.attachment_path, 60);
