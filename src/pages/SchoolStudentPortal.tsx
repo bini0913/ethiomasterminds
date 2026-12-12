@@ -384,11 +384,24 @@ export default function SchoolStudentPortal() {
     }
   };
   const openHomeworkAttachment = async (path: string) => {
+    // Reserve the popup synchronously in the click handler so browser popup blockers
+    // do not prevent opening the private file after the signed-URL request completes.
     const popup = window.open("about:blank", "_blank");
     if (!popup) return toast.error("Allow pop-ups to view the private attachment.");
-    const { data, error } = await db.storage.from("school-homework-attachments").createSignedUrl(path, 60);
-    if (error || !data?.signedUrl) { popup.close(); return toast.error(error?.message || "Attachment is unavailable."); }
-    popup.location.href = data.signedUrl;
+
+    try {
+      const { data, error } = await db.storage.from("school-homework-attachments").createSignedUrl(path, 60);
+      if (error || !data?.signedUrl) {
+        popup.close();
+        return toast.error(error?.message || "Attachment is unavailable.");
+      }
+      // replace() reliably navigates the reserved blank tab without exposing a public URL.
+      popup.location.replace(data.signedUrl);
+      popup.focus();
+    } catch (error: any) {
+      popup.close();
+      toast.error(error?.message || "Attachment could not be opened. Please retry.");
+    }
   };
 
   const createConversation = async (event: React.FormEvent) => {
