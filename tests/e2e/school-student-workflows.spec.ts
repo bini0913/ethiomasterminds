@@ -588,6 +588,7 @@ test("student sees real published results, attendance and behavior history acros
 
 
 test("student library shows a real school-approved resource and opens its PDF", async ({ page }, testInfo) => {
+  const resourceTitle = `CI Approved Mathematics Resource ${randomUUID()}`;
   const teacherUserId = "00000000-0000-4000-8000-000000000002";
   const pdfPath = `${teacherUserId}/ci-school-resource-${Date.now()}.pdf`;
   const { client: teacherClient } = await signIn("ci-teacher@masterminds.test");
@@ -599,7 +600,7 @@ test("student library shows a real school-approved resource and opens its PDF", 
   expect(uploaded.error).toBeNull();
 
   const created = await teacherClient.from("library_books").insert({
-    title: "CI Approved Mathematics Resource",
+    title: resourceTitle,
     author: "CI Teacher",
     subject: "Mathematics",
     description: "A real isolated school library resource for Student Portal verification.",
@@ -629,7 +630,7 @@ test("student library shows a real school-approved resource and opens its PDF", 
   await page.goto("/school/student", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: /Hello, CI Student/i })).toBeVisible({ timeout: 30_000 });
   await navigate(page, "Textbooks & Library", testInfo.project.name === "mobile-chromium");
-  await expect(page.getByText("CI Approved Mathematics Resource", { exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("heading", { name: resourceTitle, exact: true })).toBeVisible({ timeout: 20_000 });
   const pdfLink = page.getByRole("link", { name: "Open PDF" });
   await expect(pdfLink).toHaveAttribute("href", /\/storage\/v1\/object\/public\/library-files\//);
   // Chromium's headless PDF viewer can hand this fixture to the download
