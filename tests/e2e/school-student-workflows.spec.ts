@@ -469,10 +469,20 @@ test("student completes homework submission with a private attachment", async ({
   expect(submission?.response_text).toBe("My completed homework response.");
   expect(submission?.attachment_path).toContain(`${schoolId}/${created.data}/${studentMembershipId}/`);
 
-  const popupPromise = page.waitForEvent("popup");
+  // A PDF response may be handled by Chromium's built-in viewer or download
+  // pipeline, in which case the popup can remain at about:blank. Assert the
+  // actual signed-object request initiated by the UI instead of viewer URL state.
+  const attachmentPopupPromise = page.waitForEvent("popup");
+  const signedObjectRequestPromise = page.context().waitForEvent("request", (request) =>
+    request.url().includes("/storage/v1/object/sign/school-homework-attachments/"),
+  );
   await homeworkCard.getByRole("button", { name: "View current attachment", exact: true }).click();
-  const attachmentPopup = await popupPromise;
-  await expect.poll(() => attachmentPopup.url(), { timeout: 20_000, intervals: [250, 500, 1_000] }).toContain("/storage/v1/object/sign/school-homework-attachments/");
+  const [attachmentPopup, signedObjectRequest] = await Promise.all([
+    attachmentPopupPromise,
+    signedObjectRequestPromise,
+  ]);
+  expect(signedObjectRequest.url()).toContain("/storage/v1/object/sign/school-homework-attachments/");
+  expect(new URL(signedObjectRequest.url()).searchParams.has("token")).toBe(true);
   await attachmentPopup.close();
 
   const ownSignedUrl = await studentClient.storage.from("school-homework-attachments").createSignedUrl(submission!.attachment_path, 60);
