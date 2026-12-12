@@ -38,6 +38,11 @@ export default function SchoolStudentPortal() {
   const [terms, setTerms] = useState<any[]>([]);
   const [attendanceRecords, setAttendanceRecords] = useState<any[]>([]);
   const [hasMoreAttendance, setHasMoreAttendance] = useState(false);
+  const [hasMoreCollections, setHasMoreCollections] = useState<Record<string, boolean>>({});
+  const [loadingCollections, setLoadingCollections] = useState<Record<string, boolean>>({});
+  const [hasMoreMessages, setHasMoreMessages] = useState(false);
+  const [loadingMoreMessages, setLoadingMoreMessages] = useState(false);
+  const [messageHistoryCount, setMessageHistoryCount] = useState(0);
   const [loadingMoreAttendance, setLoadingMoreAttendance] = useState(false);
   const [attendanceSessions, setAttendanceSessions] = useState<any[]>([]);
   const [behaviorReports, setBehaviorReports] = useState<any[]>([]);
@@ -86,11 +91,12 @@ export default function SchoolStudentPortal() {
   const [homeworkUploading, setHomeworkUploading] = useState<Record<string, boolean>>({});
 
   const loadRequestId = useRef(0);
-  const loadedIdentity = useRef(`${schoolId ?? ""}:${studentId ?? ""}`);
+  const conversationRequestId = useRef(0);
+  const loadedIdentity = useRef(`${schoolId ?? ""}:${studentId ?? ""}:${activeMembership?.section_id ?? ""}`);
 
   const load = useCallback(async () => {
     const requestId = ++loadRequestId.current;
-    const identity = `${schoolId ?? ""}:${studentId ?? ""}`;
+    const identity = `${schoolId ?? ""}:${studentId ?? ""}:${activeMembership?.section_id ?? ""}`;
     if (loadedIdentity.current !== identity) {
       loadedIdentity.current = identity;
       setPage("overview");
@@ -101,6 +107,9 @@ export default function SchoolStudentPortal() {
       setTerms([]);
       setAttendanceRecords([]);
       setHasMoreAttendance(false);
+      setHasMoreCollections({});
+      setLoadingCollections({});
+      setHasMoreMessages(false);
       setAttendanceSessions([]);
       setBehaviorReports([]);
       setHomework([]);
@@ -128,37 +137,48 @@ export default function SchoolStudentPortal() {
     try {
       const [
         profileRes, resultsRes, termsRes, attendanceRes, behaviorRes,
-        homeworkRes, submissionsRes, booksRes, quizzesRes, quizAttemptsRes, announcementsRes, conversationsRes,
+        homeworkRes, booksRes, quizzesRes, quizAttemptsRes, announcementsRes, conversationsRes,
       ] = await Promise.all([
         db.from("profiles").select("id,name,username,grade,age").eq("id", activeMembership?.user_id).maybeSingle(),
-        db.from("school_term_results").select("id,term_id,section_id,grade_label,subject_name,average_score,letter_grade,rank_position,overall_average_score,overall_rank_position,status,published_at").eq("school_id", schoolId).eq("student_membership_id", studentId).eq("status", "published").order("published_at", { ascending: false }),
+        db.from("school_term_results").select("id,term_id,section_id,grade_label,subject_name,average_score,letter_grade,rank_position,overall_average_score,overall_rank_position,status,published_at").eq("school_id", schoolId).eq("student_membership_id", studentId).eq("status", "published").order("published_at", { ascending: false }).order("id", { ascending: false }).range(0, 99),
         db.from("school_terms").select("id,name,term_number").eq("school_id", schoolId).order("term_number"),
         db.from("school_attendance_records").select("id,session_id,attendance_status,note,created_at").eq("school_id", schoolId).eq("student_membership_id", studentId).order("created_at", { ascending: false }).order("id", { ascending: false }).range(0, 99),
-        db.from("school_behavior_reports").select("id,report_type,severity,description,review_note,reviewed_at,created_at,status").eq("school_id", schoolId).eq("student_membership_id", studentId).eq("status", "approved").order("reviewed_at", { ascending: false }),
-        db.from("school_homework_assignments").select("id,title,subject_name,instructions,due_at,status,created_at").eq("school_id", schoolId).eq("section_id", activeMembership?.section_id).eq("status", "approved").order("due_at", { ascending: true }),
-        db.from("school_homework_submissions").select("id,homework_id,response_text,attachment_path,status,grade,feedback,submitted_at").eq("school_id", schoolId).eq("student_membership_id", studentId),
-        db.from("library_books").select("id,title,author,subject,description,pdf_path,school_review_status,status").eq("school_id", schoolId).eq("school_section_id", activeMembership?.section_id).eq("school_review_status", "approved").eq("status", "approved").order("created_at", { ascending: false }),
-        db.from("quizzes").select("id,title,description,subject,difficulty,time_limit,school_review_status,is_approved").eq("school_id", schoolId).eq("school_section_id", activeMembership?.section_id).eq("school_review_status", "approved").eq("is_approved", true).order("created_at", { ascending: false }),
-        db.rpc("school_student_list_quiz_attempts", { p_student_membership_id: studentId }),
+        db.from("school_behavior_reports").select("id,report_type,severity,description,review_note,reviewed_at,created_at,status").eq("school_id", schoolId).eq("student_membership_id", studentId).eq("status", "approved").order("reviewed_at", { ascending: false }).order("id", { ascending: false }).range(0, 99),
+        db.from("school_homework_assignments").select("id,title,subject_name,instructions,due_at,status,created_at").eq("school_id", schoolId).eq("section_id", activeMembership?.section_id).eq("status", "approved").order("due_at", { ascending: true }).order("id", { ascending: true }).range(0, 99),
+        db.from("library_books").select("id,title,author,subject,description,pdf_path,school_review_status,status").eq("school_id", schoolId).eq("school_section_id", activeMembership?.section_id).eq("school_review_status", "approved").eq("status", "approved").order("created_at", { ascending: false }).order("id", { ascending: false }).range(0, 99),
+        db.from("quizzes").select("id,title,description,subject,difficulty,time_limit,school_review_status,is_approved").eq("school_id", schoolId).eq("school_section_id", activeMembership?.section_id).eq("school_review_status", "approved").eq("is_approved", true).order("created_at", { ascending: false }).order("id", { ascending: false }).range(0, 99),
+        db.rpc("school_student_list_quiz_attempts_page", { p_student_membership_id: studentId, p_limit: 100, p_offset: 0 }),
         db.from("school_announcements").select("id,title,body,audience_type,created_at,status").eq("school_id", schoolId).eq("status", "published").order("created_at", { ascending: false }).order("id", { ascending: false }).range(0, 99),
         db.from("school_conversations").select("id,conversation_type,section_id,student_membership_id,subject_name,last_message_at").eq("school_id", schoolId).order("last_message_at", { ascending: false }).order("id", { ascending: false }).range(0, 99),
       ]);
       if (requestId !== loadRequestId.current) return;
 
-      const error = [profileRes, resultsRes, termsRes, attendanceRes, behaviorRes, homeworkRes, submissionsRes, booksRes, quizzesRes, quizAttemptsRes, announcementsRes, conversationsRes].find((result) => result.error)?.error;
+      const error = [profileRes, resultsRes, termsRes, attendanceRes, behaviorRes, homeworkRes, booksRes, quizzesRes, quizAttemptsRes, announcementsRes, conversationsRes].find((result) => result.error)?.error;
       if (error) throw error;
+      const homeworkIds = (homeworkRes.data ?? []).map((item: any) => item.id);
+      const submissionsRes = homeworkIds.length
+        ? await db.from("school_homework_submissions").select("id,homework_id,response_text,attachment_path,status,grade,feedback,submitted_at").eq("school_id", schoolId).eq("student_membership_id", studentId).in("homework_id", homeworkIds)
+        : { data: [], error: null };
+      if (requestId !== loadRequestId.current) return;
+      if (submissionsRes.error) throw submissionsRes.error;
 
       setProfile(profileRes.data);
       setResults(resultsRes.data ?? []);
+      setHasMoreCollections((current) => ({ ...current, results: (resultsRes.data ?? []).length === 100 }));
       setTerms(termsRes.data ?? []);
       setAttendanceRecords(attendanceRes.data ?? []);
       setHasMoreAttendance((attendanceRes.data ?? []).length === 100);
       setBehaviorReports(behaviorRes.data ?? []);
+      setHasMoreCollections((current) => ({ ...current, behavior: (behaviorRes.data ?? []).length === 100 }));
       setHomework(homeworkRes.data ?? []);
+      setHasMoreCollections((current) => ({ ...current, homework: (homeworkRes.data ?? []).length === 100 }));
       setSubmissions(submissionsRes.data ?? []);
       setBooks(booksRes.data ?? []);
+      setHasMoreCollections((current) => ({ ...current, books: (booksRes.data ?? []).length === 100 }));
       setQuizzes(quizzesRes.data ?? []);
+      setHasMoreCollections((current) => ({ ...current, quizzes: (quizzesRes.data ?? []).length === 100 }));
       setQuizAttempts(quizAttemptsRes.data ?? []);
+      setHasMoreCollections((current) => ({ ...current, quizAttempts: (quizAttemptsRes.data ?? []).length === 100 }));
       setAnnouncements(announcementsRes.data ?? []);
       setHasMoreAnnouncements((announcementsRes.data ?? []).length === 100);
       setConversations(conversationsRes.data ?? []);
@@ -189,8 +209,70 @@ export default function SchoolStudentPortal() {
 
   useEffect(() => { void load(); }, [load]);
 
+  const loadMoreCollection = async (key: string) => {
+    if (!schoolId || !studentId || loadingCollections[key] || !hasMoreCollections[key]) return;
+    const identity = `${schoolId}:${studentId}:${activeMembership?.section_id ?? ""}`;
+    setLoadingCollections((current) => ({ ...current, [key]: true }));
+    try {
+      const lengths: Record<string, number> = {
+        results: results.length, behavior: behaviorReports.length, homework: homework.length,
+        books: books.length, quizzes: quizzes.length, quizAttempts: quizAttempts.length,
+      };
+      const offset = lengths[key] ?? 0;
+      let query: any;
+      switch (key) {
+        case "results":
+          query = db.from("school_term_results").select("id,term_id,section_id,grade_label,subject_name,average_score,letter_grade,rank_position,overall_average_score,overall_rank_position,status,published_at").eq("school_id", schoolId).eq("student_membership_id", studentId).eq("status", "published").order("published_at", { ascending: false }).order("id", { ascending: false }).range(offset, offset + 99);
+          break;
+        case "behavior":
+          query = db.from("school_behavior_reports").select("id,report_type,severity,description,review_note,reviewed_at,created_at,status").eq("school_id", schoolId).eq("student_membership_id", studentId).eq("status", "approved").order("reviewed_at", { ascending: false }).order("id", { ascending: false }).range(offset, offset + 99);
+          break;
+        case "homework":
+          query = db.from("school_homework_assignments").select("id,title,subject_name,instructions,due_at,status,created_at").eq("school_id", schoolId).eq("section_id", activeMembership?.section_id).eq("status", "approved").order("due_at", { ascending: true }).order("id", { ascending: true }).range(offset, offset + 99);
+          break;
+        case "books":
+          query = db.from("library_books").select("id,title,author,subject,description,pdf_path,school_review_status,status").eq("school_id", schoolId).eq("school_section_id", activeMembership?.section_id).eq("school_review_status", "approved").eq("status", "approved").order("created_at", { ascending: false }).order("id", { ascending: false }).range(offset, offset + 99);
+          break;
+        case "quizzes":
+          query = db.from("quizzes").select("id,title,description,subject,difficulty,time_limit,school_review_status,is_approved").eq("school_id", schoolId).eq("school_section_id", activeMembership?.section_id).eq("school_review_status", "approved").eq("is_approved", true).order("created_at", { ascending: false }).order("id", { ascending: false }).range(offset, offset + 99);
+          break;
+        case "quizAttempts":
+          query = db.rpc("school_student_list_quiz_attempts_page", { p_student_membership_id: studentId, p_limit: 100, p_offset: offset });
+          break;
+        default:
+          return;
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      if (loadedIdentity.current !== identity) return;
+      const rows = data ?? [];
+      const append = (current: any[]) => [...current, ...rows.filter((row: any) => !current.some((item) => (item.id ?? item.attempt_id) === (row.id ?? row.attempt_id)))];
+      if (key === "homework" && rows.length) {
+        const { data: submissionRows, error: submissionError } = await db.from("school_homework_submissions")
+          .select("id,homework_id,response_text,attachment_path,status,grade,feedback,submitted_at")
+          .eq("school_id", schoolId).eq("student_membership_id", studentId)
+          .in("homework_id", rows.map((row: any) => row.id));
+        if (submissionError) throw submissionError;
+        if (loadedIdentity.current !== identity) return;
+        setSubmissions((current) => [...current, ...(submissionRows ?? []).filter((row: any) => !current.some((item) => item.id === row.id))]);
+      }
+      if (key === "results") setResults((current) => append(current));
+      else if (key === "behavior") setBehaviorReports((current) => append(current));
+      else if (key === "homework") setHomework((current) => append(current));
+      else if (key === "books") setBooks((current) => append(current));
+      else if (key === "quizzes") setQuizzes((current) => append(current));
+      else if (key === "quizAttempts") setQuizAttempts((current) => append(current));
+      setHasMoreCollections((current) => ({ ...current, [key]: rows.length === 100 }));
+    } catch (error: any) {
+      toast.error(error?.message || "More records could not be loaded.");
+    } finally {
+      setLoadingCollections((current) => ({ ...current, [key]: false }));
+    }
+  };
+
   const loadMoreAttendance = async () => {
     if (!schoolId || !studentId || loadingMoreAttendance || !hasMoreAttendance) return;
+    const identity = `${schoolId}:${studentId}:${activeMembership?.section_id ?? ""}`;
     setLoadingMoreAttendance(true);
     try {
       const start = attendanceRecords.length;
@@ -200,6 +282,7 @@ export default function SchoolStudentPortal() {
         .order("created_at", { ascending: false }).order("id", { ascending: false })
         .range(start, start + 99);
       if (error) throw error;
+      if (loadedIdentity.current !== identity) return;
       const rows = data ?? [];
       setAttendanceRecords((current) => [...current, ...rows.filter((row) => !current.some((item) => item.id === row.id))]);
       setHasMoreAttendance(rows.length === 100);
@@ -208,6 +291,7 @@ export default function SchoolStudentPortal() {
         const { data: sessions, error: sessionError } = await db.from("school_attendance_sessions")
           .select("id,attendance_date,section_id,status").eq("school_id", schoolId).in("id", sessionIds);
         if (sessionError) throw sessionError;
+        if (loadedIdentity.current !== identity) return;
         setAttendanceSessions((current) => [...current, ...(sessions ?? []).filter((row) => !current.some((item) => item.id === row.id))]);
       }
     } catch (error: any) { toast.error(error?.message || "More attendance records could not be loaded."); }
@@ -216,6 +300,7 @@ export default function SchoolStudentPortal() {
 
   const loadMoreAnnouncements = async () => {
     if (!schoolId || loadingMoreAnnouncements || !hasMoreAnnouncements) return;
+    const identity = `${schoolId}:${studentId}:${activeMembership?.section_id ?? ""}`;
     setLoadingMoreAnnouncements(true);
     try {
       const start = announcements.length;
@@ -223,6 +308,7 @@ export default function SchoolStudentPortal() {
         .select("id,title,body,audience_type,created_at,status").eq("school_id", schoolId).eq("status", "published")
         .order("created_at", { ascending: false }).order("id", { ascending: false }).range(start, start + 99);
       if (error) throw error;
+      if (loadedIdentity.current !== identity) return;
       const rows = data ?? [];
       setAnnouncements((current) => [...current, ...rows.filter((row) => !current.some((item) => item.id === row.id))]);
       setHasMoreAnnouncements(rows.length === 100);
@@ -232,6 +318,7 @@ export default function SchoolStudentPortal() {
 
   const loadMoreConversations = async () => {
     if (!schoolId || loadingMoreConversations || !hasMoreConversations) return;
+    const identity = `${schoolId}:${studentId}:${activeMembership?.section_id ?? ""}`;
     setLoadingMoreConversations(true);
     try {
       const start = conversations.length;
@@ -240,6 +327,7 @@ export default function SchoolStudentPortal() {
         .eq("school_id", schoolId).order("last_message_at", { ascending: false }).order("id", { ascending: false })
         .range(start, start + 99);
       if (error) throw error;
+      if (loadedIdentity.current !== identity) return;
       const rows = data ?? [];
       setConversations((current) => [...current, ...rows.filter((row) => !current.some((item) => item.id === row.id))]);
       setHasMoreConversations(rows.length === 100);
@@ -322,14 +410,17 @@ export default function SchoolStudentPortal() {
   };
 
   useEffect(() => {
-    if (!selectedConversationId || !schoolId) { setMessages([]); return; }
+    conversationRequestId.current += 1;
+    if (!selectedConversationId || !schoolId) { setMessages([]); setHasMoreMessages(false); setMessageHistoryCount(0); return; }
     setMessages([]);
+    setHasMoreMessages(false);
+    setMessageHistoryCount(0);
     let cancelled = false;
     const fetchMessages = async () => {
-      const { data, error } = await db.from("school_messages").select("id,body,sender_membership_id,created_at").eq("school_id", schoolId).eq("conversation_id", selectedConversationId).order("created_at", { ascending: true });
+      const { data, error } = await db.from("school_messages").select("id,body,sender_membership_id,created_at").eq("school_id", schoolId).eq("conversation_id", selectedConversationId).order("created_at", { ascending: false }).order("id", { ascending: false }).range(0, 99);
       if (!cancelled) {
         if (error) toast.error(error.message);
-        else setMessages(data ?? []);
+        else { setMessages([...(data ?? [])].reverse()); setHasMoreMessages((data ?? []).length === 100); setMessageHistoryCount((data ?? []).length); }
       }
     };
     void fetchMessages();
@@ -363,17 +454,51 @@ export default function SchoolStudentPortal() {
     return () => { void supabase.removeChannel(channel); };
   }, [selectedConversationId, schoolId]);
 
+  const loadMoreMessages = async () => {
+    if (!selectedConversationId || !schoolId || loadingMoreMessages || !hasMoreMessages) return;
+    setLoadingMoreMessages(true);
+    const requestId = conversationRequestId.current;
+    const conversationId = selectedConversationId;
+    try {
+      const offset = messageHistoryCount;
+      const { data, error } = await db.from("school_messages")
+        .select("id,body,sender_membership_id,created_at")
+        .eq("school_id", schoolId).eq("conversation_id", selectedConversationId)
+        .order("created_at", { ascending: false }).order("id", { ascending: false })
+        .range(offset, offset + 99);
+      if (error) throw error;
+      if (requestId !== conversationRequestId.current || conversationId !== selectedConversationId) return;
+      const older = [...(data ?? [])].reverse();
+      setMessages((current) => [...older.filter((row) => !current.some((item) => item.id === row.id)), ...current]);
+      setHasMoreMessages((data ?? []).length === 100);
+      setMessageHistoryCount((current) => current + (data ?? []).length);
+    } catch (error: any) {
+      toast.error(error?.message || "Older messages could not be loaded.");
+    } finally {
+      setLoadingMoreMessages(false);
+    }
+  };
+
   const sendMessage = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!selectedConversationId || !messageDraft.trim()) return;
-    const { error } = await db.from("school_messages").insert({
-      school_id: schoolId, conversation_id: selectedConversationId,
-      sender_membership_id: studentId, body: messageDraft.trim(),
-    });
+    const conversationId = selectedConversationId;
+    const requestId = conversationRequestId.current;
+    const body = messageDraft.trim();
+    if (!conversationId || !body) return;
+    const { data, error } = await db.from("school_messages").insert({
+      school_id: schoolId, conversation_id: conversationId,
+      sender_membership_id: studentId, body,
+    }).select("id,body,sender_membership_id,created_at").single();
     if (error) return toast.error(error.message);
+    if (requestId !== conversationRequestId.current || conversationId !== selectedConversationId) return;
     setMessageDraft("");
-    const { data } = await db.from("school_messages").select("id,body,sender_membership_id,created_at").eq("school_id", schoolId).eq("conversation_id", selectedConversationId).order("created_at", { ascending: true });
-    setMessages(data ?? []);
+    if (data) {
+      setMessages((current) => current.some((message) => message.id === data.id)
+        ? current
+        : [...current, data].sort((left, right) =>
+            new Date(left.created_at).getTime() - new Date(right.created_at).getTime()
+          ));
+    }
   };
 
   const renderOverview = () => (
@@ -419,7 +544,7 @@ export default function SchoolStudentPortal() {
               </div>
             </SchoolPanel>)}
           </div>
-          <SchoolPanel title="Published subject report card"><div className="overflow-x-auto"><table className="w-full min-w-[600px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Term</th><th className="pb-2">Subject</th><th className="pb-2">Subject average</th><th className="pb-2">Letter grade</th><th className="pb-2">Subject rank</th></tr></thead><tbody className="divide-y divide-slate-100">{results.map((result) => <tr key={result.id}><td className="py-3 text-slate-600">{termName(result.term_id)}</td><td className="py-3 font-medium text-slate-800">{result.subject_name}</td><td className="py-3 tabular-nums text-slate-700">{result.average_score === null ? "—" : Number(result.average_score).toFixed(2) + "%"}</td><td className="py-3 text-slate-600">{result.letter_grade || "—"}</td><td className="py-3 tabular-nums text-slate-600">{result.rank_position ? `#${result.rank_position}` : "—"}</td></tr>)}</tbody></table></div></SchoolPanel>
+          <SchoolPanel title="Published subject report card"><div className="overflow-x-auto"><table className="w-full min-w-[600px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="pb-2">Term</th><th className="pb-2">Subject</th><th className="pb-2">Subject average</th><th className="pb-2">Letter grade</th><th className="pb-2">Subject rank</th></tr></thead><tbody className="divide-y divide-slate-100">{results.map((result) => <tr key={result.id}><td className="py-3 text-slate-600">{termName(result.term_id)}</td><td className="py-3 font-medium text-slate-800">{result.subject_name}</td><td className="py-3 tabular-nums text-slate-700">{result.average_score === null ? "—" : Number(result.average_score).toFixed(2) + "%"}</td><td className="py-3 text-slate-600">{result.letter_grade || "—"}</td><td className="py-3 tabular-nums text-slate-600">{result.rank_position ? `#${result.rank_position}` : "—"}</td></tr>)}</tbody></table></div>{hasMoreCollections.results && <div className="mt-4 flex justify-center"><SchoolSecondaryButton onClick={() => void loadMoreCollection("results")} disabled={loadingCollections.results}>{loadingCollections.results ? "Loading…" : "Load more results"}</SchoolSecondaryButton></div>}</SchoolPanel>
         </> : <SchoolEmptyState title="No results published yet" description="Your official averages and ranks will appear after your Division Director publishes the term results." />}
       </div>
     );
@@ -428,7 +553,85 @@ export default function SchoolStudentPortal() {
   const renderHomework = () => (
     <div className="space-y-5">
       <SchoolPageHeading title="Homework & assignments" description="Read approved assignments and submit your work to the teacher." />
-      {homework.length ? <div className="space-y-3">{homework.map((item) => { const submission = submissions.find((row) => row.homework_id === item.id); return <SchoolPanel key={item.id} title={item.title} description={`${item.subject_name} · Due ${item.due_at ? new Date(item.due_at).toLocaleString() : "No due date"}`}><p className="whitespace-pre-wrap text-sm text-slate-700">{item.instructions}</p><div className="mt-3"><SchoolStatus value={submission?.status || "not_submitted"} /></div><SchoolField label="Your response"><textarea className={schoolTextareaClass} rows={4} disabled={submission?.status === "submitted" || submission?.status === "graded"} value={homeworkDrafts[item.id] ?? submission?.response_text ?? ""} onChange={(event) => setHomeworkDrafts((current) => ({ ...current, [item.id]: event.target.value }))} placeholder="Write your homework response…" /></SchoolField><SchoolField label="Attachment (optional, max 10 MB)"><input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.txt,.doc,.docx" disabled={submission?.status === "submitted" || submission?.status === "graded"} className={schoolInputClass + " py-2"} onChange={(event) => setHomeworkFiles((current) => ({ ...current, [item.id]: event.target.files?.[0] ?? null }))} />{homeworkFiles[item.id] && <p className="mt-1 text-xs text-slate-500">Selected: {homeworkFiles[item.id]?.name}</p>}{submission?.attachment_path && !homeworkFiles[item.id] && <button type="button" onClick={() => void openHomeworkAttachment(submission.attachment_path)} className="mt-2 inline-flex items-center text-xs font-semibold text-blue-700 hover:underline"><FileText className="mr-1 h-3.5 w-3.5" />View current attachment</button>}</SchoolField><div className="mt-3 flex flex-wrap items-center justify-between gap-2">{submission?.feedback && <p className="text-xs text-slate-600">Teacher feedback: {submission.feedback}</p>}{submission?.grade !== null && submission?.grade !== undefined && <p className="text-xs font-semibold text-slate-700">Grade: {submission.grade}</p>}<SchoolPrimaryButton onClick={() => void submitHomework(item)} disabled={submission?.status === "graded" || submission?.status === "submitted" || homeworkUploading[item.id]}>{homeworkUploading[item.id] ? "Uploading & submitting…" : submission?.status === "graded" ? "Already graded" : submission?.status === "submitted" ? "Submitted — awaiting teacher" : "Submit homework"}</SchoolPrimaryButton></div></SchoolPanel>; })}</div> : <SchoolEmptyState title="No homework assigned" description="Approved homework from your teachers will appear here." />}
+      {homework.length ? (
+        <>
+          <div className="space-y-3">
+            {homework.map((item) => {
+              const submission = submissions.find((row) => row.homework_id === item.id);
+              return (
+                <SchoolPanel
+                  key={item.id}
+                  title={item.title}
+                  description={`${item.subject_name} · Due ${item.due_at ? new Date(item.due_at).toLocaleString() : "No due date"}`}
+                >
+                  <p className="whitespace-pre-wrap text-sm text-slate-700">{item.instructions}</p>
+                  <div className="mt-3"><SchoolStatus value={submission?.status || "not_submitted"} /></div>
+                  <SchoolField label="Your response">
+                    <textarea
+                      className={schoolTextareaClass}
+                      rows={4}
+                      disabled={submission?.status === "submitted" || submission?.status === "graded"}
+                      value={homeworkDrafts[item.id] ?? submission?.response_text ?? ""}
+                      onChange={(event) => setHomeworkDrafts((current) => ({ ...current, [item.id]: event.target.value }))}
+                      placeholder="Write your homework response…"
+                    />
+                  </SchoolField>
+                  <SchoolField label="Attachment (optional, max 10 MB)">
+                    <input
+                      type="file"
+                      accept=".pdf,.jpg,.jpeg,.png,.webp,.txt,.doc,.docx"
+                      disabled={submission?.status === "submitted" || submission?.status === "graded"}
+                      className={schoolInputClass + " py-2"}
+                      onChange={(event) => setHomeworkFiles((current) => ({ ...current, [item.id]: event.target.files?.[0] ?? null }))}
+                    />
+                    {homeworkFiles[item.id] && <p className="mt-1 text-xs text-slate-500">Selected: {homeworkFiles[item.id]?.name}</p>}
+                    {submission?.attachment_path && !homeworkFiles[item.id] && (
+                      <button
+                        type="button"
+                        onClick={() => void openHomeworkAttachment(submission.attachment_path)}
+                        className="mt-2 inline-flex items-center text-xs font-semibold text-blue-700 hover:underline"
+                      >
+                        <FileText className="mr-1 h-3.5 w-3.5" />
+                        View current attachment
+                      </button>
+                    )}
+                  </SchoolField>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                    {submission?.feedback && <p className="text-xs text-slate-600">Teacher feedback: {submission.feedback}</p>}
+                    {submission?.grade !== null && submission?.grade !== undefined && (
+                      <p className="text-xs font-semibold text-slate-700">Grade: {submission.grade}</p>
+                    )}
+                    <SchoolPrimaryButton
+                      onClick={() => void submitHomework(item)}
+                      disabled={submission?.status === "graded" || submission?.status === "submitted" || homeworkUploading[item.id]}
+                    >
+                      {homeworkUploading[item.id]
+                        ? "Uploading & submitting…"
+                        : submission?.status === "graded"
+                          ? "Already graded"
+                          : submission?.status === "submitted"
+                            ? "Submitted — awaiting teacher"
+                            : "Submit homework"}
+                    </SchoolPrimaryButton>
+                  </div>
+                </SchoolPanel>
+              );
+            })}
+          </div>
+          {hasMoreCollections.homework && (
+            <div className="flex justify-center">
+              <SchoolSecondaryButton
+                onClick={() => void loadMoreCollection("homework")}
+                disabled={loadingCollections.homework}
+              >
+                {loadingCollections.homework ? "Loading…" : "Load more homework"}
+              </SchoolSecondaryButton>
+            </div>
+          )}
+        </>
+      ) : (
+        <SchoolEmptyState title="No homework assigned" description="Approved homework from your teachers will appear here." />
+      )}
     </div>
   );
 
@@ -456,6 +659,7 @@ export default function SchoolStudentPortal() {
               </div>
             ))}
           </div>
+          {hasMoreCollections.behavior && <div className="mt-4 flex justify-center"><SchoolSecondaryButton onClick={() => void loadMoreCollection("behavior")} disabled={loadingCollections.behavior}>{loadingCollections.behavior ? "Loading…" : "Load more reports"}</SchoolSecondaryButton></div>}
         </SchoolPanel>
       ) : (
         <SchoolEmptyState title="No approved behavior reports" description="Reviewed reports will appear here." />
@@ -466,7 +670,45 @@ export default function SchoolStudentPortal() {
   const renderLibrary = () => (
     <div className="space-y-5">
       <SchoolPageHeading title="Textbooks & digital library" description="School-approved textbooks, notes, and learning resources for your section." />
-      {books.length ? <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{books.map((book) => <SchoolPanel key={book.id} title={book.title} description={`${book.subject} · ${book.author || "School resource"}`}><p className="line-clamp-3 text-sm text-slate-600">{book.description}</p>{bookUrls[String(book.id)] ? <a href={bookUrls[String(book.id)]} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center text-sm font-semibold text-blue-700 hover:underline"><FileText className="mr-2 h-4 w-4" />Open PDF</a> : <p className="mt-3 text-sm text-slate-500">PDF unavailable. Please retry later.</p>}</SchoolPanel>)}</div> : <SchoolEmptyState title="No approved resources yet" description="Your teacher's approved textbooks and notes will appear here." />}
+      {books.length ? (
+        <>
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {books.map((book) => (
+              <SchoolPanel
+                key={book.id}
+                title={book.title}
+                description={`${book.subject} · ${book.author || "School resource"}`}
+              >
+                <p className="line-clamp-3 text-sm text-slate-600">{book.description}</p>
+                {bookUrls[String(book.id)] ? (
+                  <a
+                    href={bookUrls[String(book.id)]}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-3 inline-flex items-center text-sm font-semibold text-blue-700 hover:underline"
+                  >
+                    <FileText className="mr-2 h-4 w-4" />Open PDF
+                  </a>
+                ) : (
+                  <p className="mt-3 text-sm text-slate-500">PDF unavailable. Please retry later.</p>
+                )}
+              </SchoolPanel>
+            ))}
+          </div>
+          {hasMoreCollections.books && (
+            <div className="flex justify-center">
+              <SchoolSecondaryButton
+                onClick={() => void loadMoreCollection("books")}
+                disabled={loadingCollections.books}
+              >
+                {loadingCollections.books ? "Loading…" : "Load more resources"}
+              </SchoolSecondaryButton>
+            </div>
+          )}
+        </>
+      ) : (
+        <SchoolEmptyState title="No approved resources yet" description="Your teacher's approved textbooks and notes will appear here." />
+      )}
     </div>
   );
 
@@ -506,11 +748,12 @@ export default function SchoolStudentPortal() {
       setLastQuizResult(data);
       setActiveQuizAttempt(null);
       setQuizAnswers({});
-      const { data: history, error: historyError } = await db.rpc("school_student_list_quiz_attempts", { p_student_membership_id: studentId });
+      const { data: history, error: historyError } = await db.rpc("school_student_list_quiz_attempts_page", { p_student_membership_id: studentId, p_limit: 100, p_offset: 0 });
       if (historyError) {
         toast.error("Your quiz was submitted, but previous results could not be refreshed.");
       } else {
         setQuizAttempts(history ?? []);
+        setHasMoreCollections((current) => ({ ...current, quizAttempts: (history ?? []).length === 100 }));
       }
       toast.success("Quiz submitted and graded securely.");
     } catch (error: any) {
@@ -542,24 +785,133 @@ export default function SchoolStudentPortal() {
 
   const renderQuizzes = () => (
     <div className="space-y-5">
-      <SchoolPageHeading title="School quizzes" description="Complete quizzes approved by academic leadership. Your answers are graded securely by the school system." />
-      {activeQuizAttempt ? <SchoolPanel title={activeQuizAttempt.quiz_title || "School quiz"} description={`Started ${new Date(activeQuizAttempt.started_at).toLocaleString()} · Submit by ${new Date(activeQuizAttempt.expires_at).toLocaleTimeString()}`}>
-        <div className="space-y-5">
-          {activeQuizAttempt.questions.map((question: any, index: number) => <div key={question.id} className="rounded-lg border border-slate-200 p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Question {index + 1} of {activeQuizAttempt.questions.length}</p>
-            <p className="mt-2 font-medium text-slate-900">{question.question_text}</p>
-            <div className="mt-3 grid gap-2 sm:grid-cols-2">{(Array.isArray(question.options) ? question.options : []).map((option: string, optionIndex: number) => <label key={optionIndex} className="flex cursor-pointer items-center gap-2 rounded-md border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50">
-              <input type="radio" name={`school-quiz-${question.id}`} value={option} checked={quizAnswers[String(question.id)] === option} onChange={() => setQuizAnswers((current) => ({ ...current, [String(question.id)]: option }))} />
-              <span>{option}</span>
-            </label>)}</div>
-          </div>)}
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"><p className="text-xs font-semibold text-slate-600">Time remaining: {Math.floor(quizRemainingSeconds / 60)}:{String(quizRemainingSeconds % 60).padStart(2, "0")}</p><p className="text-xs text-slate-500">Unanswered questions will be marked incorrect. The server enforces the quiz deadline.</p><SchoolPrimaryButton type="button" onClick={() => void submitSchoolQuiz()} disabled={quizSubmitting}>{quizSubmitting ? "Submitting…" : "Submit quiz"}</SchoolPrimaryButton></div>
-        </div>
-      </SchoolPanel> : <>
-        {lastQuizResult && <SchoolPanel title="Quiz result" description="Your submission has been graded by the school system."><div className="grid gap-3 sm:grid-cols-3"><SchoolMetric label="Score" value={`${lastQuizResult.percentage}%`} icon={GraduationCap} /><SchoolMetric label="Correct answers" value={`${lastQuizResult.correct_answers} / ${lastQuizResult.total_questions}`} icon={ClipboardList} /><SchoolMetric label="Points" value={`${lastQuizResult.score_points} / ${lastQuizResult.total_points}`} icon={BookOpen} /></div></SchoolPanel>}
-        {quizzes.length ? <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{quizzes.map((quiz) => <SchoolPanel key={quiz.id} title={quiz.title} description={`${quiz.subject} · ${quiz.difficulty}`}><p className="text-sm text-slate-600">{quiz.description}</p><p className="mt-2 text-xs text-slate-500">{quiz.time_limit} minute time limit</p><div className="mt-3 flex items-center justify-between"><SchoolStatus value="approved" /><SchoolPrimaryButton type="button" onClick={() => void startSchoolQuiz(quiz)} disabled={quizStartingId !== null}>{quizStartingId === quiz.id ? "Opening…" : "Start quiz"}</SchoolPrimaryButton></div></SchoolPanel>)}</div> : <SchoolEmptyState title="No approved quizzes" description="Your teachers' quizzes will appear after academic leadership approval." />}
-        <SchoolPanel title="Previous quiz results">{quizAttempts.length ? <div className="divide-y divide-slate-100">{quizAttempts.map((attempt: any) => <div key={attempt.attempt_id} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between"><div><p className="font-medium text-slate-800">{attempt.quiz_title}</p><p className="text-xs text-slate-500">{attempt.subject} · {new Date(attempt.submitted_at).toLocaleString()}</p></div><div className="text-sm font-semibold text-slate-800">{attempt.percentage}% · {attempt.correct_answers}/{attempt.total_questions} correct</div></div>)}</div> : <p className="text-sm text-slate-500">Your completed school quiz results will appear here.</p>}</SchoolPanel>
-      </>}
+      <SchoolPageHeading
+        title="School quizzes"
+        description="Complete quizzes approved by academic leadership. Your answers are graded securely by the school system."
+      />
+      {activeQuizAttempt ? (
+        <SchoolPanel
+          title={activeQuizAttempt.quiz_title || "School quiz"}
+          description={`Started ${new Date(activeQuizAttempt.started_at).toLocaleString()} · Submit by ${new Date(activeQuizAttempt.expires_at).toLocaleTimeString()}`}
+        >
+          <div className="space-y-5">
+            {activeQuizAttempt.questions.map((question: any, index: number) => (
+              <div key={question.id} className="rounded-lg border border-slate-200 p-4">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Question {index + 1} of {activeQuizAttempt.questions.length}
+                </p>
+                <p className="mt-2 font-medium text-slate-900">{question.question_text}</p>
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  {(Array.isArray(question.options) ? question.options : []).map((option: string, optionIndex: number) => (
+                    <label key={optionIndex} className="flex cursor-pointer items-center gap-2 rounded-md border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50">
+                      <input
+                        type="radio"
+                        name={`school-quiz-${question.id}`}
+                        value={option}
+                        checked={quizAnswers[String(question.id)] === option}
+                        onChange={() => setQuizAnswers((current) => ({ ...current, [String(question.id)]: option }))}
+                      />
+                      <span>{option}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            ))}
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-xs font-semibold text-slate-600">
+                Time remaining: {Math.floor(quizRemainingSeconds / 60)}:{String(quizRemainingSeconds % 60).padStart(2, "0")}
+              </p>
+              <p className="text-xs text-slate-500">
+                Unanswered questions will be marked incorrect. The server enforces the quiz deadline.
+              </p>
+              <SchoolPrimaryButton type="button" onClick={() => void submitSchoolQuiz()} disabled={quizSubmitting}>
+                {quizSubmitting ? "Submitting…" : "Submit quiz"}
+              </SchoolPrimaryButton>
+            </div>
+          </div>
+        </SchoolPanel>
+      ) : (
+        <>
+          {lastQuizResult && (
+            <SchoolPanel title="Quiz result" description="Your submission has been graded by the school system.">
+              <div className="grid gap-3 sm:grid-cols-3">
+                <SchoolMetric label="Score" value={`${lastQuizResult.percentage}%`} icon={GraduationCap} />
+                <SchoolMetric label="Correct answers" value={`${lastQuizResult.correct_answers} / ${lastQuizResult.total_questions}`} icon={ClipboardList} />
+                <SchoolMetric label="Points" value={`${lastQuizResult.score_points} / ${lastQuizResult.total_points}`} icon={BookOpen} />
+              </div>
+            </SchoolPanel>
+          )}
+          {quizzes.length ? (
+            <>
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {quizzes.map((quiz) => (
+                  <SchoolPanel
+                    key={quiz.id}
+                    title={quiz.title}
+                    description={`${quiz.subject} · ${quiz.difficulty}`}
+                  >
+                    <p className="text-sm text-slate-600">{quiz.description}</p>
+                    <p className="mt-2 text-xs text-slate-500">{quiz.time_limit} minute time limit</p>
+                    <div className="mt-3 flex items-center justify-between">
+                      <SchoolStatus value="approved" />
+                      <SchoolPrimaryButton
+                        type="button"
+                        onClick={() => void startSchoolQuiz(quiz)}
+                        disabled={quizStartingId !== null}
+                      >
+                        {quizStartingId === quiz.id ? "Opening…" : "Start quiz"}
+                      </SchoolPrimaryButton>
+                    </div>
+                  </SchoolPanel>
+                ))}
+              </div>
+              {hasMoreCollections.quizzes && (
+                <div className="flex justify-center">
+                  <SchoolSecondaryButton
+                    onClick={() => void loadMoreCollection("quizzes")}
+                    disabled={loadingCollections.quizzes}
+                  >
+                    {loadingCollections.quizzes ? "Loading…" : "Load more quizzes"}
+                  </SchoolSecondaryButton>
+                </div>
+              )}
+            </>
+          ) : (
+            <SchoolEmptyState title="No approved quizzes" description="Your teachers' quizzes will appear after academic leadership approval." />
+          )}
+          <SchoolPanel title="Previous quiz results">
+            {quizAttempts.length ? (
+              <div className="divide-y divide-slate-100">
+                {quizAttempts.map((attempt: any) => (
+                  <div key={attempt.attempt_id} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <p className="font-medium text-slate-800">{attempt.quiz_title}</p>
+                      <p className="text-xs text-slate-500">
+                        {attempt.subject} · {new Date(attempt.submitted_at).toLocaleString()}
+                      </p>
+                    </div>
+                    <div className="text-sm font-semibold text-slate-800">
+                      {attempt.percentage}% · {attempt.correct_answers}/{attempt.total_questions} correct
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-slate-500">Your completed school quiz results will appear here.</p>
+            )}
+            {hasMoreCollections.quizAttempts && (
+              <div className="mt-3 flex justify-center">
+                <SchoolSecondaryButton
+                  onClick={() => void loadMoreCollection("quizAttempts")}
+                  disabled={loadingCollections.quizAttempts}
+                >
+                  {loadingCollections.quizAttempts ? "Loading…" : "Load more quiz history"}
+                </SchoolSecondaryButton>
+              </div>
+            )}
+          </SchoolPanel>
+        </>
+      )}
     </div>
   );
 
@@ -581,7 +933,7 @@ export default function SchoolStudentPortal() {
       </SchoolPanel>
       <div className="grid gap-4 xl:grid-cols-[minmax(240px,0.7fr)_minmax(0,1.3fr)]">
         <SchoolPanel title="Conversations">{conversations.length ? <div className="space-y-1">{conversations.map((conversation) => <button key={conversation.id} onClick={() => setSelectedConversationId(conversation.id)} className={["w-full rounded-md border px-3 py-2.5 text-left", selectedConversationId === conversation.id ? "border-blue-200 bg-blue-50" : "border-transparent hover:bg-slate-50"].join(" ")}><p className="text-sm font-medium text-slate-800">{conversation.conversation_type === "class" ? "Class conversation" : "Direct conversation"}</p><p className="mt-1 text-xs text-slate-500">{conversation.subject_name || "School message"}</p></button>)}</div> : <SchoolEmptyState title="No conversations" description="Start a conversation with an assigned teacher." />}{hasMoreConversations && <div className="mt-3 flex justify-center"><SchoolSecondaryButton onClick={() => void loadMoreConversations()} disabled={loadingMoreConversations}>{loadingMoreConversations ? "Loading…" : "Load more conversations"}</SchoolSecondaryButton></div>}</SchoolPanel>
-        <SchoolPanel title="Messages">{selectedConversationId ? <><div className="max-h-[420px] space-y-3 overflow-y-auto">{messages.map((message) => <div key={message.id} className={["max-w-[85%] rounded-lg px-3 py-2 text-sm", message.sender_membership_id === studentId ? "ml-auto bg-blue-600 text-white" : "bg-slate-100 text-slate-800"].join(" ")}><p>{message.body}</p><p className="mt-1 text-[10px] opacity-70">{memberName(message.sender_membership_id)} · {new Date(message.created_at).toLocaleString()}</p></div>)}</div><form onSubmit={sendMessage} className="mt-4 flex gap-2"><input className={schoolInputClass} value={messageDraft} onChange={(event) => setMessageDraft(event.target.value)} placeholder="Write a message…" /><SchoolPrimaryButton type="submit" ariaLabel="Send message"><Send className="h-4 w-4" /></SchoolPrimaryButton></form></> : <SchoolEmptyState title="Select a conversation" description="Choose a conversation to read and reply." />}</SchoolPanel>
+        <SchoolPanel title="Messages">{selectedConversationId ? <><div className="max-h-[420px] space-y-3 overflow-y-auto">{hasMoreMessages && <div className="flex justify-center"><SchoolSecondaryButton onClick={() => void loadMoreMessages()} disabled={loadingMoreMessages}>{loadingMoreMessages ? "Loading…" : "Load older messages"}</SchoolSecondaryButton></div>}{messages.map((message) => <div key={message.id} className={["max-w-[85%] rounded-lg px-3 py-2 text-sm", message.sender_membership_id === studentId ? "ml-auto bg-blue-600 text-white" : "bg-slate-100 text-slate-800"].join(" ")}><p>{message.body}</p><p className="mt-1 text-[10px] opacity-70">{memberName(message.sender_membership_id)} · {new Date(message.created_at).toLocaleString()}</p></div>)}</div><form onSubmit={sendMessage} className="mt-4 flex gap-2"><input className={schoolInputClass} value={messageDraft} onChange={(event) => setMessageDraft(event.target.value)} placeholder="Write a message…" /><SchoolPrimaryButton type="submit" ariaLabel="Send message"><Send className="h-4 w-4" /></SchoolPrimaryButton></form></> : <SchoolEmptyState title="Select a conversation" description="Choose a conversation to read and reply." />}</SchoolPanel>
       </div>
     </div>
   );
