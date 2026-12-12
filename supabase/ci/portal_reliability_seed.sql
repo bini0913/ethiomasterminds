@@ -57,6 +57,8 @@ begin
       ('00000000-0000-4000-8000-000000000013'::uuid, 'ci-high-school-director@masterminds.test', 'ci_high_school_director', 'CI High School Director', 30, null, null, 'teacher'::public.app_role),
       ('00000000-0000-4000-8000-000000000014'::uuid, 'ci-unassigned-teacher@masterminds.test', 'ci_unassigned_teacher', 'CI Unassigned Teacher', 25, null, null, 'teacher'::public.app_role),
       ('00000000-0000-4000-8000-000000000015'::uuid, 'ci-suspended-teacher@masterminds.test', 'ci_suspended_teacher', 'CI Suspended Teacher', 25, null, null, 'teacher'::public.app_role),
+      ('00000000-0000-4000-8000-000000000021'::uuid, 'ci-standalone-teacher@masterminds.test', 'ci_standalone_teacher', 'CI Standalone Teacher', 25, null, null, 'teacher'::public.app_role),
+      ('00000000-0000-4000-8000-000000000022'::uuid, 'ci-standalone-finance@masterminds.test', 'ci_standalone_finance', 'CI Standalone Finance', 25, null, null, 'finance'::public.app_role),
       ('00000000-0000-4000-8000-000000000016'::uuid, 'ci-cross-school-teacher@masterminds.test', 'ci_cross_school_teacher', 'CI Cross School Teacher', 25, null, null, 'teacher'::public.app_role),
       ('00000000-0000-4000-8000-000000000020'::uuid, 'ci-subject-only-teacher@masterminds.test', 'ci_subject_only_teacher', 'CI Subject Only Teacher', 25, null, null, 'teacher'::public.app_role)
     ) as users(id,email,username,display_name,age,grade,guardian_email,role)
