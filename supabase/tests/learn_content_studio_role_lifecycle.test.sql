@@ -179,14 +179,20 @@ INSERT INTO public.learn_lessons (
 );
 UPDATE public.learn_lessons SET status = 'in_review' WHERE id = 'b4000000-0000-4000-8000-000000000001';
 
-SELECT is((WITH changed AS (
-  UPDATE public.learn_lessons SET status = 'approved'
-  WHERE id = 'b4000000-0000-4000-8000-000000000001' RETURNING id
-) SELECT count(*)::integer FROM changed), 0, 'author teacher cannot directly approve a submitted lesson');
-SELECT is((WITH changed AS (
-  UPDATE public.learn_lessons SET status = 'published'
-  WHERE id = 'b4000000-0000-4000-8000-000000000001' RETURNING id
-) SELECT count(*)::integer FROM changed), 0, 'author teacher cannot directly publish a submitted lesson');
+UPDATE public.learn_lessons SET status = 'approved'
+WHERE id = 'b4000000-0000-4000-8000-000000000001';
+SELECT is(
+  (SELECT status::text FROM public.learn_lessons WHERE id = 'b4000000-0000-4000-8000-000000000001'),
+  'in_review',
+  'author teacher cannot directly approve a submitted lesson'
+);
+UPDATE public.learn_lessons SET status = 'published'
+WHERE id = 'b4000000-0000-4000-8000-000000000001';
+SELECT is(
+  (SELECT status::text FROM public.learn_lessons WHERE id = 'b4000000-0000-4000-8000-000000000001'),
+  'in_review',
+  'author teacher cannot directly publish a submitted lesson'
+);
 SELECT throws_ok(
   $$INSERT INTO public.learn_content_reviews (entity_type, entity_id, reviewed_version, decision, review_note)
     SELECT 'lesson', id, version, 'approved', 'Teacher self-approval must fail.'
