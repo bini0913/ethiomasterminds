@@ -581,7 +581,16 @@ export default function SchoolManagerPortal() {
       body: { action: "create_accounts", school_id: schoolId, role: provisionRole, accounts: [account] },
     });
     if (error || !data?.created?.length) {
-      setFormError(data?.failed?.[0]?.message || error?.message || "Account could not be created.");
+      let provisioningMessage = data?.failed?.[0]?.message || data?.error;
+      const errorContext = (error as { context?: unknown } | null)?.context;
+      if (!provisioningMessage && errorContext instanceof Response) {
+        const responseBody = await errorContext.clone().json().catch(() => null) as {
+          error?: string;
+          failed?: Array<{ message?: string }>;
+        } | null;
+        provisioningMessage = responseBody?.failed?.[0]?.message || responseBody?.error;
+      }
+      setFormError(provisioningMessage || error?.message || "Account could not be created. Please retry.");
       return;
     }
     setCreatedCredentials(data.created);
