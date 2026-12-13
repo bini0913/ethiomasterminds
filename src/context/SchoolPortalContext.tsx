@@ -149,25 +149,27 @@ export function SchoolPortalProvider({ children }: { children: React.ReactNode }
     };
   }, [refresh]);
 
-  const activeMembership = useMemo(
-    () => memberships.find((membership) => membership.id === activeMembershipId) ?? null,
-    [memberships, activeMembershipId],
-  );
-
   // Derive readiness from the identity as well as the request flag. This flips
   // to loading on the render where a new user appears, before the effect starts.
   const isResolvedForCurrentUser = resolvedForUserId === (user?.id ?? null);
+  // Do not expose the previous account's memberships while a new identity is
+  // loading, even to consumers that render before checking the loading flag.
+  const membershipsForCurrentUser = isResolvedForCurrentUser ? memberships : [];
+  const activeMembership = useMemo(
+    () => membershipsForCurrentUser.find((membership) => membership.id === activeMembershipId) ?? null,
+    [membershipsForCurrentUser, activeMembershipId],
+  );
   const membershipsLoading = loading || !isResolvedForCurrentUser;
 
   const value = useMemo<SchoolPortalContextValue>(() => ({
-    memberships,
+    memberships: membershipsForCurrentUser,
     activeMembership,
     activeSchool: activeMembership?.school ?? null,
     loading: membershipsLoading,
     error,
     switchSchool: setActiveMembershipId,
     refresh,
-  }), [memberships, activeMembership, membershipsLoading, error, refresh]);
+  }), [membershipsForCurrentUser, activeMembership, membershipsLoading, error, refresh]);
 
   return <SchoolPortalContext.Provider value={value}>{children}</SchoolPortalContext.Provider>;
 }
