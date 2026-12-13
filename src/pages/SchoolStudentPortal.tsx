@@ -7,7 +7,7 @@ import {
 import { toast } from "sonner";
 import { supabase, SUPABASE_URL } from "@/integrations/supabase/client";
 import { useSchoolPortal } from "@/context/SchoolPortalContext";
-import SchoolPortalShell, { SchoolNavItem } from "@/components/school/SchoolPortalShell";
+type SchoolNavItem = { id: string; label: string; icon: React.ComponentType<{ className?: string }> };
 import {
   SchoolPageHeading, SchoolMetric, SchoolPanel, SchoolStatus, SchoolEmptyState,
   SchoolPrimaryButton, SchoolSecondaryButton, SchoolField,
@@ -983,9 +983,47 @@ export default function SchoolStudentPortal() {
   }
 
   return (
-    <SchoolPortalShell role="student" title="School Student Portal" navItems={navItems} activeItem={page} onNavigate={(nextPage) => { setPage(nextPage); setSearchParams(nextPage === "overview" ? {} : { section: nextPage }, { replace: true }); }}>
-      {loading && <div className="mb-4 text-xs text-slate-500">Refreshing your school records…</div>}
-      {content}
-    </SchoolPortalShell>
+    <div className="mx-auto w-full max-w-7xl space-y-5 px-3 py-5 sm:px-5 sm:py-7">
+      <header className="rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5">
+        <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">School workspace</p>
+            <h1 className="mt-1 truncate text-xl font-semibold text-foreground sm:text-2xl">{activeSchool?.name || "Your school"}</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {activeMembership?.grade_label ? `Grade ${activeMembership.grade_label} · ` : ""}Your school learning and class records
+            </p>
+          </div>
+          <p className="text-xs text-muted-foreground">School records stay separate from your personal learning progress.</p>
+        </div>
+        <nav aria-label="School learning sections" className="-mx-1 mt-4 flex gap-1 overflow-x-auto px-1 pb-1">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = page === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setPage(item.id);
+                  setSearchParams(item.id === "overview" ? {} : { section: item.id }, { replace: true });
+                }}
+                aria-current={active ? "page" : undefined}
+                className={[
+                  "inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors",
+                  active
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                ].join(" ")}
+              >
+                <Icon className="h-4 w-4" />
+                {item.label}
+              </button>
+            );
+          })}
+        </nav>
+      </header>
+      {loading && <div role="status" className="text-xs text-muted-foreground">Refreshing your school records…</div>}
+      <section aria-label="School learning content">{content}</section>
+    </div>
   );
 }
