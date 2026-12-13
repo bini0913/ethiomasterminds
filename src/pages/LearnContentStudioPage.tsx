@@ -606,6 +606,47 @@ export default function LearnContentStudioPage() {
           </CardHeader>
           <CardContent className="p-4 sm:p-6">
             {editorType === "curriculum" && !isAdmin ? <p className="text-sm text-muted-foreground">Only administrators can create or edit curriculum records.</p> : <form className="space-y-5" onSubmit={save}>
+            {editorType === "curriculum" && <>
+              <Field label="Curriculum code"><Input required value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="ethiopia_national"/></Field>
+              <Field label="Curriculum name"><Input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Ethiopian National Curriculum"/></Field>
+              <Field label="Region / jurisdiction"><Input value={form.region} onChange={(e) => setForm({ ...form, region: e.target.value })} placeholder="National / Oromia / Addis Ababa"/></Field>
+              <Field label="Academic year (optional)"><Input value={form.academic_year_label} onChange={(e) => setForm({ ...form, academic_year_label: e.target.value })}/></Field>
+              <Field label="Grades (comma-separated: 9, 10, 11, 12)"><Input required value={form.grade_levels} onChange={(e) => setForm({ ...form, grade_levels: e.target.value })}/></Field>
+            </>}
+            {editorType === "unit" && <>
+              <Field label="Curriculum"><select required className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={form.curriculum_id} onChange={(e) => { const selected = curricula.find((item) => item.id === e.target.value); setForm({ ...form, curriculum_id: e.target.value, grade_level: String(selected?.grade_levels?.[0] ?? 9) }); }}><option value="">Choose published curriculum</option>{curricula.filter((item) => item.status === "published").map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
+              <div className="grid grid-cols-2 gap-3"><Field label="Grade"><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={form.grade_level} onChange={(e) => setForm({ ...form, grade_level: e.target.value })}>{[9,10,11,12].filter((grade) => !form.curriculum_id || curricula.find((item) => item.id === form.curriculum_id)?.grade_levels?.includes(grade)).map((grade) => <option key={grade}>{grade}</option>)}</select></Field><Field label="Sequence"><Input type="number" min="1" required value={form.sequence_number} onChange={(e) => setForm({ ...form, sequence_number: e.target.value })}/></Field></div>
+              <Field label="Subject"><Input required value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} placeholder="Mathematics"/></Field>
+              <Field label="Unit code"><Input required value={form.unit_code} onChange={(e) => setForm({ ...form, unit_code: e.target.value })} placeholder="U1"/></Field>
+              <Field label="Unit title"><Input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })}/></Field>
+              <Field label="Description"><Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })}/></Field>
+              <Field label="Learning objectives (one per line)"><Textarea value={form.learning_objectives} onChange={(e) => setForm({ ...form, learning_objectives: e.target.value })}/></Field>
+              <Field label="Textbook / source title"><Input required value={form.source_title} onChange={(e) => setForm({ ...form, source_title: e.target.value })}/></Field>
+              <Field label="Page / section reference"><Input required value={form.source_reference} onChange={(e) => setForm({ ...form, source_reference: e.target.value })} placeholder="Unit 1, pages 12–18"/></Field>
+              <Field label="Source URL (optional)"><Input value={form.source_url} onChange={(e) => setForm({ ...form, source_url: e.target.value })} placeholder="https://…"/></Field>
+            </>}
+            {editorType === "topic" && <>
+              <Field label="Parent unit"><select required className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={form.unit_id} onChange={(e) => setForm({ ...form, unit_id: e.target.value })}><option value="">Choose a unit you can access</option>{units.filter((item) => curricula.find((curriculum) => curriculum.id === item.curriculum_id)?.status === "published" && (isAdmin ? item.status !== "archived" : item.status === "published" || (item.created_by === user?.id && ["draft", "in_review"].includes(item.status)))).map((item) => <option key={item.id} value={item.id}>{item.title} · Grade {item.grade_level}</option>)}</select></Field>
+              <Field label="Topic title"><Input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })}/></Field>
+              <Field label="Description"><Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })}/></Field>
+              <Field label="Sequence"><Input type="number" min="1" required value={form.sequence_number} onChange={(e) => setForm({ ...form, sequence_number: e.target.value })}/></Field>
+              <Field label="Textbook / source reference"><Input required value={form.source_reference} onChange={(e) => setForm({ ...form, source_reference: e.target.value })} placeholder="Pages 15–17"/></Field>
+            </>}
+            {editorType === "lesson" && <>
+              <Field label="Parent topic"><select required className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={form.topic_id} onChange={(e) => setForm({ ...form, topic_id: e.target.value })}><option value="">Choose a topic you can access</option>{topics.filter((item) => { const parentUnit = units.find((unit) => unit.id === item.unit_id); const parentCurriculum = curricula.find((curriculum) => curriculum.id === parentUnit?.curriculum_id); return parentUnit && parentUnit.status !== "archived" && parentCurriculum?.status === "published" && (isAdmin ? item.status !== "archived" : item.status === "published" || (item.created_by === user?.id && ["draft", "in_review"].includes(item.status))); }).map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></Field>
+              <Field label="Lesson title"><Input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })}/></Field>
+              <div className="grid grid-cols-2 gap-3"><Field label="Sequence"><Input type="number" min="1" required value={form.sequence_number} onChange={(e) => setForm({ ...form, sequence_number: e.target.value })}/></Field><Field label="Estimated minutes"><Input type="number" min="1" max="240" value={form.estimated_minutes} onChange={(e) => setForm({ ...form, estimated_minutes: e.target.value })}/></Field></div>
+              <Field label="Learning objectives (one per line)"><Textarea value={form.learning_objectives} onChange={(e) => setForm({ ...form, learning_objectives: e.target.value })}/></Field>
+              <Field label="Textbook / source reference"><Input required value={form.source_reference} onChange={(e) => setForm({ ...form, source_reference: e.target.value })}/></Field>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-y border-border py-3"><p className="text-sm font-bold">Lesson workspace</p><LessonStudentPreview value={form.body} title={form.title} sourceReference={form.source_reference} /></div>
+              <LessonBlockBuilder value={form.body} onChange={(body) => setForm({ ...form, body })} />
+              <p className="text-xs text-muted-foreground">Use heading, paragraph, markdown, example, formula, image, callout, divider and question blocks. Answer keys and explanations are withheld from students until an answer is submitted. Existing Markdown lessons remain readable.</p>
+            </>}
+            <div className="learn-studio-save sticky bottom-0 -mx-4 flex flex-wrap gap-2 border-t border-border bg-background/95 px-4 pt-4 pb-1 backdrop-blur sm:-mx-6 sm:px-6"><Button type="submit" disabled={saving}>{saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Plus className="mr-2 h-4 w-4"/>}{editingId ? "Save draft" : "Create draft"}</Button><Button type="button" variant="outline" onClick={() => resetEditor(editorType)}>Clear form</Button></div>
+          </form>}          </CardContent>
+        </Card>}
+      </div>
+    </>}
     {tab === "history" && <Card><CardHeader><CardTitle>Version history</CardTitle><CardDescription>Every saved edit is recorded as an immutable snapshot.</CardDescription></CardHeader><CardContent className="space-y-3">{revisions.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 border-b pb-3 last:border-0"><div><p className="font-medium">{LABELS[item.entity_type as ContentType]} · {item.change_summary}</p><p className="text-xs text-muted-foreground">Version {item.version} · {new Date(item.created_at).toLocaleString()}</p></div><Badge variant="outline">Snapshot</Badge></div>)}{revisions.length === 0 && <p className="text-sm text-muted-foreground">No version snapshots are available yet.</p>}</CardContent></Card>}
     <Dialog open={Boolean(reviewPreview)} onOpenChange={(open) => { if (!open) setReviewPreview(null); }}>
       <DialogContent className="max-w-3xl">
