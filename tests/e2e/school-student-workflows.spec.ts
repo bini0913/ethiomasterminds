@@ -41,6 +41,11 @@ test("School Student Portal workspaces render on desktop, tablet and mobile", as
   page.on("pageerror", (error) => pageErrors.push(error.message));
   await authenticatePage(page);
 
+  await page.goto("/school/student?section=homework", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading", { name: /Homework & assignments/i })).toBeVisible({ timeout: 30_000 });
+  await page.goto("/school/student?section=results", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading", { name: /My academic results/i })).toBeVisible({ timeout: 30_000 });
+
   const viewports = [
     { width: 1440, height: 1000, mobile: false },
     { width: 768, height: 1024, mobile: true },
