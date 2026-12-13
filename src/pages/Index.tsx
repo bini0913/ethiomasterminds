@@ -77,20 +77,14 @@ const Index: React.FC = () => {
           .map((membership) => membership.id);
         setRoleRouteResolving(true);
         void (async () => {
-          const today = new Date().toLocaleDateString("en-CA");
           const { data, error } = await (supabase as any)
-            .from("school_leadership_appointments")
-            .select("id")
-            .in("membership_id", financeMembershipIds)
-            .eq("position", "hr_director")
-            .eq("status", "active")
-            .lte("start_date", today)
-            .or(`end_date.is.null,end_date.gte.${today}`)
-            .limit(1)
-            .maybeSingle();
+            .rpc("school_get_my_active_leadership_appointments");
           if (cancelled) return;
+          const hasHrDirectorAppointment = !error && (data ?? []).some((appointment: { membership_id: string; position: string }) =>
+            financeMembershipIds.includes(appointment.membership_id) && appointment.position === "hr_director"
+          );
           setRoleRouteResolving(false);
-          navigate(!error && data ? "/school/admin" : "/school/finance", { replace: true });
+          navigate(hasHrDirectorAppointment ? "/school/admin" : "/school/finance", { replace: true });
         })();
         return () => { cancelled = true; };
       }
