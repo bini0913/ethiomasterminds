@@ -25,7 +25,9 @@ const navItems: SchoolNavItem[] = [
   { id: "quizzes", label: "School Quizzes", icon: BookOpen },
   { id: "announcements", label: "Announcements", icon: Megaphone },
   { id: "messages", label: "Messages", icon: MessageSquare },
-];
+ ];
+
+const allowedSchoolStudentPages = ["overview", "results", "homework", "attendance", "behavior", "library", "quizzes", "announcements", "messages"];
 
 export default function SchoolStudentPortal() {
   const { activeSchool, activeMembership } = useSchoolPortal();
@@ -33,13 +35,12 @@ export default function SchoolStudentPortal() {
   const schoolId = activeSchool?.id;
   const studentId = activeMembership?.id;
   const [searchParams, setSearchParams] = useSearchParams();
-  const allowedPages = ["overview", "results", "homework", "attendance", "behavior", "library", "quizzes", "announcements", "messages"];
   const requestedPage = searchParams.get("section");
-  const [page, setPage] = useState(allowedPages.includes(requestedPage || "") ? requestedPage! : "overview");
+  const [page, setPage] = useState(allowedSchoolStudentPages.includes(requestedPage || "") ? requestedPage! : "overview");
 
   useEffect(() => {
     const nextPage = searchParams.get("section");
-    setPage(allowedPages.includes(nextPage || "") ? nextPage! : "overview");
+    setPage(allowedSchoolStudentPages.includes(nextPage || "") ? nextPage! : "overview");
   }, [searchParams]);
   const [loading, setLoading] = useState(false);
   const [profile, setProfile] = useState<any>(null);
