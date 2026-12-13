@@ -51,7 +51,7 @@ const blankForm = (type: ContentType): Record<string, string> => {
 
 const toLines = (value: unknown) => Array.isArray(value) ? value.join("\n") : "";
 const fromLines = (value: string) => value.split("\n").map((item) => item.trim()).filter(Boolean);
-const normaliseLookup = (value: unknown) => String(value ?? "").normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const normaliseLookup = (value: unknown) => String(value ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const normaliseUnitCode = (value: unknown) => {
   const normalised = normaliseLookup(value);
   return normalised.startsWith("unit") ? `u${normalised.slice(4)}` : normalised;
@@ -838,6 +838,7 @@ export default function LearnContentStudioPage() {
             <p className="text-sm font-semibold">Supported formats</p>
             <p className="mt-1 text-sm leading-6 text-muted-foreground">Master Minds lesson package (.json) imports its title, curriculum details, objectives, source reference and structured blocks. Markdown (.md) and text (.txt) import as lesson body text; you complete the other fields in the editor.</p>
             <p className="mt-2 text-xs text-muted-foreground">Maximum file size: 5 MB. PDF and Word files are not automatically parsed yet. The file is read in your browser and is not stored separately.</p>
+            <a href="/templates/master-minds-lesson-template.json" download className="mt-3 inline-flex text-sm font-semibold text-primary underline underline-offset-4">Download lesson package template</a>
           </div>
           <div className="space-y-2">
             <Label htmlFor="learn-lesson-import-file">Choose lesson file</Label>
