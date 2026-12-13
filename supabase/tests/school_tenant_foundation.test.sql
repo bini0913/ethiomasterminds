@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(30);
+select plan(31);
 
 select ok(exists (
   select 1 from pg_enum e
@@ -30,6 +30,7 @@ select ok((select relrowsecurity from pg_class where oid = 'public.school_record
 
 select ok(exists (select 1 from pg_indexes where schemaname = 'public' and indexname = 'school_one_active_student_enrollment'), 'a student can have only one active school enrollment');
 select ok(exists (select 1 from pg_indexes where schemaname = 'public' and indexname = 'school_student_number_unique'), 'student IDs remain unique within a school after grade changes');
+select ok(exists (select 1 from pg_indexes where schemaname = 'public' and indexname = 'school_student_account_single_school_ever' and indexdef like '%(user_id)%' and indexdef like '%school_role%student%'), 'student accounts can never be attached to a second school, even after their original enrollment ends');
 
 select ok(not exists (
   select 1 from pg_policies

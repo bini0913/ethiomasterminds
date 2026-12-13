@@ -157,7 +157,7 @@ export default function SchoolPortalShell({
           </div>
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             {headerActions}
-            {roleMemberships.length > 1 && (
+            {role !== "student" && roleMemberships.length > 1 && (
               <label className="flex items-center gap-2 rounded-lg border border-slate-200 px-2 py-1.5 text-xs text-slate-600 sm:px-2.5">
                 <span className="sr-only">Switch school</span>
                 <Building2 className="h-4 w-4" />

@@ -4,6 +4,7 @@ import { useUser } from '@/context/UserContext';
 import { useCurrency } from '@/context/CurrencyContext';
 import { useAchievements } from '@/context/AchievementsContext';
 import { useFriends } from '@/context/FriendsContext';
+import { useSchoolPortal } from '@/context/SchoolPortalContext';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
@@ -69,6 +70,9 @@ const StudentDashboard: React.FC = () => {
   const { coins, gems } = useCurrency();
   const { unlockedBadges } = useAchievements();
   const { friends } = useFriends();
+  const { memberships: schoolMemberships, loading: schoolMembershipsLoading, error: schoolMembershipError } = useSchoolPortal();
+  const studentSchoolMemberships = schoolMemberships.filter((membership) => membership.school_role === 'student' && membership.status === 'active');
+  const studentSchoolMembership = studentSchoolMemberships.length === 1 ? studentSchoolMemberships[0] : null;
   const navigate = useNavigate();
 
   const [dailyMissions, setDailyMissions] = useState<DailyMission[]>([]);
@@ -394,6 +398,35 @@ const StudentDashboard: React.FC = () => {
           initial="hidden"
           animate="visible"
         >
+          {!schoolMembershipsLoading && studentSchoolMembership && (
+            <motion.div variants={itemVariants}>
+              <Card className="border-blue-200/70 bg-white/90 shadow-sm dark:border-slate-700 dark:bg-card">
+                <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <div className="rounded-xl bg-blue-50 p-3 text-blue-700 dark:bg-blue-950 dark:text-blue-300"><GraduationCap className="h-5 w-5" /></div>
+                    <div className="min-w-0">
+                      <p className="font-semibold text-foreground">Your school</p>
+                      <p className="truncate text-sm text-muted-foreground">{studentSchoolMembership.school.name}{studentSchoolMembership.grade_label ? ` · ${studentSchoolMembership.grade_label}` : ''}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">School results, homework, attendance, class resources and messages are available in your school workspace. Your school and personal learning records remain separate.</p>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 flex-wrap gap-2">
+                    <Button variant="outline" onClick={() => navigate('/school/student?section=homework')}>Homework</Button>
+                    <Button variant="outline" onClick={() => navigate('/school/student?section=results')}>My results</Button>
+                    <Button onClick={() => navigate('/school/student')}>School workspace</Button>
+                  </div>
+                </CardContent>
+              </Card>
+            </motion.div>
+          )}
+          {!schoolMembershipsLoading && schoolMembershipError && (
+            <motion.div variants={itemVariants}>
+              <Card className="border-amber-200 bg-amber-50/70 dark:border-amber-900 dark:bg-amber-950/20">
+                <CardContent className="p-4 text-sm text-muted-foreground">Your school membership could not be verified. Your personal learning portal remains available; school records are paused until verification succeeds.</CardContent>
+              </Card>
+            </motion.div>
+          )}
+
           <motion.div variants={itemVariants}>
             <Card className="border-blue-200/70 bg-white/90 shadow-sm dark:border-slate-700 dark:bg-card">
               <CardHeader className="pb-3"><CardTitle className="flex items-center gap-2 text-lg"><GraduationCap className="h-5 w-5 text-blue-600" /> Assignments from your teachers</CardTitle></CardHeader>

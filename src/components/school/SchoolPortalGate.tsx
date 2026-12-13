@@ -76,11 +76,22 @@ export default function SchoolPortalGate({
     );
   }
 
+  const activeStudentMemberships = memberships.filter((membership) => membership.school_role === "student" && membership.status === "active");
+
   if (error) {
     return (
       <div role="alert" className="mx-auto mt-10 max-w-xl rounded-lg border border-red-200 bg-white p-5 text-sm text-red-700">
         <p>{error}</p>
         <button type="button" onClick={() => window.location.reload()} className="mt-4 rounded-md border border-red-200 px-3 py-2 text-sm font-semibold text-red-800 hover:bg-red-50">Retry school access check</button>
+      </div>
+    );
+  }
+
+  if (role === "student" && activeStudentMemberships.length > 1) {
+    return (
+      <div role="alert" className="mx-auto mt-10 max-w-xl rounded-lg border border-amber-200 bg-white p-5 text-sm text-amber-800">
+        <p className="font-semibold">Your school account needs verification.</p>
+        <p className="mt-2">More than one active school membership is attached to this student account. Access is paused so school records are not mixed. Please contact your School Manager.</p>
       </div>
     );
   }
