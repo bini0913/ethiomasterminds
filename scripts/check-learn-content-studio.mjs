@@ -50,14 +50,19 @@ assert.ok(page.includes("function ReviewPreview") && page.includes("function Rev
 assert.ok(page.includes("Correct answer") && page.includes("Explanation:"), "Review preview must expose answer keys and explanations to authorized reviewers");
 assert.ok(page.includes("This preview does not change the submitted content"), "Review preview must be read-only and preserve workflow state");
 assert.ok(page.includes("openReviewDecision") && page.includes("reviewDecision") && page.includes("Confirm approval"), "Teacher review decisions must use an explicit in-app confirmation dialog");
+assert.ok(page.includes("Approve lesson") && page.includes("Reject lesson") && page.includes("Submit to Admin"), "Lesson submissions must be approved or rejected by Admin after teacher submission");
+assert.ok(page.includes('type === "lesson" ? isAdmin : isTeacher'), "Lesson review controls must be administrator-only while other content keeps teacher review");
+assert.ok(page.includes('label: "My lessons"') && page.includes("Create lesson"), "Teacher workspace must focus on creating and tracking their own lessons");
+assert.ok(page.includes("Admin approval queue") && page.includes("Curriculum review queue"), "Admin lesson approvals must be separated from non-lesson teacher reviews");
+
 assert.ok(page.includes("Explain what needs attention (required)") && page.includes("Send revision request"), "Revision requests and rejections must collect actionable written feedback");
 assert.ok(page.includes("savingReview") && page.includes("disabled={savingReview}"), "Review submission must prevent duplicate actions while saving");
 assert.ok(lifecycleTest.includes("learn-qa-admin@example.test") && lifecycleTest.includes("learn-qa-author@example.test") && lifecycleTest.includes("learn-qa-reviewer@example.test") && lifecycleTest.includes("learn-qa-student@example.test"), "Database lifecycle test must use isolated admin, author, reviewer and student identities");
-assert.ok(lifecycleTest.includes("Authors cannot review their own content") && lifecycleTest.includes("needs_revision") && lifecycleTest.includes("archived"), "Database lifecycle test must cover self-review rejection, revision requests and archival");
+assert.ok(lifecycleTest.includes("Only an administrator can approve or reject lessons") && lifecycleTest.includes("rejected") && lifecycleTest.includes("archived"), "Database lifecycle test must cover self-review rejection, revision requests and archival");
 assert.ok(lifecycleTest.includes("learn_published_lessons") && lifecycleTest.includes("immutable history"), "Database lifecycle test must verify student publication snapshots and retained history");
-assert.ok(lifecycleTest.includes("SELECT plan(19)"), "Role lifecycle test must declare its complete assertion count");
+assert.ok(lifecycleTest.includes("SELECT plan(20)"), "Role lifecycle test must declare its complete assertion count");
 assert.ok(lifecycleTest.includes("author teacher cannot directly approve") && lifecycleTest.includes("author teacher cannot directly publish"), "Author teachers must not be able to approve or publish their own content");
-assert.ok(lifecycleTest.includes("reviewer cannot directly approve or publish") && lifecycleTest.includes("student cannot create curriculum content"), "Reviewers and students must be limited to their permitted actions");
+assert.ok(lifecycleTest.includes("teacher reviewer cannot approve or reject a lesson") && lifecycleTest.includes("student cannot create curriculum content"), "Reviewers and students must be limited to their permitted actions");
 
 
 assert.ok(page.includes('pendingAction') && page.includes('Create a new draft version?'), "Revision creation must use an explicit in-app confirmation dialog");

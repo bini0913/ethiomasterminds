@@ -105,7 +105,7 @@ INSERT INTO public.user_roles (user_id, role) VALUES
 INSERT INTO public.academic_profiles (user_id, grade, study_goal, curriculum, subjects)
 VALUES ('a1000000-0000-4000-8000-000000000004', 9, 'class', 'oromia', ARRAY['Mathematics']);
 
-SELECT plan(19);
+SELECT plan(20);
 
 -- Administrator creates and publishes a curriculum only after independent teacher approval.
 SET LOCAL ROLE authenticated;
@@ -119,8 +119,8 @@ UPDATE public.learn_curricula SET status = 'in_review' WHERE id = '9f2e4c10-7b63
 SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000003', true);
 SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000003","role":"authenticated"}', true);
 SELECT is((SELECT count(*)::integer FROM public.learn_curricula WHERE id = '9f2e4c10-7b63-4c9a-9a11-000000000901'), 1, 'independent teacher reviewer can see curriculum submitted for review');
-INSERT INTO public.learn_content_reviews (entity_type, entity_id, reviewed_version, decision, review_note)
-SELECT 'curriculum', id, version, 'approved', 'Curriculum scope and grade alignment checked.'
+INSERT INTO public.learn_content_reviews (entity_type, entity_id, reviewed_version, decision, review_note, reviewer_id)
+SELECT 'curriculum', id, version, 'approved', 'Curriculum scope and grade alignment checked.', 'a1000000-0000-4000-8000-000000000003'
 FROM public.learn_curricula WHERE id = '9f2e4c10-7b63-4c9a-9a11-000000000901';
 
 SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000001', true);
@@ -141,8 +141,8 @@ INSERT INTO public.learn_units (
 UPDATE public.learn_units SET status = 'in_review' WHERE id = 'b2000000-0000-4000-8000-000000000001';
 SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000003', true);
 SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000003","role":"authenticated"}', true);
-INSERT INTO public.learn_content_reviews (entity_type, entity_id, reviewed_version, decision, review_note)
-SELECT 'unit', id, version, 'approved', 'Source and objectives checked.'
+INSERT INTO public.learn_content_reviews (entity_type, entity_id, reviewed_version, decision, review_note, reviewer_id)
+SELECT 'unit', id, version, 'approved', 'Source and objectives checked.', 'a1000000-0000-4000-8000-000000000003'
 FROM public.learn_units WHERE id = 'b2000000-0000-4000-8000-000000000001';
 SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000001', true);
 SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
@@ -155,8 +155,8 @@ VALUES ('b3000000-0000-4000-8000-000000000001', 'b2000000-0000-4000-8000-0000000
 UPDATE public.learn_topics SET status = 'in_review' WHERE id = 'b3000000-0000-4000-8000-000000000001';
 SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000003', true);
 SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000003","role":"authenticated"}', true);
-INSERT INTO public.learn_content_reviews (entity_type, entity_id, reviewed_version, decision, review_note)
-SELECT 'topic', id, version, 'approved', 'Topic source reference checked.'
+INSERT INTO public.learn_content_reviews (entity_type, entity_id, reviewed_version, decision, review_note, reviewer_id)
+SELECT 'topic', id, version, 'approved', 'Topic source reference checked.', 'a1000000-0000-4000-8000-000000000003'
 FROM public.learn_topics WHERE id = 'b3000000-0000-4000-8000-000000000001';
 SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000001', true);
 SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
@@ -164,7 +164,7 @@ UPDATE public.learn_topics SET status = 'approved' WHERE id = 'b3000000-0000-400
 UPDATE public.learn_topics SET status = 'published' WHERE id = 'b3000000-0000-4000-8000-000000000001';
 SELECT is((SELECT count(*)::integer FROM public.learn_published_topics WHERE id = 'b3000000-0000-4000-8000-000000000001'), 1, 'topic publishes only after its parent unit is published and reviewed');
 
--- Teacher authors a structured lesson. A different teacher must review it.
+-- Teacher authors and submits a structured lesson. Only an administrator can decide it.
 SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000002', true);
 SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000002","role":"authenticated"}', true);
 INSERT INTO public.learn_lessons (
@@ -179,40 +179,46 @@ INSERT INTO public.learn_lessons (
 );
 UPDATE public.learn_lessons SET status = 'in_review' WHERE id = 'b4000000-0000-4000-8000-000000000001';
 
-SELECT throws_ok(
-  $$UPDATE public.learn_lessons SET status = 'approved' WHERE id = 'b4000000-0000-4000-8000-000000000001'$$,
-  'P0001', 'A teacher approval for the current version is required',
-  'author teacher cannot directly approve their own lesson'
+UPDATE public.learn_lessons SET status = 'approved'
+WHERE id = 'b4000000-0000-4000-8000-000000000001';
+SELECT is(
+  (SELECT status::text FROM public.learn_lessons WHERE id = 'b4000000-0000-4000-8000-000000000001'),
+  'in_review',
+  'author teacher cannot directly approve a submitted lesson'
 );
-SELECT throws_ok(
-  $$UPDATE public.learn_lessons SET status = 'published' WHERE id = 'b4000000-0000-4000-8000-000000000001'$$,
-  'P0001', 'Content must be approved before publishing',
-  'author teacher cannot directly publish their own lesson'
+UPDATE public.learn_lessons SET status = 'published'
+WHERE id = 'b4000000-0000-4000-8000-000000000001';
+SELECT is(
+  (SELECT status::text FROM public.learn_lessons WHERE id = 'b4000000-0000-4000-8000-000000000001'),
+  'in_review',
+  'author teacher cannot directly publish a submitted lesson'
 );
-
 SELECT throws_ok(
   $$INSERT INTO public.learn_content_reviews (entity_type, entity_id, reviewed_version, decision, review_note)
-    SELECT 'lesson', id, version, 'approved', 'Self-review must fail.'
+    SELECT 'lesson', id, version, 'approved', 'Teacher self-approval must fail.'
     FROM public.learn_lessons WHERE id = 'b4000000-0000-4000-8000-000000000001'$$,
-  'P0001', 'Authors cannot review their own content',
-  'author cannot review or approve their own lesson'
+  'P0001', 'Only an administrator can approve or reject lessons',
+  'teacher author cannot approve their own lesson'
 );
 
+-- A second teacher cannot inspect or decide another teacher's lesson submission.
 SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000003', true);
 SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000003","role":"authenticated"}', true);
-SELECT is((SELECT count(*)::integer FROM public.learn_lessons WHERE id = 'b4000000-0000-4000-8000-000000000001'), 1, 'independent reviewer can inspect lesson submitted for review');
+SELECT is((SELECT count(*)::integer FROM public.learn_lessons WHERE id = 'b4000000-0000-4000-8000-000000000001'), 0, 'teacher reviewer cannot see another teacher lesson submission');
+SELECT throws_ok(
+  $$INSERT INTO public.learn_content_reviews (entity_type, entity_id, reviewed_version, decision, review_note)
+    VALUES ('lesson', 'b4000000-0000-4000-8000-000000000001', 2, 'approved', 'Teacher review must fail.')$$,
+  'P0001', 'Only an administrator can approve or reject lessons',
+  'teacher reviewer cannot approve or reject a lesson'
+);
+
+-- Administrator reviews the exact submitted version and then publishes it.
+SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000001', true);
+SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
+SELECT is((SELECT count(*)::integer FROM public.learn_lessons WHERE id = 'b4000000-0000-4000-8000-000000000001'), 1, 'administrator can inspect lesson submitted for approval');
 INSERT INTO public.learn_content_reviews (entity_type, entity_id, reviewed_version, decision, review_note)
 SELECT 'lesson', id, version, 'approved', 'Lesson accuracy, source and question answer key checked.'
 FROM public.learn_lessons WHERE id = 'b4000000-0000-4000-8000-000000000001';
-
--- Reviewers can record a decision but cannot perform administrator publication transitions.
-UPDATE public.learn_lessons SET status = 'approved' WHERE id = 'b4000000-0000-4000-8000-000000000001';
-UPDATE public.learn_lessons SET status = 'published' WHERE id = 'b4000000-0000-4000-8000-000000000001';
-SELECT is((SELECT status FROM public.learn_lessons WHERE id = 'b4000000-0000-4000-8000-000000000001'), 'in_review', 'reviewer cannot directly approve or publish content');
-
-SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000001', true);
-SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
-UPDATE public.learn_lessons SET status = 'approved' WHERE id = 'b4000000-0000-4000-8000-000000000001';
 UPDATE public.learn_lessons SET status = 'published' WHERE id = 'b4000000-0000-4000-8000-000000000001';
 
 -- Student sees the published snapshot, not the raw draft/review/revision tables.
@@ -228,7 +234,7 @@ SELECT is((SELECT count(*)::integer FROM public.learn_published_lessons WHERE id
 SELECT is((SELECT count(*)::integer FROM public.learn_content_reviews), 0, 'student cannot read internal review records');
 SELECT is((SELECT count(*)::integer FROM public.learn_content_revisions), 0, 'student cannot read internal revision history');
 
--- A published revision request must not replace the live student snapshot until re-approved and republished.
+-- A published lesson revision returned by Admin must not replace the live student snapshot until approved and republished.
 SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000001', true);
 SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
 UPDATE public.learn_lessons SET status = 'draft' WHERE id = 'b4000000-0000-4000-8000-000000000001';
@@ -241,36 +247,35 @@ SET title = 'QA Lesson v2',
 WHERE id = 'b4000000-0000-4000-8000-000000000001';
 UPDATE public.learn_lessons SET status = 'in_review' WHERE id = 'b4000000-0000-4000-8000-000000000001';
 
-SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000003', true);
-SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000003","role":"authenticated"}', true);
+SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000001', true);
+SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
 INSERT INTO public.learn_content_reviews (entity_type, entity_id, reviewed_version, decision, review_note)
-SELECT 'lesson', id, version, 'needs_revision', 'Clarify the worked explanation before approval.'
+SELECT 'lesson', id, version, 'rejected', 'Clarify the worked explanation before approval.'
 FROM public.learn_lessons WHERE id = 'b4000000-0000-4000-8000-000000000001';
 
 SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000002', true);
 SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000002","role":"authenticated"}', true);
 SELECT is((SELECT status FROM public.learn_lessons WHERE id = 'b4000000-0000-4000-8000-000000000001'), 'draft', 'revision request returns the exact reviewed lesson to editable draft');
-SELECT is((SELECT count(*)::integer FROM public.learn_content_reviews WHERE entity_type = 'lesson' AND entity_id = 'b4000000-0000-4000-8000-000000000001' AND decision = 'needs_revision'), 1, 'author can read the review feedback attached to their own lesson');
+SELECT is((SELECT count(*)::integer FROM public.learn_content_reviews WHERE entity_type = 'lesson' AND entity_id = 'b4000000-0000-4000-8000-000000000001' AND decision = 'rejected'), 1, 'author can read the rejection feedback attached to their own lesson');
 
 SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000004', true);
 SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000004","role":"authenticated"}', true);
 SELECT is((SELECT title FROM public.learn_published_lessons WHERE id = 'b4000000-0000-4000-8000-000000000001'), 'QA Lesson v1', 'student keeps the previous published lesson while a revision is under review');
 
--- Author revises and resubmits; independent reviewer approves; administrator republishes.
+-- Author revises and resubmits; administrator approves and republishes.
 SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000002', true);
 SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000002","role":"authenticated"}', true);
 UPDATE public.learn_lessons SET title = 'QA Lesson v2 — approved' WHERE id = 'b4000000-0000-4000-8000-000000000001';
 UPDATE public.learn_lessons SET status = 'in_review' WHERE id = 'b4000000-0000-4000-8000-000000000001';
 
-SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000003', true);
-SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000003","role":"authenticated"}', true);
+SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000001', true);
+SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
 INSERT INTO public.learn_content_reviews (entity_type, entity_id, reviewed_version, decision, review_note)
 SELECT 'lesson', id, version, 'approved', 'Revised explanation approved.'
 FROM public.learn_lessons WHERE id = 'b4000000-0000-4000-8000-000000000001';
 
 SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000001', true);
 SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
-UPDATE public.learn_lessons SET status = 'approved' WHERE id = 'b4000000-0000-4000-8000-000000000001';
 UPDATE public.learn_lessons SET status = 'published' WHERE id = 'b4000000-0000-4000-8000-000000000001';
 
 SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000004', true);

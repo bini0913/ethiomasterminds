@@ -123,8 +123,6 @@ export default function LearnContentStudioPage() {
   ] as Array<ContentRow & { entity_type: ContentType }>), [curricula, units, topics, lessons]);
 
   const inReview = allItems.filter((item) => item.status === "in_review");
-  const publishedCount = allItems.filter((item) => item.status === "published").length;
-  const draftCount = allItems.filter((item) => item.status === "draft").length;
 
   const resetEditor = (type = editorType) => {
     setEditorType(type);
@@ -242,8 +240,9 @@ export default function LearnContentStudioPage() {
   };
 
   const openReviewDecision = (type: ContentType, row: ContentRow, decision: "approved" | "needs_revision" | "rejected") => {
-    if (!isTeacher || row.created_by === user?.id) {
-      toast.error("A different teacher must review this content.");
+    const canReview = type === "lesson" ? isAdmin : isTeacher;
+    if (!canReview || (!isAdmin && row.created_by === user?.id)) {
+      toast.error(type === "lesson" ? "Only an administrator can approve or reject lessons." : "A different teacher must review this content.");
       return;
     }
     setReviewNote("");
@@ -251,8 +250,10 @@ export default function LearnContentStudioPage() {
   };
 
   const submitReview = async () => {
-    if (!reviewDecision || !user?.id || !isTeacher || reviewDecision.row.created_by === user.id) return;
+    if (!reviewDecision || !user?.id) return;
     const { type, row, decision } = reviewDecision;
+    const canReview = type === "lesson" ? isAdmin : isTeacher;
+    if (!canReview || (!isAdmin && row.created_by === user.id)) return;
     if (decision !== "approved" && !reviewNote.trim()) {
       toast.error("A review note is required for requested changes or rejection.");
       return;
@@ -265,7 +266,7 @@ export default function LearnContentStudioPage() {
     });
     setSavingReview(false);
     if (reviewError) { toast.error(reviewError.message); return; }
-    toast.success("Review decision recorded for version " + row.version + ".");
+    toast.success("Decision recorded for version " + row.version + ".");
     setReviewDecision(null);
     setReviewNote("");
     await load();
@@ -282,30 +283,38 @@ export default function LearnContentStudioPage() {
   const renderStatusActions = (type: ContentType, row: ContentRow) => {
     const currentApproval = reviewForVersion(type, row);
     return <div className="flex flex-wrap gap-2">
-      {row.status === "in_review" && (isAdmin || (isTeacher && row.created_by !== user?.id)) && <Button size="sm" variant="outline" onClick={() => setReviewPreview({ type, row })}><BookOpen className="mr-1 h-4 w-4"/>Preview content</Button>}
-      {isTeacher && row.status === "in_review" && row.created_by !== user?.id && <>
+      {row.status === "in_review" && (isAdmin || (isTeacher && type !== "lesson" && row.created_by !== user?.id)) && <Button size="sm" variant="outline" onClick={() => setReviewPreview({ type, row })}><BookOpen className="mr-1 h-4 w-4"/>Preview content</Button>}
+      {isTeacher && type !== "lesson" && row.status === "in_review" && row.created_by !== user?.id && <>
         <Button size="sm" onClick={() => openReviewDecision(type, row, "approved")}><CheckCircle2 className="mr-1 h-4 w-4"/>Approve review</Button>
         <Button size="sm" variant="outline" onClick={() => openReviewDecision(type, row, "needs_revision")}><RefreshCw className="mr-1 h-4 w-4"/>Request revision</Button>
         <Button size="sm" variant="destructive" onClick={() => openReviewDecision(type, row, "rejected")}><XCircle className="mr-1 h-4 w-4"/>Reject</Button>
       </>}
-      {isAdmin && row.status === "draft" && <Button size="sm" variant="outline" onClick={() => void setStatus(type, row, "in_review")}>Submit for review</Button>}
-      {isTeacher && row.status === "draft" && row.created_by === user?.id && <Button size="sm" variant="outline" onClick={() => void setStatus(type, row, "in_review")}>Submit for review</Button>}
+      {isAdmin && type === "lesson" && row.status === "in_review" && <>
+        <Button size="sm" onClick={() => openReviewDecision(type, row, "approved")}><CheckCircle2 className="mr-1 h-4 w-4"/>Approve lesson</Button>
+        <Button size="sm" variant="destructive" onClick={() => openReviewDecision(type, row, "rejected")}><XCircle className="mr-1 h-4 w-4"/>Reject lesson</Button>
+      </>}
+      {isAdmin && type !== "lesson" && row.status === "draft" && <Button size="sm" variant="outline" onClick={() => void setStatus(type, row, "in_review")}>Submit for review</Button>}
+      {isTeacher && row.status === "draft" && row.created_by === user?.id && <Button size="sm" variant="outline" onClick={() => void setStatus(type, row, "in_review")}>Submit to Admin</Button>}
       {isAdmin && type === "unit" && (row.status === "draft" || row.status === "in_review") && row.source_verification !== "verified" && row.source_title && row.source_reference && <Button size="sm" variant="outline" onClick={() => void verifyUnitSource(row)}><ShieldCheck className="mr-1 h-4 w-4"/>Verify source</Button>}
-      {isAdmin && row.status === "in_review" && currentApproval && (type !== "unit" || row.source_verification === "verified") && <Button size="sm" onClick={() => void setStatus(type, row, "approved")}>Mark approved</Button>}
+      {isAdmin && type !== "lesson" && row.status === "in_review" && currentApproval && (type !== "unit" || row.source_verification === "verified") && <Button size="sm" onClick={() => void setStatus(type, row, "approved")}>Mark approved</Button>}
       {isAdmin && type === "unit" && row.status === "in_review" && currentApproval && row.source_verification !== "verified" && <p className="w-full text-xs text-warning">Verify the textbook source first. The teacher must then review the updated version.</p>}
       {isAdmin && row.status === "approved" && <Button size="sm" onClick={() => void setStatus(type, row, "published")}>Publish</Button>}
-      {(row.status === "draft" || row.status === "in_review") && (isAdmin || row.created_by === user?.id) && <Button size="sm" variant="ghost" onClick={() => editItem(type, row)}>Edit draft</Button>}
+      {(row.status === "draft" || (isAdmin && row.status === "in_review")) && (isAdmin || row.created_by === user?.id) && <Button size="sm" variant="ghost" onClick={() => editItem(type, row)}>Edit draft</Button>}
       {isAdmin && (row.status === "published" || row.status === "approved") && <Button size="sm" variant="outline" onClick={() => setPendingAction({ kind: "revision", type, row })}>Create new version</Button>}
       {isAdmin && row.status !== "archived" && <Button size="sm" variant="ghost" onClick={() => setPendingAction({ kind: "archive", type, row })}>Archive</Button>}
     </div>;
   };
 
-  const itemsFor = (type: ContentType) => type === "curriculum" ? curricula : type === "unit" ? units : type === "topic" ? topics : lessons;
-  const tabs: { id: StudioTab; label: string }[] = [
+  const itemsFor = (type: ContentType) => type === "curriculum" ? curricula : type === "unit" ? units : type === "topic" ? topics : isTeacher ? lessons.filter((lesson) => lesson.created_by === user?.id) : lessons;
+  const tabs: { id: StudioTab; label: string }[] = isAdmin ? [
     { id: "overview", label: "Overview" }, { id: "curricula", label: "Curricula" },
     { id: "units", label: "Units" }, { id: "topics", label: "Topics" },
     { id: "lessons", label: "Lessons" }, { id: "reviews", label: "Review queue" },
     { id: "history", label: "Version history" },
+  ] : [
+    { id: "overview", label: "Overview" },
+    { id: "lessons", label: "My lessons" },
+    { id: "reviews", label: "Review queue" },
   ];
 
   if (loading) return <div className="flex min-h-[55vh] items-center justify-center gap-3 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin"/>Loading Content Studio…</div>;
@@ -313,7 +322,7 @@ export default function LearnContentStudioPage() {
   return <div className="learn-content-studio mx-auto min-w-0 max-w-7xl space-y-6 pb-10">
     <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div><p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Master Minds · Learn</p><h1 className="mt-1 text-2xl font-extrabold sm:text-3xl">Content Studio</h1><p className="mt-2 max-w-2xl text-sm text-muted-foreground">Create curriculum content, review it carefully and publish only approved, source-grounded learning material.</p></div>
-      <div className="flex items-center gap-2"><Badge variant="outline">{isAdmin ? "Administrator" : "Teacher workspace"}</Badge><Button variant="outline" onClick={() => void load()}><RefreshCw className="mr-2 h-4 w-4"/>Refresh</Button></div>
+      <div className="flex flex-wrap items-center gap-2"><Badge variant="outline">{isAdmin ? "Administrator" : "Teacher workspace"}</Badge>{isTeacher && <Button onClick={() => { resetEditor("lesson"); setTab("lessons"); }}><Plus className="mr-2 h-4 w-4"/>Create lesson</Button>}<Button variant="outline" onClick={() => void load()}><RefreshCw className="mr-2 h-4 w-4"/>Refresh</Button></div>
     </header>
     {error && <Card className="border-destructive/40"><CardContent className="p-4 text-sm text-destructive">{error}</CardContent></Card>}
     <nav className="learn-studio-tabs flex gap-2 overflow-x-auto pb-2" aria-label="Content Studio sections">
@@ -322,18 +331,22 @@ export default function LearnContentStudioPage() {
 
     {tab === "overview" && <>
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {[
-          { label: "Curricula", value: curricula.length, icon: BookOpen },
-          { label: "Draft items", value: draftCount, icon: FileText },
-          { label: "Awaiting review", value: inReview.length, icon: Clock3 },
-          { label: "Published items", value: publishedCount, icon: CheckCircle2 },
-        ].map((metric) => <Card key={metric.label}><CardContent className="flex items-center justify-between p-4"><div><p className="text-sm text-muted-foreground">{metric.label}</p><p className="mt-1 text-2xl font-bold tabular-nums">{metric.value}</p></div><metric.icon className="h-6 w-6 text-primary"/></CardContent></Card>)}
+        {(isAdmin ? [
+          { label: "Pending lesson approvals", value: lessons.filter((item) => item.status === "in_review").length, icon: Clock3 },
+          { label: "Approved lessons", value: lessons.filter((item) => item.status === "approved").length, icon: CheckCircle2 },
+          { label: "Published lessons", value: lessons.filter((item) => item.status === "published").length, icon: BookOpen },
+          { label: "Draft lessons", value: lessons.filter((item) => item.status === "draft").length, icon: FileText },
+        ] : [
+          { label: "My drafts", value: lessons.filter((item) => item.created_by === user?.id && item.status === "draft").length, icon: FileText },
+          { label: "Awaiting Admin", value: lessons.filter((item) => item.created_by === user?.id && item.status === "in_review").length, icon: Clock3 },
+          { label: "Published lessons", value: lessons.filter((item) => item.created_by === user?.id && item.status === "published").length, icon: CheckCircle2 },
+        ]).map((metric) => <Card key={metric.label}><CardContent className="flex items-center justify-between p-4"><div><p className="text-sm text-muted-foreground">{metric.label}</p><p className="mt-1 text-2xl font-bold tabular-nums">{metric.value}</p></div><metric.icon className="h-6 w-6 text-primary"/></CardContent></Card>)}
       </section>
-      <Card><CardHeader><CardTitle>How publishing works</CardTitle><CardDescription>Every item follows a controlled path. Content is not visible to students until it is published.</CardDescription></CardHeader><CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {["Create a draft", "Submit for teacher review", "Independent teacher approval", "Administrator publishes"].map((step, index) => <div key={step} className="rounded-xl border p-4"><p className="text-xs font-bold text-primary">STEP {index + 1}</p><p className="mt-2 text-sm font-semibold">{step}</p></div>)}
+      <Card><CardHeader><CardTitle>{isAdmin ? "Lesson approval process" : "Your lesson workflow"}</CardTitle><CardDescription>{isAdmin ? "Review each teacher submission, then publish approved lessons for eligible students." : "Create your lesson, submit it to Admin, and track its progress here. Students only see it after Admin publishes it."}</CardDescription></CardHeader><CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {(isAdmin ? ["Teacher saves a lesson draft", "Teacher submits to Admin", "Admin approves or rejects", "Admin publishes approved lesson"] : ["Create your lesson", "Save as draft", "Submit to Admin", "Admin reviews and publishes"]).map((step, index) => <div key={step} className="rounded-xl border p-4"><p className="text-xs font-bold text-primary">STEP {index + 1}</p><p className="mt-2 text-sm font-semibold">{step}</p></div>)}
       </CardContent></Card>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card><CardHeader><CardTitle>Recent drafts</CardTitle></CardHeader><CardContent className="space-y-3">{allItems.filter((item) => item.status === "draft").slice(0, 5).map((item) => <div key={item.id} className="flex items-center justify-between gap-3 border-b pb-2 last:border-0"><div><p className="font-medium">{item.title || item.name || item.code}</p><p className="text-xs text-muted-foreground">{LABELS[item.entity_type]} · v{item.version}</p></div><Badge variant="secondary">Draft</Badge></div>)}{draftCount === 0 && <p className="text-sm text-muted-foreground">No drafts yet. Start by creating a curriculum or unit.</p>}</CardContent></Card>
+        <Card><CardHeader><CardTitle>Recent drafts</CardTitle></CardHeader><CardContent className="space-y-3">{allItems.filter((item) => item.status === "draft").slice(0, 5).map((item) => <div key={item.id} className="flex items-center justify-between gap-3 border-b pb-2 last:border-0"><div><p className="font-medium">{item.title || item.name || item.code}</p><p className="text-xs text-muted-foreground">{LABELS[item.entity_type]} · v{item.version}</p></div><Badge variant="secondary">Draft</Badge></div>)}{allItems.filter((item) => item.status === "draft").length === 0 && <p className="text-sm text-muted-foreground">No drafts yet. Start by creating a curriculum or unit.</p>}</CardContent></Card>
         <Card><CardHeader><CardTitle>Review activity</CardTitle></CardHeader><CardContent className="space-y-3">{reviews.slice(0, 5).map((item) => <div key={item.id} className="flex items-center justify-between gap-3 border-b pb-2 last:border-0"><div><p className="font-medium">{LABELS[item.entity_type as ContentType]} review</p><p className="text-xs text-muted-foreground">Version {item.reviewed_version} · {new Date(item.created_at).toLocaleDateString()}</p></div><Badge variant={item.decision === "approved" ? "default" : "outline"}>{item.decision.replace("_", " ")}</Badge></div>)}{reviews.length === 0 && <p className="text-sm text-muted-foreground">No review decisions have been recorded.</p>}</CardContent></Card>
       </div>
     </>}
@@ -393,7 +406,7 @@ export default function LearnContentStudioPage() {
       </div>
     </>}
 
-    {tab === "reviews" && <Card><CardHeader><CardTitle>Independent review queue</CardTitle><CardDescription>Teachers can review submitted content, but cannot review their own work. Administrators publish only after an approval for the current version.</CardDescription></CardHeader><CardContent className="space-y-3">
+    {tab === "reviews" && <Card><CardHeader><CardTitle>{isAdmin ? "Admin approval queue" : "Curriculum review queue"}</CardTitle><CardDescription>{isAdmin ? "Review teacher lesson submissions, approve or reject them, then publish approved lessons for students." : "Review curriculum, unit and topic submissions. Lessons are reviewed and published by Admin."}</CardDescription></CardHeader><CardContent className="space-y-3">
       {inReview.map((item) => <div key={item.entity_type + item.id} className="rounded-xl border p-4"><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-semibold">{item.title || item.name || item.code}</p><p className="text-xs text-muted-foreground">{LABELS[item.entity_type]} · Version {item.version}</p></div><Badge variant="outline">In review</Badge></div><div className="mt-3">{renderStatusActions(item.entity_type, item)}</div></div>)}
       {inReview.length === 0 && <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">The review queue is clear.</p>}
     </CardContent></Card>}

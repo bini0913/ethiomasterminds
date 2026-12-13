@@ -5,17 +5,17 @@
 This checklist covers the full content lifecycle for curriculum, unit, topic and lesson records:
 
 1. Create a draft.
-2. Submit it for independent teacher review.
-3. Record an approval, revision request or rejection.
-4. Apply administrator approval and publication.
+2. For lessons, the teacher submits the draft to Admin; non-lesson curriculum structure retains its independent teacher-review path.
+3. Admin previews each lesson and approves it or rejects it with written feedback.
+4. Admin publishes an approved lesson for eligible students.
 5. Create and publish a later revision without changing the currently published student snapshot.
 6. Archive content and verify it disappears from the student-facing hierarchy while historical records remain.
 
 ## Verified from the current implementation
 
 - The production Learn content tables are empty; this audit did not create or modify production content.
-- RLS separates administrator curriculum management, teacher-authored drafts, teacher review, author feedback and administrator revision history.
-- Database triggers enforce current-version reviews, prohibit self-review, require teacher approval before administrator approval/publication, validate parent hierarchy, and record revisions/publication snapshots.
+- RLS separates administrator lesson approval/publication, teacher-owned lesson drafts and submissions, non-lesson teacher review, author feedback and administrator revision history.
+- Database triggers enforce current-version lesson decisions by Admin, reject teacher lesson-review attempts, return rejected lessons to editable drafts, retain independent teacher review for curricula/units/topics, validate parent hierarchy, and record revisions/publication snapshots.
 - Structured lesson schema v2 is accepted by the current production submission validator, including supported block types and question answer-key validation.
 - Published student content is read through curated publication views; raw publication snapshots are not directly readable by authenticated clients.
 - Content Studio writes now use optimistic version matching for draft edits, status changes, source verification and revision creation. A stale/zero-row update is reported as a conflict instead of a success.
@@ -28,7 +28,7 @@ This checklist covers the full content lifecycle for curriculum, unit, topic and
 
 ## Automated role-lifecycle scenario
 
-The transactional pgTAP scenario `learn_content_studio_role_lifecycle.test.sql` creates four isolated auth identities inside a rollback-only test transaction. It exercises curriculum/unit/topic publication gates, lesson authoring, self-review rejection, independent approval, role-boundary enforcement, student visibility, revision requests, preservation of the old published snapshot, republication and archival. It does not create users or content in production.
+The transactional pgTAP scenario `learn_content_studio_role_lifecycle.test.sql` creates isolated admin, author-teacher, reviewer-teacher and student identities inside a rollback-only test transaction. It exercises curriculum/unit/topic teacher-review gates, teacher lesson authoring and submission, denial of teacher lesson approval, Admin approval/rejection, author feedback, student visibility, preservation of the old published snapshot, republication and archival. It does not create users or content in production.
 
 ## Published-view security boundary
 
@@ -54,8 +54,11 @@ Use dedicated non-production accounts only. Do not use real student accounts or 
 | Administrator | Create curriculum draft | Draft is visible to administrators only |
 | Administrator | Submit curriculum for review | Teacher review queue shows the exact version |
 | Author teacher | Attempt to review own item | Rejected by UI and database |
-| Independent teacher | Approve current version | Review decision is recorded against that version |
-| Administrator | Mark approved, then publish | Student published view receives an immutable snapshot |
+| Teacher author | Submit lesson | Lesson enters the Admin queue and becomes read-only to the author until Admin returns it |
+| Teacher reviewer | Attempt to approve/reject a lesson | Denied by both UI and database; teacher review remains for curriculum, units and topics |
+| Administrator | Preview and approve the current lesson version | Admin decision is recorded against the exact submitted version |
+| Administrator | Reject a lesson with a required note | Lesson returns to the author's editable drafts with feedback |
+| Administrator | Publish an approved lesson | Student published view receives an immutable snapshot |
 | Teacher | Create unit/topic/lesson under permitted published parents | Parent and grade constraints are enforced |
 | Teacher | Submit lesson containing schema v2 blocks | Valid blocks pass; malformed questions or unsupported blocks fail |
 | Independent teacher | Request revision or reject | Item returns to editable draft; review note remains visible |
@@ -67,4 +70,4 @@ Use dedicated non-production accounts only. Do not use real student accounts or 
 
 ## Release gate
 
-Do not call the Content Studio fully end-to-end verified until the staging/manual scenarios above have been exercised with separate administrator, author-teacher, reviewer-teacher and student accounts on web and mobile layouts. CI and database contract tests are necessary but do not replace a real authenticated browser run.
+Do not call the Content Studio fully end-to-end verified until the staging/manual scenarios above have been exercised with separate administrator, author-teacher, non-lesson reviewer-teacher and student accounts on web and mobile layouts. CI and database contract tests are necessary but do not replace a real authenticated browser run.

@@ -478,7 +478,7 @@ test("student completes homework submission with a private attachment", async ({
     request.url().includes("/storage/v1/object/sign/school-homework-attachments/"),
   );
   await homeworkCard.getByRole("button", { name: "View current attachment", exact: true }).click();
-  const attachmentPopup = await popupPromise;
+  const attachmentPopup = await attachmentPopupPromise;
   // Headless Chromium downloads application/pdf responses instead of rendering
   // its built-in PDF viewer. Verify the private signed object is delivered as a
   // download from the popup rather than asserting the popup's URL (which remains
