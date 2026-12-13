@@ -268,6 +268,13 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     await expect(authorReviewCard.getByRole("button", { name: "Approve review", exact: true })).toHaveCount(0);
     await expect(authorReviewCard.getByRole("button", { name: "Preview content", exact: true })).toHaveCount(0);
 
+    // A teacher's own submitted lesson belongs in My lessons as "Awaiting Admin",
+    // never in the teacher's independent curriculum-review queue.
+    await author.page.getByRole("button", { name: "Review queue", exact: true }).click();
+    await expect(author.page.locator("div.rounded-xl.border.p-4").filter({ hasText: "Learn QA Lesson" })).toHaveCount(0);
+    await author.page.getByRole("button", { name: "My lessons", exact: true }).click();
+    await expect(contentCard(author.page, "Learn QA Lesson")).toBeVisible();
+
     console.log("LEARN_STUDIO_QA: request lesson revision");
     await rejectLessonAsAdmin(admin.page, "Learn QA Lesson");
 
