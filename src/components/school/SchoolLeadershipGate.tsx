@@ -53,8 +53,11 @@ export default function SchoolLeadershipGate({ children }: { children: React.Rea
         setError("Your school leadership appointment could not be verified. Please try again or contact the School Manager.");
         setAppointment(null);
       } else {
-        const activeAppointments = ((data ?? []) as SchoolLeadershipAppointment[])
-          .filter((item) => item.position !== "main_director");
+        type RpcLeadershipAppointment = Omit<SchoolLeadershipAppointment, "position"> & {
+          position: SchoolLeadershipAppointment["position"] | "main_director";
+        };
+        const activeAppointments = ((data ?? []) as RpcLeadershipAppointment[])
+          .filter((item): item is SchoolLeadershipAppointment => item.position !== "main_director");
         const selected = activeAppointments.find((item) => item.membership_id === activeMembership?.id)
           ?? activeAppointments[0]
           ?? null;
