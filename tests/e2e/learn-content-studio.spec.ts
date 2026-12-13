@@ -243,25 +243,55 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     await reviewAsTeacher(reviewer.page, "Learn QA Resubmitted Topic");
     await publishAsAdmin(admin.page, "Topics", "Learn QA Resubmitted Topic");
 
-    console.log("LEARN_STUDIO_QA: lesson authoring");
-    // A teacher authors a real structured lesson. The author cannot review their own submission.
+    console.log("LEARN_STUDIO_QA: lesson file import");
+    // A teacher imports a structured package. The curriculum metadata must match
+    // the published Grade 9 Mathematics unit and topic before the draft is saved.
     await author.page.getByRole("button", { name: "Refresh", exact: true }).click();
     await expectStudioReady(author.page);
     await author.page.getByRole("button", { name: "My lessons", exact: true }).click();
-    await author.page.getByLabel("Parent topic").selectOption({ label: "Learn QA Topic" });
-    await author.page.getByLabel("Lesson title").fill("Learn QA Lesson");
-    await author.page.getByLabel("Sequence").fill("1");
-    await author.page.getByLabel("Estimated minutes").fill("12");
-    await author.page.getByLabel("Learning objectives (one per line)").fill("Solve a simple mathematical problem");
-    await author.page.getByLabel("Textbook / source reference").fill("Pages 2–4");
-    await author.page.getByRole("button", { name: "Heading", exact: true }).click();
-    await author.page.getByLabel("Heading text").fill("The main idea");
-    await author.page.getByRole("button", { name: "Question", exact: true }).click();
-    await author.page.getByLabel("Question").fill("Which answer is correct?");
-    const questionBlock = author.page.locator(".learn-block-builder ol > li").filter({ hasText: "Question" }).last();
-    await questionBlock.locator('input[aria-label="Option A"]').fill("Correct answer");
-    await questionBlock.locator('input[aria-label="Option B"]').fill("Incorrect answer");
-    await author.page.getByLabel("Explanation shown after answering").fill("The first option follows the worked example.");
+    await author.page.getByRole("button", { name: "Import lesson file", exact: true }).click();
+    const lessonPackage = {
+      format: "master-minds-lesson",
+      version: 1,
+      metadata: {
+        gradeLevel: 9,
+        subject: "Mathematics",
+        unitCode: "U1",
+        unitTitle: "Learn QA Unit",
+        topicTitle: "Learn QA Topic",
+        lessonTitle: "Learn QA Lesson",
+        sequenceNumber: 1,
+        learningObjectives: ["Solve a simple mathematical problem"],
+        estimatedMinutes: 12,
+        sourceReference: "Pages 2–4",
+      },
+      content: {
+        schemaVersion: 2,
+        format: "blocks",
+        blocks: [
+          { type: "heading", text: "The main idea" },
+          { type: "paragraph", text: "A mathematical explanation prepared as part of the imported lesson." },
+          {
+            type: "question",
+            prompt: "Which answer is correct?",
+            options: [{ id: "A", text: "Correct answer" }, { id: "B", text: "Incorrect answer" }],
+            answerKey: "A",
+            explanation: "The first option follows the worked example.",
+          },
+        ],
+      },
+    };
+    await author.page.getByLabel("Choose lesson file").setInputFiles({
+      name: "learn-qa-lesson.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(lessonPackage)),
+    });
+    await expect(author.page.getByLabel("Lesson title")).toHaveValue("Learn QA Lesson");
+    await expect(author.page.getByLabel("Parent topic")).not.toHaveValue("");
+    await expect(author.page.getByLabel("Sequence")).toHaveValue("1");
+    await expect(author.page.getByLabel("Estimated minutes")).toHaveValue("12");
+    await expect(author.page.getByLabel("Learning objectives (one per line)")).toHaveValue("Solve a simple mathematical problem");
+    await expect(author.page.getByLabel("Textbook / source reference")).toHaveValue("Pages 2–4");
     await author.page.getByRole("button", { name: "Create draft", exact: true }).click();
     await submitForReview(author.page, "Learn QA Lesson");
     const authorReviewCard = contentCard(author.page, "Learn QA Lesson");
