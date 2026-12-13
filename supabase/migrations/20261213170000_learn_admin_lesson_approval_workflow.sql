@@ -59,6 +59,52 @@ CREATE POLICY learn_reviews_author_read ON public.learn_content_reviews
   );
 
 -- Lesson decisions require an administrator; other content keeps the independent teacher reviewer.
+-- Apply lesson approval/rejection in the same transaction as the Admin's decision.
+-- This prevents a recorded approval from being left in the queue if a second client write fails.
+CREATE OR REPLACE FUNCTION public.learn_apply_content_review_outcome()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $
+BEGIN
+  IF NEW.entity_type = 'lesson' AND NEW.decision = 'approved' THEN
+    UPDATE public.learn_lessons
+    SET status = 'approved'
+    WHERE id = NEW.entity_id
+      AND status = 'in_review'
+      AND version = NEW.reviewed_version;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Lesson changed before Admin approval could be applied; refresh and review the latest version';
+    END IF;
+  ELSIF NEW.decision IN ('needs_revision', 'rejected') THEN
+    IF NEW.entity_type = 'curriculum' THEN
+      UPDATE public.learn_curricula
+      SET status = 'draft'
+      WHERE id = NEW.entity_id AND status = 'in_review' AND version = NEW.reviewed_version;
+    ELSIF NEW.entity_type = 'unit' THEN
+      UPDATE public.learn_units
+      SET status = 'draft'
+      WHERE id = NEW.entity_id AND status = 'in_review' AND version = NEW.reviewed_version;
+    ELSIF NEW.entity_type = 'topic' THEN
+      UPDATE public.learn_topics
+      SET status = 'draft'
+      WHERE id = NEW.entity_id AND status = 'in_review' AND version = NEW.reviewed_version;
+    ELSIF NEW.entity_type = 'lesson' THEN
+      UPDATE public.learn_lessons
+      SET status = 'draft'
+      WHERE id = NEW.entity_id AND status = 'in_review' AND version = NEW.reviewed_version;
+      IF NOT FOUND THEN
+        RAISE EXCEPTION 'Lesson changed before Admin rejection could be applied; refresh and review the latest version';
+      END IF;
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$;
+
+REVOKE ALL ON FUNCTION public.learn_apply_content_review_outcome() FROM PUBLIC, anon, authenticated;
+
 CREATE OR REPLACE FUNCTION public.learn_validate_review_submission()
 RETURNS trigger
 LANGUAGE plpgsql
