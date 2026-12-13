@@ -251,7 +251,7 @@ FROM public.learn_lessons WHERE id = 'b4000000-0000-4000-8000-000000000001';
 SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000002', true);
 SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000002","role":"authenticated"}', true);
 SELECT is((SELECT status FROM public.learn_lessons WHERE id = 'b4000000-0000-4000-8000-000000000001'), 'draft', 'revision request returns the exact reviewed lesson to editable draft');
-SELECT is((SELECT count(*)::integer FROM public.learn_content_reviews WHERE entity_type = 'lesson' AND entity_id = 'b4000000-0000-4000-8000-000000000001' AND decision = 'needs_revision'), 1, 'author can read the review feedback attached to their own lesson');
+SELECT is((SELECT count(*)::integer FROM public.learn_content_reviews WHERE entity_type = 'lesson' AND entity_id = 'b4000000-0000-4000-8000-000000000001' AND decision = 'rejected'), 1, 'author can read the rejection feedback attached to their own lesson');
 
 SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000004', true);
 SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000004","role":"authenticated"}', true);
