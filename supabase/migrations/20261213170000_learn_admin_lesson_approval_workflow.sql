@@ -65,8 +65,8 @@ CREATE OR REPLACE FUNCTION public.learn_apply_content_review_outcome()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public, pg_temp
-AS $
+SET search_path = ''
+AS $$
 BEGIN
   IF NEW.entity_type = 'lesson' AND NEW.decision = 'approved' THEN
     UPDATE public.learn_lessons
