@@ -71,23 +71,6 @@ async function reviewAsTeacher(page: Page, title: string) {
   await expect(card.getByRole("button", { name: "Publish", exact: true })).toHaveCount(0);
 }
 
-async function requestRevisionAsTeacher(page: Page, title: string) {
-  await page.getByRole("button", { name: "Refresh", exact: true }).click();
-  await expectStudioReady(page);
-  await page.getByRole("button", { name: "Review queue", exact: true }).click();
-  const card = page.locator("div.rounded-xl.border.p-4").filter({ hasText: title }).first();
-  await expect(card).toBeVisible();
-  await card.getByRole("button", { name: "Preview content", exact: true }).click();
-  await expect(page.getByRole("heading", { name: `Review preview: ${title}` })).toBeVisible();
-  await page.getByRole("dialog").getByRole("button", { name: "Close dialog", exact: true }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await card.getByRole("button", { name: "Request revision", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Request a revision" })).toBeVisible();
-  await page.getByLabel("Explain what needs attention (required)").fill("Please clarify the main explanation and make the worked reasoning easier to follow.");
-  await page.getByRole("button", { name: "Send revision request", exact: true }).click();
-  await expect(page.getByText("The review queue is clear.")).toBeVisible();
-}
-
 async function rejectAsTeacher(page: Page, title: string) {
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
   await expectStudioReady(page);
