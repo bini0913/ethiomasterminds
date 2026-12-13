@@ -119,8 +119,8 @@ UPDATE public.learn_curricula SET status = 'in_review' WHERE id = '9f2e4c10-7b63
 SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000003', true);
 SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000003","role":"authenticated"}', true);
 SELECT is((SELECT count(*)::integer FROM public.learn_curricula WHERE id = '9f2e4c10-7b63-4c9a-9a11-000000000901'), 1, 'independent teacher reviewer can see curriculum submitted for review');
-INSERT INTO public.learn_content_reviews (entity_type, entity_id, reviewed_version, decision, review_note)
-SELECT 'curriculum', id, version, 'approved', 'Curriculum scope and grade alignment checked.'
+INSERT INTO public.learn_content_reviews (entity_type, entity_id, reviewed_version, decision, review_note, reviewer_id)
+SELECT 'curriculum', id, version, 'approved', 'Curriculum scope and grade alignment checked.', 'a1000000-0000-4000-8000-000000000003'
 FROM public.learn_curricula WHERE id = '9f2e4c10-7b63-4c9a-9a11-000000000901';
 
 SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000001', true);
@@ -141,8 +141,8 @@ INSERT INTO public.learn_units (
 UPDATE public.learn_units SET status = 'in_review' WHERE id = 'b2000000-0000-4000-8000-000000000001';
 SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000003', true);
 SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000003","role":"authenticated"}', true);
-INSERT INTO public.learn_content_reviews (entity_type, entity_id, reviewed_version, decision, review_note)
-SELECT 'unit', id, version, 'approved', 'Source and objectives checked.'
+INSERT INTO public.learn_content_reviews (entity_type, entity_id, reviewed_version, decision, review_note, reviewer_id)
+SELECT 'unit', id, version, 'approved', 'Source and objectives checked.', 'a1000000-0000-4000-8000-000000000003'
 FROM public.learn_units WHERE id = 'b2000000-0000-4000-8000-000000000001';
 SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000001', true);
 SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
@@ -155,8 +155,8 @@ VALUES ('b3000000-0000-4000-8000-000000000001', 'b2000000-0000-4000-8000-0000000
 UPDATE public.learn_topics SET status = 'in_review' WHERE id = 'b3000000-0000-4000-8000-000000000001';
 SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000003', true);
 SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000003","role":"authenticated"}', true);
-INSERT INTO public.learn_content_reviews (entity_type, entity_id, reviewed_version, decision, review_note)
-SELECT 'topic', id, version, 'approved', 'Topic source reference checked.'
+INSERT INTO public.learn_content_reviews (entity_type, entity_id, reviewed_version, decision, review_note, reviewer_id)
+SELECT 'topic', id, version, 'approved', 'Topic source reference checked.', 'a1000000-0000-4000-8000-000000000003'
 FROM public.learn_topics WHERE id = 'b3000000-0000-4000-8000-000000000001';
 SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000001', true);
 SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
