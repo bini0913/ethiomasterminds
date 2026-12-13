@@ -46,7 +46,7 @@ export default function SchoolLeadershipGate({ children }: { children: React.Rea
       }
       setLoading(true);
       setError(null);
-      const today = new Date().toLocaleDateString("en-CA");
+      const today = new Date().toISOString().slice(0, 10);
       const { data, error: queryError } = await (supabase as any)
         .from("school_leadership_appointments")
         .select("id,school_id,membership_id,position,division_scope,team_name,permissions,status,start_date,end_date")
