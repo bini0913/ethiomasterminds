@@ -155,7 +155,7 @@ const appRouteTitles: Array<{ prefix: string; title: string }> = [
   { prefix: "/school/teacher", title: "School Teacher Portal" },
   { prefix: "/school/parent", title: "School Parent Portal" },
   { prefix: "/school/finance", title: "School Finance Portal" },
-  { prefix: "/school/student", title: "School Student Portal" },
+  { prefix: "/school/student", title: "School Learning" },
   { prefix: "/school/super-admin", title: "School Network Administration" },
   { prefix: "/manager", title: "School Manager Portal" },
   { prefix: "/manager-dashboard", title: "School Manager Portal" },
@@ -189,7 +189,7 @@ const AppChrome = ({ children }: { children: React.ReactNode }) => {
     "/root-control-portal-9xA7",
   ];
   const isStandalonePortal =
-    location.pathname.startsWith("/school/") ||
+    (location.pathname.startsWith("/school/") && location.pathname !== "/school/student") ||
     standalonePortalPaths.some((path) =>
       location.pathname === path || location.pathname.startsWith(`${path}/`)
     );
