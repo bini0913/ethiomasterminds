@@ -427,8 +427,8 @@ export default function LearnContentStudioPage() {
     {tab === "overview" && <>
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {(isAdmin ? [
-          { label: "Awaiting decision", value: adminLessonQueue.length, detail: "Teacher submissions", icon: Clock3, target: "reviews" as StudioTab },
-          { label: "Ready to publish", value: readyToPublishLessons.length, detail: "Approved lessons", icon: BookOpen, target: "reviews" as StudioTab },
+          { label: "Awaiting decision", value: adminLessonQueue.length, detail: "Teacher submissions", icon: Clock3, target: "reviews" as StudioTab, status: undefined },
+          { label: "Ready to publish", value: readyToPublishLessons.length, detail: "Approved lessons", icon: BookOpen, target: "reviews" as StudioTab, status: undefined },
           { label: "Published", value: lessons.filter((item) => item.status === "published").length, detail: "Visible to students", icon: CheckCircle2, target: "lessons" as StudioTab, status: "published" },
           { label: "Draft lessons", value: lessons.filter((item) => item.status === "draft").length, detail: "Not yet submitted", icon: FileText, target: "lessons" as StudioTab, status: "draft" },
         ] : [
