@@ -35,6 +35,23 @@ for (const destination of loginDestinations) {
     expect(error, `CI fixture sign-in failed for ${destination.email}`).toBeNull();
     expect(data.session).toBeTruthy();
 
+    const unexpectedFinanceRoutes: string[] = [];
+    if (destination.label === "HR Director") {
+      // Keep membership resolution pending long enough to expose any stale
+      // logged-out loading state during the mobile login redirect.
+      await page.route("**/rest/v1/school_memberships*", async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        await route.continue();
+      });
+      page.on("framenavigated", (frame) => {
+        if (frame !== page.mainFrame()) return;
+        const pathname = new URL(frame.url()).pathname;
+        if (pathname === "/finance" || pathname === "/school/finance") {
+          unexpectedFinanceRoutes.push(pathname);
+        }
+      });
+    }
+
     await page.route("**/functions/v1/username-auth", async (route) => {
       const corsHeaders = {
         "Access-Control-Allow-Origin": "http://127.0.0.1:4173",
@@ -67,11 +84,13 @@ for (const destination of loginDestinations) {
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
 
     await page.waitForURL((url) => url.pathname === destination.path, { timeout: 30_000 });
+    expect(unexpectedFinanceRoutes, "HR Director must not pass through a legacy Finance portal while membership appointments resolve").toEqual([]);
     await expect(page.getByRole("heading").first()).toBeVisible({ timeout: 20_000 });
     await expect.poll(async () => (await page.locator("body").innerText()).trim().length).toBeGreaterThan(40);
 
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForURL((url) => url.pathname === destination.path, { timeout: 30_000 });
+    expect(unexpectedFinanceRoutes, "HR Director session restoration must not pass through a legacy Finance portal").toEqual([]);
     await expect(page.getByRole("heading").first()).toBeVisible({ timeout: 20_000 });
     expect(pageErrors, `Unexpected browser errors for ${destination.label} sign-in`).toEqual([]);
   });
