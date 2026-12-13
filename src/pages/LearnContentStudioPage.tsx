@@ -429,13 +429,13 @@ export default function LearnContentStudioPage() {
         {(isAdmin ? [
           { label: "Awaiting decision", value: adminLessonQueue.length, detail: "Teacher submissions", icon: Clock3, target: "reviews" as StudioTab },
           { label: "Ready to publish", value: readyToPublishLessons.length, detail: "Approved lessons", icon: BookOpen, target: "reviews" as StudioTab },
-          { label: "Published", value: lessons.filter((item) => item.status === "published").length, detail: "Visible to students", icon: CheckCircle2, target: "lessons" as StudioTab },
-          { label: "Draft lessons", value: lessons.filter((item) => item.status === "draft").length, detail: "Not yet submitted", icon: FileText, target: "lessons" as StudioTab },
+          { label: "Published", value: lessons.filter((item) => item.status === "published").length, detail: "Visible to students", icon: CheckCircle2, target: "lessons" as StudioTab, status: "published" },
+          { label: "Draft lessons", value: lessons.filter((item) => item.status === "draft").length, detail: "Not yet submitted", icon: FileText, target: "lessons" as StudioTab, status: "draft" },
         ] : [
-          { label: "My drafts", value: lessons.filter((item) => item.created_by === user?.id && item.status === "draft").length, detail: "Ready when you are", icon: FileText, target: "lessons" as StudioTab },
-          { label: "Awaiting Admin", value: lessons.filter((item) => item.created_by === user?.id && item.status === "in_review").length, detail: "Submitted for a decision", icon: Clock3, target: "lessons" as StudioTab },
-          { label: "Published lessons", value: lessons.filter((item) => item.created_by === user?.id && item.status === "published").length, detail: "Live for students", icon: CheckCircle2, target: "lessons" as StudioTab },
-        ]).map((metric) => <button key={metric.label} type="button" onClick={() => { setTab(metric.target); if (metric.target === "lessons") resetEditor("lesson", false); }} className="text-left">
+          { label: "My drafts", value: lessons.filter((item) => item.created_by === user?.id && item.status === "draft").length, detail: "Ready when you are", icon: FileText, target: "lessons" as StudioTab, status: "draft" },
+          { label: "Awaiting Admin", value: lessons.filter((item) => item.created_by === user?.id && item.status === "in_review").length, detail: "Submitted for a decision", icon: Clock3, target: "lessons" as StudioTab, status: "in_review" },
+          { label: "Published lessons", value: lessons.filter((item) => item.created_by === user?.id && item.status === "published").length, detail: "Live for students", icon: CheckCircle2, target: "lessons" as StudioTab, status: "published" },
+        ]).map((metric) => <button key={metric.label} type="button" onClick={() => { setTab(metric.target); if (metric.target === "lessons") { resetEditor("lesson", false); setStatusFilter(metric.status || "all"); } }} className="text-left">
           <Card className="h-full transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md">
             <CardContent className="flex items-center justify-between gap-3 p-4 sm:p-5">
               <div className="min-w-0">
@@ -642,7 +642,7 @@ export default function LearnContentStudioPage() {
                 </div>
                 <Field label="Parent topic"><select required className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={form.topic_id} onChange={(e) => setForm({ ...form, topic_id: e.target.value })}><option value="">Choose a topic you can access</option>{topics.filter((item) => { const parentUnit = units.find((unit) => unit.id === item.unit_id); const parentCurriculum = curricula.find((curriculum) => curriculum.id === parentUnit?.curriculum_id); return parentUnit && parentUnit.status !== "archived" && parentCurriculum?.status === "published" && (isAdmin ? item.status !== "archived" : item.status === "published" || (item.created_by === user?.id && ["draft", "in_review"].includes(item.status))); }).map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></Field>
                 <Field label="Lesson title"><Input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })}/></Field>
-                <div className="grid grid-cols-2 gap-3"><Field label="Sequence"><Input type="number" min="1" required value={form.sequence_number} onChange={(e) => setForm({ ...form, sequence_number: e.target.value })}/></Field><Field label="Estimated minutes"><Input type="number" min="1" max="240" value={form.estimated_minutes} onChange={(e) => setForm({ ...form, estimated_minutes: e.target.value })}/></Field></div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><Field label="Sequence"><Input type="number" min="1" required value={form.sequence_number} onChange={(e) => setForm({ ...form, sequence_number: e.target.value })}/></Field><Field label="Estimated minutes"><Input type="number" min="1" max="240" value={form.estimated_minutes} onChange={(e) => setForm({ ...form, estimated_minutes: e.target.value })}/></Field></div>
               </section>
 
               <section className="space-y-4 rounded-2xl border border-border/80 p-4">
