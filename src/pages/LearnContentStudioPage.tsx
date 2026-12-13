@@ -404,6 +404,7 @@ export default function LearnContentStudioPage() {
         const queueCount = item.id === "reviews" ? (isAdmin ? adminLessonQueue.length + readyToPublishLessons.length : teacherCurriculumQueue.length) : 0;
         return <Button
           key={item.id}
+          aria-label={item.label}
           aria-current={active ? "page" : undefined}
           size="sm"
           variant={active ? "secondary" : "ghost"}
@@ -417,7 +418,7 @@ export default function LearnContentStudioPage() {
           }}
         >
           {item.label}
-          {queueCount > 0 && <span className="ml-1 rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-bold leading-none text-primary-foreground">{queueCount}</span>}
+          {queueCount > 0 && <span aria-hidden="true" className="ml-1 rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-bold leading-none text-primary-foreground">{queueCount}</span>}
         </Button>;
       })}
     </nav>
