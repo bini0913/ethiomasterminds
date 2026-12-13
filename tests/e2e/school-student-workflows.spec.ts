@@ -642,7 +642,7 @@ test("student library shows a real school-approved resource and opens its PDF", 
   // Scope to this resource card so retry-created fixtures cannot make the
   // "Open PDF" locator ambiguous.
   const resourceHeading = page.getByRole("heading", { name: resourceTitle, exact: true });
-  const resourceCard = page.locator("section").filter({ has: resourceHeading });
+  const resourceCard = resourceHeading.locator("xpath=ancestor::section[1]");
   await expect(resourceCard).toHaveCount(1);
   const pdfLink = resourceCard.getByRole("link", { name: "Open PDF", exact: true });
   const pdfHref = await pdfLink.getAttribute("href");
