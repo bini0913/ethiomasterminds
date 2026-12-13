@@ -47,7 +47,7 @@ export default function SchoolPortalGate({
     let cancelled = false;
     const verifyLeadership = async () => {
       setLeadershipCheck("checking");
-      const today = new Date().toLocaleDateString("en-CA");
+      const today = new Date().toISOString().slice(0, 10);
       const { data, error: queryError } = await (supabase as any)
         .from("school_leadership_appointments")
         .select("id")
