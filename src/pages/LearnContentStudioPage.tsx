@@ -328,10 +328,11 @@ export default function LearnContentStudioPage() {
         <Button size="sm" variant="outline" onClick={() => openReviewDecision(type, row, "needs_revision")}><RefreshCw className="mr-1 h-4 w-4"/>Request revision</Button>
         <Button size="sm" variant="destructive" onClick={() => openReviewDecision(type, row, "rejected")}><XCircle className="mr-1 h-4 w-4"/>Reject</Button>
       </>}
-      {isAdmin && type === "lesson" && row.status === "in_review" && <>
+      {isAdmin && type === "lesson" && row.status === "in_review" && row.created_by && <>
         <Button size="sm" onClick={() => openReviewDecision(type, row, "approved")}><CheckCircle2 className="mr-1 h-4 w-4"/>Approve lesson</Button>
         <Button size="sm" variant="destructive" onClick={() => openReviewDecision(type, row, "rejected")}><XCircle className="mr-1 h-4 w-4"/>Reject lesson</Button>
       </>}
+      {isAdmin && type === "lesson" && row.status === "in_review" && !row.created_by && <p className="w-full rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs leading-5 text-muted-foreground">This lesson needs a teacher author assigned before Admin can approve or reject it.</p>}
       {isAdmin && type !== "lesson" && row.status === "draft" && <Button size="sm" variant="outline" onClick={() => void setStatus(type, row, "in_review")}>Submit for review</Button>}
       {isTeacher && row.status === "draft" && row.created_by === user?.id && <Button size="sm" variant="outline" onClick={() => void setStatus(type, row, "in_review")}>Submit to Admin</Button>}
       {isAdmin && type === "unit" && (row.status === "draft" || row.status === "in_review") && row.source_verification !== "verified" && row.source_title && row.source_reference && <Button size="sm" variant="outline" onClick={() => void verifyUnitSource(row)}><ShieldCheck className="mr-1 h-4 w-4"/>Verify source</Button>}
