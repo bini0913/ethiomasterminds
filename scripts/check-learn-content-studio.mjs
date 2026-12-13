@@ -55,6 +55,17 @@ assert.ok(page.includes('type === "lesson" ? isAdmin : isTeacher'), "Lesson revi
 assert.ok(page.includes('label: "My lessons"') && page.includes("Create lesson"), "Teacher workspace must focus on creating and tracking their own lessons");
 assert.ok(page.includes("Admin approval queue") && page.includes("Curriculum review queue"), "Admin lesson approvals must be separated from non-lesson teacher reviews");
 
+assert.ok(page.includes('const adminLessonQueue = lessons.filter((item) => item.status === "in_review")'), "Admin approval queue must contain lesson submissions only");
+assert.ok(page.includes('item.entity_type !== "lesson" && item.created_by !== user?.id'), "Teacher review queue must exclude lessons and the current teacher's own submissions");
+assert.ok(page.includes('const readyToPublishLessons = lessons.filter((item) => item.status === "approved")'), "Admin must have a separate approved-to-publish queue");
+assert.ok(page.includes("adminLessonQueue.map") && page.includes("readyToPublishLessons.map") && page.includes("teacherCurriculumQueue.map"), "Teacher and Admin must have distinct role-aware queue panels");
+assert.ok(page.includes("contentSearch") && page.includes("statusFilter") && page.includes("Search by lesson, topic, subject or grade"), "Content libraries must support contextual search and status filtering");
+assert.ok(page.includes("contentContextFor") && page.includes("Updated") && page.includes("Version"), "Content cards must expose curriculum context, version and recency");
+assert.ok(page.includes("Submitted lessons are read-only during Admin review") && page.includes('type !== "lesson" && row.status === "in_review"'), "Admin must not edit a lesson submitted for approval");
+assert.ok(page.includes('aria-current={active ? "page" : undefined}') && !page.includes('role="tablist"'), "Section navigation must retain native, accessible button semantics");
+assert.ok(page.includes("Create clear, engaging lessons") || page.includes("Build clear, engaging lessons"), "Teacher landing page must explain the lesson-authoring task");
+
+
 assert.ok(page.includes("Explain what needs attention (required)") && page.includes("Send revision request"), "Revision requests and rejections must collect actionable written feedback");
 assert.ok(page.includes("savingReview") && page.includes("disabled={savingReview}"), "Review submission must prevent duplicate actions while saving");
 assert.ok(lifecycleTest.includes("learn-qa-admin@example.test") && lifecycleTest.includes("learn-qa-author@example.test") && lifecycleTest.includes("learn-qa-reviewer@example.test") && lifecycleTest.includes("learn-qa-student@example.test"), "Database lifecycle test must use isolated admin, author, reviewer and student identities");
