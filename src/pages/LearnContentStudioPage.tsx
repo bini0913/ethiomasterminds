@@ -581,7 +581,7 @@ export default function LearnContentStudioPage() {
           </CardContent>
         </Card>
 
-        {editorOpen && <Card className="learn-studio-editor min-w-0 overflow-hidden">
+        {editorOpen && <Card className="learn-studio-editor order-first min-w-0 overflow-hidden xl:order-last">
           <CardHeader className="border-b border-border/70 bg-muted/20">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
@@ -634,14 +634,36 @@ export default function LearnContentStudioPage() {
               <Field label="Textbook / source reference"><Input required value={form.source_reference} onChange={(e) => setForm({ ...form, source_reference: e.target.value })} placeholder="Pages 15–17"/></Field>
             </>}
             {editorType === "lesson" && <>
-              <Field label="Parent topic"><select required className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={form.topic_id} onChange={(e) => setForm({ ...form, topic_id: e.target.value })}><option value="">Choose a topic you can access</option>{topics.filter((item) => { const parentUnit = units.find((unit) => unit.id === item.unit_id); const parentCurriculum = curricula.find((curriculum) => curriculum.id === parentUnit?.curriculum_id); return parentUnit && parentUnit.status !== "archived" && parentCurriculum?.status === "published" && (isAdmin ? item.status !== "archived" : item.status === "published" || (item.created_by === user?.id && ["draft", "in_review"].includes(item.status))); }).map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></Field>
-              <Field label="Lesson title"><Input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })}/></Field>
-              <div className="grid grid-cols-2 gap-3"><Field label="Sequence"><Input type="number" min="1" required value={form.sequence_number} onChange={(e) => setForm({ ...form, sequence_number: e.target.value })}/></Field><Field label="Estimated minutes"><Input type="number" min="1" max="240" value={form.estimated_minutes} onChange={(e) => setForm({ ...form, estimated_minutes: e.target.value })}/></Field></div>
-              <Field label="Learning objectives (one per line)"><Textarea value={form.learning_objectives} onChange={(e) => setForm({ ...form, learning_objectives: e.target.value })}/></Field>
-              <Field label="Textbook / source reference"><Input required value={form.source_reference} onChange={(e) => setForm({ ...form, source_reference: e.target.value })}/></Field>
-              <div className="flex flex-wrap items-center justify-between gap-3 border-y border-border py-3"><p className="text-sm font-bold">Lesson workspace</p><LessonStudentPreview value={form.body} title={form.title} sourceReference={form.source_reference} /></div>
-              <LessonBlockBuilder value={form.body} onChange={(body) => setForm({ ...form, body })} />
-              <p className="text-xs text-muted-foreground">Use heading, paragraph, markdown, example, formula, image, callout, divider and question blocks. Answer keys and explanations are withheld from students until an answer is submitted. Existing Markdown lessons remain readable.</p>
+              <section className="space-y-4 rounded-2xl border border-border/80 p-4">
+                <div>
+                  <p className="text-sm font-semibold">Lesson details</p>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">Place this lesson in the right subject and topic, then give it a clear title and learning time.</p>
+                </div>
+                <Field label="Parent topic"><select required className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={form.topic_id} onChange={(e) => setForm({ ...form, topic_id: e.target.value })}><option value="">Choose a topic you can access</option>{topics.filter((item) => { const parentUnit = units.find((unit) => unit.id === item.unit_id); const parentCurriculum = curricula.find((curriculum) => curriculum.id === parentUnit?.curriculum_id); return parentUnit && parentUnit.status !== "archived" && parentCurriculum?.status === "published" && (isAdmin ? item.status !== "archived" : item.status === "published" || (item.created_by === user?.id && ["draft", "in_review"].includes(item.status))); }).map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></Field>
+                <Field label="Lesson title"><Input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })}/></Field>
+                <div className="grid grid-cols-2 gap-3"><Field label="Sequence"><Input type="number" min="1" required value={form.sequence_number} onChange={(e) => setForm({ ...form, sequence_number: e.target.value })}/></Field><Field label="Estimated minutes"><Input type="number" min="1" max="240" value={form.estimated_minutes} onChange={(e) => setForm({ ...form, estimated_minutes: e.target.value })}/></Field></div>
+              </section>
+
+              <section className="space-y-4 rounded-2xl border border-border/80 p-4">
+                <div>
+                  <p className="text-sm font-semibold">Learning goals & source</p>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">State what students should learn and reference the textbook material used to create this lesson.</p>
+                </div>
+                <Field label="Learning objectives (one per line)"><Textarea value={form.learning_objectives} onChange={(e) => setForm({ ...form, learning_objectives: e.target.value })}/></Field>
+                <Field label="Textbook / source reference"><Input required value={form.source_reference} onChange={(e) => setForm({ ...form, source_reference: e.target.value })}/></Field>
+              </section>
+
+              <section className="space-y-4 rounded-2xl border border-border/80 p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold">Lesson content</p>
+                    <p className="mt-1 text-xs leading-5 text-muted-foreground">Build the learning experience with explanations, examples, visual aids and questions.</p>
+                  </div>
+                  <LessonStudentPreview value={form.body} title={form.title} sourceReference={form.source_reference}/>
+                </div>
+                <LessonBlockBuilder value={form.body} onChange={(body) => setForm({ ...form, body })}/>
+                <p className="text-xs leading-5 text-muted-foreground">Answer keys and explanations are withheld from students until an answer is submitted. Existing Markdown lessons remain readable.</p>
+              </section>
             </>}
             <div className="learn-studio-save sticky bottom-0 -mx-4 flex flex-wrap gap-2 border-t border-border bg-background/95 px-4 pt-4 pb-1 backdrop-blur sm:-mx-6 sm:px-6"><Button type="submit" disabled={saving}>{saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Plus className="mr-2 h-4 w-4"/>}{editingId ? "Save draft" : "Create draft"}</Button><Button type="button" variant="outline" onClick={() => resetEditor(editorType)}>Clear form</Button></div>
           </form>}
