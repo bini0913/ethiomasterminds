@@ -47,23 +47,18 @@ export default function SchoolPortalGate({
     let cancelled = false;
     const verifyLeadership = async () => {
       setLeadershipCheck("checking");
-      const today = new Date().toISOString().slice(0, 10);
       const { data, error: queryError } = await (supabase as any)
-        .from("school_leadership_appointments")
-        .select("id")
-        .in("membership_id", membershipIds)
-        .eq("status", "active")
-        .lte("start_date", today)
-        .or(`end_date.is.null,end_date.gte.${today}`)
-        .limit(1)
-        .maybeSingle();
+        .rpc("school_get_my_active_leadership_appointments");
 
       if (cancelled) return;
       if (queryError) {
         setLeadershipCheck("error");
         return;
       }
-      setLeadershipCheck(data ? "assigned" : "none");
+      const hasLeadershipAppointment = (data ?? []).some((appointment: { membership_id: string }) =>
+        membershipIds.includes(appointment.membership_id)
+      );
+      setLeadershipCheck(hasLeadershipAppointment ? "assigned" : "none");
     };
 
     void verifyLeadership();
