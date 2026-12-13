@@ -637,13 +637,15 @@ test("student library shows a real school-approved resource and opens its PDF", 
   await expect(page.getByRole("heading", { name: /Hello, CI Student/i })).toBeVisible({ timeout: 30_000 });
   await navigate(page, "Textbooks & Library", testInfo.project.name === "mobile-chromium");
   await expect(page.getByRole("heading", { name: resourceTitle, exact: true })).toBeVisible({ timeout: 20_000 });
-  const pdfLink = page.getByRole("link", { name: "Open PDF" });
-  await expect(pdfLink).toHaveAttribute("href", /\/storage\/v1\/object\/public\/library-files\//);
-  // Chromium's headless PDF viewer can hand this fixture to the download
-  // manager and keep the popup URL at about:blank. Observe the browser context
-  // so the test verifies the actual object response regardless of PDF viewer.
+  const resourceCard = page.locator("section").filter({
+    has: page.getByRole("heading", { name: resourceTitle, exact: true }),
+  });
+  const pdfLink = resourceCard.getByRole("link", { name: "Open PDF", exact: true });
+  await expect(pdfLink).toHaveAttribute("href", /\/storage\/v1\/object\/sign\/library-files\//);
+  // School library files are private. Verify the authorized signed object URL
+  // and response rather than expecting a public bucket URL.
   const pdfResponsePromise = page.context().waitForEvent("response", (response) =>
-    response.url().includes("/storage/v1/object/public/library-files/")
+    response.url().includes("/storage/v1/object/sign/library-files/")
   );
   await pdfLink.click();
   const pdfResponse = await pdfResponsePromise;
