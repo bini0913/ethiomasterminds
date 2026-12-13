@@ -783,6 +783,6 @@ test("school students can open their school workspace from the shared student na
     .or(page.getByRole("button", { name: "School", exact: true }))
     .or(page.getByRole("link", { name: "School", exact: true }))
     .click();
-  await expect(page).toHaveURL(/\\/school\\/student/);
+  await expect(page).toHaveURL(/\/school\/student/);
   await expect(page.getByRole("navigation", { name: "School learning sections" })).toBeVisible();
 });
