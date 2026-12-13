@@ -213,7 +213,6 @@ SELECT is((SELECT count(*)::integer FROM public.learn_lessons WHERE id = 'b40000
 INSERT INTO public.learn_content_reviews (entity_type, entity_id, reviewed_version, decision, review_note)
 SELECT 'lesson', id, version, 'approved', 'Lesson accuracy, source and question answer key checked.'
 FROM public.learn_lessons WHERE id = 'b4000000-0000-4000-8000-000000000001';
-UPDATE public.learn_lessons SET status = 'approved' WHERE id = 'b4000000-0000-4000-8000-000000000001';
 UPDATE public.learn_lessons SET status = 'published' WHERE id = 'b4000000-0000-4000-8000-000000000001';
 
 -- Student sees the published snapshot, not the raw draft/review/revision tables.
@@ -271,7 +270,6 @@ FROM public.learn_lessons WHERE id = 'b4000000-0000-4000-8000-000000000001';
 
 SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000001', true);
 SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
-UPDATE public.learn_lessons SET status = 'approved' WHERE id = 'b4000000-0000-4000-8000-000000000001';
 UPDATE public.learn_lessons SET status = 'published' WHERE id = 'b4000000-0000-4000-8000-000000000001';
 
 SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000004', true);
