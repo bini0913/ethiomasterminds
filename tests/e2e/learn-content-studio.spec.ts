@@ -47,7 +47,9 @@ function contentCard(page: Page, title: string) {
 async function submitForReview(page: Page, title: string) {
   const card = contentCard(page, title);
   await expect(card).toBeVisible();
-  await card.getByRole("button", { name: "Submit for review", exact: true }).click();
+  const submitButton = card.getByRole("button", { name: "Submit for review", exact: true });
+  if (await submitButton.count()) await submitButton.click();
+  else await card.getByRole("button", { name: "Submit to Admin", exact: true }).click();
   await expect(card).toContainText("in review");
 }
 
@@ -97,6 +99,45 @@ async function rejectAsTeacher(page: Page, title: string) {
   await page.getByLabel("Explain what needs attention (required)").fill("The source alignment is insufficient. Rework this submission before it is reviewed again.");
   await page.getByRole("button", { name: "Confirm rejection", exact: true }).click();
   await expect(page.getByText("The review queue is clear.")).toBeVisible();
+}
+
+async function approveLessonAsAdmin(page: Page, title: string) {
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expectStudioReady(page);
+  await page.getByRole("button", { name: "Review queue", exact: true }).click();
+  const card = page.locator("div.rounded-xl.border.p-4").filter({ hasText: title }).first();
+  await expect(card).toBeVisible();
+  await card.getByRole("button", { name: "Preview content", exact: true }).click();
+  await expect(page.getByRole("heading", { name: `Review preview: ${title}` })).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Close dialog", exact: true }).click();
+  await card.getByRole("button", { name: "Approve lesson", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Approve this review" })).toBeVisible();
+  await page.getByRole("button", { name: "Confirm approval", exact: true }).click();
+  await expect(page.getByText("The review queue is clear.")).toBeVisible();
+}
+
+async function rejectLessonAsAdmin(page: Page, title: string) {
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expectStudioReady(page);
+  await page.getByRole("button", { name: "Review queue", exact: true }).click();
+  const card = page.locator("div.rounded-xl.border.p-4").filter({ hasText: title }).first();
+  await expect(card).toBeVisible();
+  await card.getByRole("button", { name: "Preview content", exact: true }).click();
+  await expect(page.getByRole("heading", { name: `Review preview: ${title}` })).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Close dialog", exact: true }).click();
+  await card.getByRole("button", { name: "Reject lesson", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Reject this submission" })).toBeVisible();
+  await page.getByLabel("Explain what needs attention (required)").fill("Please clarify the main explanation and improve the source alignment before resubmission.");
+  await page.getByRole("button", { name: "Confirm rejection", exact: true }).click();
+  await expect(page.getByText("The review queue is clear.")).toBeVisible();
+}
+
+async function publishApprovedLessonAsAdmin(page: Page, title: string) {
+  await page.getByRole("button", { name: "Lessons", exact: true }).click();
+  const card = contentCard(page, title);
+  await expect(card.getByRole("button", { name: "Publish", exact: true })).toBeVisible();
+  await card.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(card).toContainText("published");
 }
 
 async function publishAsAdmin(page: Page, tab: string, title: string) {
@@ -151,7 +192,7 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
 
     await reviewer.page.goto("/learn/studio", { waitUntil: "domcontentloaded" });
     await expectStudioReady(reviewer.page);
-    await expect(reviewer.page.getByRole("button", { name: "Review queue", exact: true })).toBeVisible();
+    await expect(reviewer.page.getByRole("button", { name: "Review queue", exact: true })).toHaveCount(0);
 
     console.log("LEARN_STUDIO_QA: curriculum workflow");
     // The migration supplies the draft Oromia curriculum for this test. Review and
@@ -218,7 +259,7 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     // A teacher authors a real structured lesson. The author cannot review their own submission.
     await author.page.getByRole("button", { name: "Refresh", exact: true }).click();
     await expectStudioReady(author.page);
-    await author.page.getByRole("button", { name: "Lessons", exact: true }).click();
+    await author.page.getByRole("button", { name: "My lessons", exact: true }).click();
     await author.page.getByLabel("Parent topic").selectOption({ label: "Learn QA Topic" });
     await author.page.getByLabel("Lesson title").fill("Learn QA Lesson");
     await author.page.getByLabel("Sequence").fill("1");
@@ -240,7 +281,7 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     await expect(authorReviewCard.getByRole("button", { name: "Preview content", exact: true })).toHaveCount(0);
 
     console.log("LEARN_STUDIO_QA: request lesson revision");
-    await requestRevisionAsTeacher(reviewer.page, "Learn QA Lesson");
+    await rejectLessonAsAdmin(admin.page, "Learn QA Lesson");
 
     console.log("LEARN_STUDIO_QA: author revision");
     // The author sees actionable feedback, revises the draft and resubmits it.
@@ -252,8 +293,8 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     await author.page.getByLabel("Heading text").fill("Revised main idea");
     await author.page.getByRole("button", { name: "Save draft", exact: true }).click();
     await submitForReview(author.page, "Learn QA Lesson");
-    await reviewAsTeacher(reviewer.page, "Learn QA Lesson");
-    await publishAsAdmin(admin.page, "Lessons", "Learn QA Lesson");
+    await approveLessonAsAdmin(admin.page, "Learn QA Lesson");
+    await publishApprovedLessonAsAdmin(admin.page, "Learn QA Lesson");
 
     console.log("LEARN_STUDIO_QA: first publication");
     // Students receive only the published snapshot, not the new draft version.
@@ -274,9 +315,14 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     await lessonCard.getByRole("button", { name: "Create new version", exact: true }).click();
     await admin.page.getByRole("button", { name: "Create draft version", exact: true }).click();
     await expect(admin.page.getByLabel("Lesson title")).toHaveValue("Learn QA Lesson");
-    await admin.page.getByLabel("Lesson title").fill("Learn QA Lesson v2");
-    await admin.page.getByRole("button", { name: "Save draft", exact: true }).click();
-    await submitForReview(admin.page, "Learn QA Lesson v2");
+    await author.page.getByRole("button", { name: "Refresh", exact: true }).click();
+    await expectStudioReady(author.page);
+    await author.page.getByRole("button", { name: "My lessons", exact: true }).click();
+    const authorRevision = contentCard(author.page, "Learn QA Lesson");
+    await authorRevision.getByRole("button", { name: "Edit draft", exact: true }).click();
+    await author.page.getByLabel("Lesson title").fill("Learn QA Lesson v2");
+    await author.page.getByRole("button", { name: "Save draft", exact: true }).click();
+    await submitForReview(author.page, "Learn QA Lesson v2");
 
     const liveSnapshotDuringRevision = await student.client
       .from("learn_published_lessons")
@@ -291,8 +337,8 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     expect(unpublishedRevision.error).toBeNull();
     expect(unpublishedRevision.data).toHaveLength(0);
 
-    await reviewAsTeacher(reviewer.page, "Learn QA Lesson v2");
-    await publishAsAdmin(admin.page, "Lessons", "Learn QA Lesson v2");
+    await approveLessonAsAdmin(admin.page, "Learn QA Lesson v2");
+    await publishApprovedLessonAsAdmin(admin.page, "Learn QA Lesson v2");
 
     // Archiving requires confirmation; cancelling leaves the published lesson live.
     lessonCard = contentCard(admin.page, "Learn QA Lesson v2");
@@ -318,8 +364,8 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     await author.page.getByRole("textbox", { name: "Text", exact: true }).fill("This lesson becomes available after the first lesson is completed.");
     await author.page.getByRole("button", { name: "Create draft", exact: true }).click();
     await submitForReview(author.page, "Learn QA Lesson 2");
-    await reviewAsTeacher(reviewer.page, "Learn QA Lesson 2");
-    await publishAsAdmin(admin.page, "Lessons", "Learn QA Lesson 2");
+    await approveLessonAsAdmin(admin.page, "Learn QA Lesson 2");
+    await publishApprovedLessonAsAdmin(admin.page, "Learn QA Lesson 2");
 
     console.log("LEARN_STUDIO_QA: student visibility");
     // Students cannot enter the Content Studio and receive the new version only after publication.
