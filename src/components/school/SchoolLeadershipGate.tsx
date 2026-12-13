@@ -46,16 +46,8 @@ export default function SchoolLeadershipGate({ children }: { children: React.Rea
       }
       setLoading(true);
       setError(null);
-      const today = new Date().toISOString().slice(0, 10);
       const { data, error: queryError } = await (supabase as any)
-        .from("school_leadership_appointments")
-        .select("id,school_id,membership_id,position,division_scope,team_name,permissions,status,start_date,end_date")
-        .in("membership_id", membershipIds)
-        .eq("status", "active")
-        .neq("position", "main_director")
-        .lte("start_date", today)
-        .or(`end_date.is.null,end_date.gte.${today}`)
-        .order("start_date", { ascending: false });
+        .rpc("school_get_my_active_leadership_appointments");
       if (cancelled) return;
       if (queryError) {
         setError("Your school leadership appointment could not be verified. Please try again or contact the School Manager.");
