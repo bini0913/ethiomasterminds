@@ -7,13 +7,14 @@ import {
 import { toast } from "sonner";
 import { supabase, SUPABASE_URL } from "@/integrations/supabase/client";
 import { useSchoolPortal } from "@/context/SchoolPortalContext";
-type SchoolNavItem = { id: string; label: string; icon: React.ComponentType<{ className?: string }> };
 import {
   SchoolPageHeading, SchoolMetric, SchoolPanel, SchoolStatus, SchoolEmptyState,
   SchoolPrimaryButton, SchoolSecondaryButton, SchoolField,
   schoolInputClass, schoolTextareaClass, schoolSelectClass,
 } from "@/components/school/SchoolPortalPrimitives";
 import { getPdfPublicUrl } from "@/lib/libraryApi";
+
+type SchoolNavItem = { id: string; label: string; icon: React.ComponentType<{ className?: string }> };
 
 const navItems: SchoolNavItem[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
