@@ -52,6 +52,7 @@ export function SchoolPortalProvider({ children }: { children: React.ReactNode }
   const refresh = useCallback(async () => {
     const requestId = ++refreshSequence.current;
     const requestedUserId = user?.id ?? null;
+    const requestedUserRole = user?.role ?? null;
 
     if (!requestedUserId) {
       setMemberships([]);
@@ -123,7 +124,7 @@ export function SchoolPortalProvider({ children }: { children: React.ReactNode }
       setMemberships(nextMemberships);
       setActiveMembershipId((current) => {
         if (current && nextMemberships.some((membership) => membership.id === current)) return current;
-        return nextMemberships.find((membership) => membership.school_role === user.role)?.id
+        return nextMemberships.find((membership) => membership.school_role === requestedUserRole)?.id
           ?? nextMemberships[0]?.id
           ?? null;
       });
