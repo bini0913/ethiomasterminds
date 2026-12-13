@@ -96,7 +96,7 @@ async function approveLessonAsAdmin(page: Page, title: string) {
   await card.getByRole("button", { name: "Approve lesson", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Approve this review" })).toBeVisible();
   await page.getByRole("button", { name: "Confirm approval", exact: true }).click();
-  await expect(page.getByText("The review queue is clear.")).toBeVisible();
+  await expect(page.getByText("No lessons need a decision", { exact: true })).toBeVisible();
 }
 
 async function rejectLessonAsAdmin(page: Page, title: string) {
@@ -112,7 +112,7 @@ async function rejectLessonAsAdmin(page: Page, title: string) {
   await expect(page.getByRole("heading", { name: "Reject this submission" })).toBeVisible();
   await page.getByLabel("Explain what needs attention (required)").fill("Please clarify the main explanation and improve the source alignment before resubmission.");
   await page.getByRole("button", { name: "Confirm rejection", exact: true }).click();
-  await expect(page.getByText("The review queue is clear.")).toBeVisible();
+  await expect(page.getByText("No lessons need a decision", { exact: true })).toBeVisible();
 }
 
 async function publishApprovedLessonAsAdmin(page: Page, title: string) {
