@@ -637,19 +637,33 @@ test("student library shows a real school-approved resource and opens its PDF", 
   await expect(page.getByRole("heading", { name: /Hello, CI Student/i })).toBeVisible({ timeout: 30_000 });
   await navigate(page, "Textbooks & Library", testInfo.project.name === "mobile-chromium");
   await expect(page.getByRole("heading", { name: resourceTitle, exact: true })).toBeVisible({ timeout: 20_000 });
-  const resourceCard = page.locator("section").filter({
-    has: page.getByRole("heading", { name: resourceTitle, exact: true }),
-  });
+  // The library-files bucket is intentionally private. Each approved book is
+  // exposed through a short-lived signed URL, never a public object URL.
+  // Scope to this resource card so retry-created fixtures cannot make the
+  // "Open PDF" locator ambiguous.
+  const resourceHeading = page.getByRole("heading", { name: resourceTitle, exact: true });
+  const resourceCard = resourceHeading.locator("xpath=ancestor::section[1]");
+  await expect(resourceCard).toHaveCount(1);
   const pdfLink = resourceCard.getByRole("link", { name: "Open PDF", exact: true });
-  await expect(pdfLink).toHaveAttribute("href", /\/storage\/v1\/object\/sign\/library-files\//);
-  // School library files are private. Verify the authorized signed object URL
-  // and response rather than expecting a public bucket URL.
-  const pdfResponsePromise = page.context().waitForEvent("response", (response) =>
-    response.url().includes("/storage/v1/object/sign/library-files/")
-  );
+  const pdfHref = await pdfLink.getAttribute("href");
+  expect(pdfHref).toBeTruthy();
+  expect(pdfHref).toContain("/storage/v1/object/sign/library-files/");
+  expect(pdfHref).toContain(pdfPath);
+  const expectedPdfUrl = new URL(pdfHref!);
+  expect(expectedPdfUrl.searchParams.has("token")).toBe(true);
+
+  // Chromium's headless PDF viewer can hand this fixture to the download
+  // manager and keep the popup URL at about:blank. Observe the browser context
+  // so the test verifies the actual signed object response regardless of PDF viewer.
+  const pdfResponsePromise = page.context().waitForEvent("response", (response) => {
+    const responseUrl = new URL(response.url());
+    return responseUrl.pathname === expectedPdfUrl.pathname
+      && responseUrl.searchParams.get("token") === expectedPdfUrl.searchParams.get("token");
+  });
   await pdfLink.click();
   const pdfResponse = await pdfResponsePromise;
   expect(pdfResponse.status()).toBe(200);
+  expect(pdfResponse.headers()["content-type"]).toContain("application/pdf");
 });
 
 

@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import RouteErrorBoundary from "@/components/layout/RouteErrorBoundary";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -80,6 +80,7 @@ import EarlyTierRestrictedRoute from "./components/auth/EarlyTierRestrictedRoute
 import { UserProvider } from "./context/UserContext";
 import { CommunityTermsProvider } from "./context/CommunityTermsContext";
 import { SchoolPortalProvider, useSchoolPortal } from "./context/SchoolPortalContext";
+import { supabase } from "./integrations/supabase/client";
 import SchoolPortalGate from "./components/school/SchoolPortalGate";
 import { TierProvider } from "./context/TierContext";
 import { QuizProvider } from "./context/QuizContext";
@@ -287,13 +288,66 @@ const SchoolAwareLegacyPortalRoute = ({
   children: React.ReactNode;
 }) => {
   const { memberships, loading } = useSchoolPortal();
-  if (loading) {
-    return <div className="flex min-h-[60vh] items-center justify-center text-sm text-muted-foreground">Loading school workspace…</div>;
-  }
+  const [financeDestination, setFinanceDestination] = useState<
+    "checking" | "school-admin" | "school-finance" | "error"
+  >("checking");
 
   const activeRole = roles.find((role) =>
     memberships.some((membership) => membership.school_role === role && membership.status === "active")
   );
+
+  // Finance is also the account role used by an appointed HR Director.
+  // Legacy /finance entry points must resolve that appointment before redirecting,
+  // otherwise a brief auth/membership loading race can send HR Directors to Finance.
+  useEffect(() => {
+    if (loading || activeRole !== "finance") return;
+
+    let cancelled = false;
+    setFinanceDestination("checking");
+    const financeMembershipIds = memberships
+      .filter((membership) => membership.status === "active" && membership.school_role === "finance")
+      .map((membership) => membership.id);
+
+    void (async () => {
+      const { data, error } = await (supabase as any).rpc("school_get_my_active_leadership_appointments");
+      if (cancelled) return;
+      if (error) {
+        setFinanceDestination("error");
+        return;
+      }
+
+      const hasHrDirectorAppointment = (data ?? []).some((appointment: {
+        membership_id: string;
+        position: string;
+      }) => financeMembershipIds.includes(appointment.membership_id) && appointment.position === "hr_director");
+
+      setFinanceDestination(hasHrDirectorAppointment ? "school-admin" : "school-finance");
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [loading, memberships, activeRole]);
+
+  if (loading) {
+    return <div className="flex min-h-[60vh] items-center justify-center text-sm text-muted-foreground">Loading school workspace…</div>;
+  }
+
+  if (activeRole === "finance") {
+    if (financeDestination === "checking") {
+      return <div className="flex min-h-[60vh] items-center justify-center text-sm text-muted-foreground">Verifying school leadership access…</div>;
+    }
+    if (financeDestination === "error") {
+      return (
+        <div role="alert" className="mx-auto mt-10 max-w-xl rounded-lg border border-red-200 bg-white p-5 text-sm text-red-700">
+          <p>Your school leadership assignment could not be verified. Please retry or contact the School Manager.</p>
+          <button type="button" onClick={() => window.location.reload()} className="mt-4 rounded-md border border-red-200 px-3 py-2 text-sm font-semibold text-red-800 hover:bg-red-50">Retry leadership verification</button>
+        </div>
+      );
+    }
+    return <Navigate to={financeDestination === "school-admin" ? "/school/admin" : "/school/finance"} replace />;
+  }
+
   if (activeRole) {
     return <Navigate to={`/school/${activeRole}`} replace />;
   }

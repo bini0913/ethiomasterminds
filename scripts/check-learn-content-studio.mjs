@@ -55,6 +55,18 @@ assert.ok(page.includes('type === "lesson" ? isAdmin : isTeacher'), "Lesson revi
 assert.ok(page.includes('label: "My lessons"') && page.includes("Create lesson"), "Teacher workspace must focus on creating and tracking their own lessons");
 assert.ok(page.includes("Admin approval queue") && page.includes("Curriculum review queue"), "Admin lesson approvals must be separated from non-lesson teacher reviews");
 
+assert.ok(page.includes('const adminLessonQueue = lessons.filter((item) => item.status === "in_review")'), "Admin approval queue must contain lesson submissions only");
+assert.ok(page.includes('item.entity_type !== "lesson" && item.created_by !== user?.id'), "Teacher review queue must exclude lessons and the current teacher's own submissions");
+assert.ok(page.includes('const readyToPublishLessons = lessons.filter((item) => item.status === "approved")'), "Admin must have a separate approved-to-publish queue");
+assert.ok(page.includes("adminLessonQueue.map") && page.includes("readyToPublishLessons.map") && page.includes("teacherCurriculumQueue.map"), "Teacher and Admin must have distinct role-aware queue panels");
+assert.ok(page.includes("contentSearch") && page.includes("statusFilter") && page.includes("Search by lesson, topic, subject or grade"), "Content libraries must support contextual search and status filtering");
+assert.ok(page.includes("contentContextFor") && page.includes("Updated") && page.includes("Version"), "Content cards must expose curriculum context, version and recency");
+assert.ok(page.includes("Submitted lessons are read-only during Admin review") && page.includes('type !== "lesson" && row.status === "in_review"'), "Admin must not edit a lesson submitted for approval");
+assert.ok(page.includes("needs a teacher author assigned before Admin can approve or reject it") && page.includes("row.status === \"in_review\" && row.created_by"), "Admin decisions must not be offered for unassigned lesson authors");
+assert.ok(page.includes('aria-current={active ? "page" : undefined}') && !page.includes('role="tablist"'), "Section navigation must retain native, accessible button semantics");
+assert.ok(page.includes("Create clear, engaging lessons") || page.includes("Build clear, engaging lessons"), "Teacher landing page must explain the lesson-authoring task");
+
+
 assert.ok(page.includes("Explain what needs attention (required)") && page.includes("Send revision request"), "Revision requests and rejections must collect actionable written feedback");
 assert.ok(page.includes("savingReview") && page.includes("disabled={savingReview}"), "Review submission must prevent duplicate actions while saving");
 assert.ok(lifecycleTest.includes("learn-qa-admin@example.test") && lifecycleTest.includes("learn-qa-author@example.test") && lifecycleTest.includes("learn-qa-reviewer@example.test") && lifecycleTest.includes("learn-qa-student@example.test"), "Database lifecycle test must use isolated admin, author, reviewer and student identities");
@@ -70,6 +82,7 @@ assert.ok(page.includes('Archive this content?') && page.includes('Archive conte
 assert.ok(!page.includes("window.confirm"), "Content Studio must not rely on browser-native confirmation popups");
 const browserWorkflowTest = read("../tests/e2e/learn-content-studio.spec.ts");
 assert.ok(browserWorkflowTest.includes("learn/studio") && browserWorkflowTest.includes("Review queue"), "Content Studio must have an authenticated browser workflow test");
+assert.ok(browserWorkflowTest.includes('page.getByText("No lessons need a decision", { exact: true })'), "Admin lesson approval and rejection tests must assert the Admin-specific empty queue state");
 assert.ok(browserWorkflowTest.includes("ci-teacher@masterminds.test") && browserWorkflowTest.includes("ci-academic-director@masterminds.test") && browserWorkflowTest.includes("ci-admin@masterminds.test") && browserWorkflowTest.includes("ci-student@masterminds.test"), "Browser workflow must exercise separate author, reviewer, admin and student accounts");
 assert.ok(browserWorkflowTest.includes("1440") && browserWorkflowTest.includes("768") && browserWorkflowTest.includes("390"), "Content Studio browser QA must cover desktop, tablet and mobile viewports");
 

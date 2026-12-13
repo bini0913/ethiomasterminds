@@ -96,7 +96,7 @@ async function approveLessonAsAdmin(page: Page, title: string) {
   await card.getByRole("button", { name: "Approve lesson", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Approve this review" })).toBeVisible();
   await page.getByRole("button", { name: "Confirm approval", exact: true }).click();
-  await expect(page.getByText("The review queue is clear.")).toBeVisible();
+  await expect(page.getByText("No lessons need a decision", { exact: true })).toBeVisible();
 }
 
 async function rejectLessonAsAdmin(page: Page, title: string) {
@@ -112,7 +112,7 @@ async function rejectLessonAsAdmin(page: Page, title: string) {
   await expect(page.getByRole("heading", { name: "Reject this submission" })).toBeVisible();
   await page.getByLabel("Explain what needs attention (required)").fill("Please clarify the main explanation and improve the source alignment before resubmission.");
   await page.getByRole("button", { name: "Confirm rejection", exact: true }).click();
-  await expect(page.getByText("The review queue is clear.")).toBeVisible();
+  await expect(page.getByText("No lessons need a decision", { exact: true })).toBeVisible();
 }
 
 async function publishApprovedLessonAsAdmin(page: Page, title: string) {
@@ -267,6 +267,13 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     const authorReviewCard = contentCard(author.page, "Learn QA Lesson");
     await expect(authorReviewCard.getByRole("button", { name: "Approve review", exact: true })).toHaveCount(0);
     await expect(authorReviewCard.getByRole("button", { name: "Preview content", exact: true })).toHaveCount(0);
+
+    // A teacher's own submitted lesson belongs in My lessons as "Awaiting Admin",
+    // never in the teacher's independent curriculum-review queue.
+    await author.page.getByRole("button", { name: "Review queue", exact: true }).click();
+    await expect(author.page.locator("div.rounded-xl.border.p-4").filter({ hasText: "Learn QA Lesson" })).toHaveCount(0);
+    await author.page.getByRole("button", { name: "My lessons", exact: true }).click();
+    await expect(contentCard(author.page, "Learn QA Lesson")).toBeVisible();
 
     console.log("LEARN_STUDIO_QA: request lesson revision");
     await rejectLessonAsAdmin(admin.page, "Learn QA Lesson");
