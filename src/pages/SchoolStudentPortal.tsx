@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   LayoutDashboard, GraduationCap, ClipboardList, CalendarCheck, ShieldCheck,
   Library, BookOpen, Megaphone, MessageSquare, Send, RefreshCw, FileText,
@@ -31,7 +32,15 @@ export default function SchoolStudentPortal() {
   const db = supabase as any;
   const schoolId = activeSchool?.id;
   const studentId = activeMembership?.id;
-  const [page, setPage] = useState("overview");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const allowedPages = ["overview", "results", "homework", "attendance", "behavior", "library", "quizzes", "announcements", "messages"];
+  const requestedPage = searchParams.get("section");
+  const [page, setPage] = useState(allowedPages.includes(requestedPage || "") ? requestedPage! : "overview");
+
+  useEffect(() => {
+    const nextPage = searchParams.get("section");
+    setPage(allowedPages.includes(nextPage || "") ? nextPage! : "overview");
+  }, [searchParams]);
   const [loading, setLoading] = useState(false);
   const [profile, setProfile] = useState<any>(null);
   const [results, setResults] = useState<any[]>([]);
@@ -973,7 +982,7 @@ export default function SchoolStudentPortal() {
   }
 
   return (
-    <SchoolPortalShell role="student" title="School Student Portal" navItems={navItems} activeItem={page} onNavigate={setPage}>
+    <SchoolPortalShell role="student" title="School Student Portal" navItems={navItems} activeItem={page} onNavigate={(nextPage) => { setPage(nextPage); setSearchParams(nextPage === "overview" ? {} : { section: nextPage }, { replace: true }); }}>
       {loading && <div className="mb-4 text-xs text-slate-500">Refreshing your school records…</div>}
       {content}
     </SchoolPortalShell>
