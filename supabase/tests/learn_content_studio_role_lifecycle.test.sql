@@ -200,9 +200,8 @@ SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000003
 SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-4000-8000-000000000003","role":"authenticated"}', true);
 SELECT is((SELECT count(*)::integer FROM public.learn_lessons WHERE id = 'b4000000-0000-4000-8000-000000000001'), 0, 'teacher reviewer cannot see another teacher lesson submission');
 SELECT throws_ok(
-  $$INSERT INTO public.learn_content_reviews (entity_type, entity_id, reviewed_version, decision, review_note)
-    SELECT 'lesson', id, version, 'approved', 'Teacher review must fail.'
-    FROM public.learn_lessons WHERE id = 'b4000000-0000-4000-8000-000000000001'$$,
+  $INSERT INTO public.learn_content_reviews (entity_type, entity_id, reviewed_version, decision, review_note)
+    VALUES ('lesson', 'b4000000-0000-4000-8000-000000000001', 2, 'approved', 'Teacher review must fail.')$,
   'P0001', 'Only an administrator can approve or reject lessons',
   'teacher reviewer cannot approve or reject a lesson'
 );
