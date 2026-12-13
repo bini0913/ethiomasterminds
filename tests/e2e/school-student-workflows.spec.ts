@@ -762,7 +762,9 @@ test("school students can open their school workspace from the shared student na
   await expect(page.getByRole("heading").first()).toBeVisible({ timeout: 30_000 });
 
   const directSchoolEntry = page.getByRole("button", { name: "Go to School", exact: true })
-    .or(page.getByRole("link", { name: /School workspace/i }));
+    .or(page.getByRole("link", { name: /School workspace/i }))
+    .or(page.getByRole("button", { name: "School", exact: true }))
+    .or(page.getByRole("link", { name: "School", exact: true }));
   if (await directSchoolEntry.count() === 0) {
     await page.getByRole("button", { name: "More destinations" }).click();
   }
@@ -770,12 +772,16 @@ test("school students can open their school workspace from the shared student na
   await expect(
     page.getByRole("button", { name: "Go to School", exact: true })
       .or(page.getByRole("button", { name: "School workspace", exact: true }))
-      .or(page.getByRole("link", { name: /School workspace/i })),
+      .or(page.getByRole("link", { name: /School workspace/i }))
+      .or(page.getByRole("button", { name: "School", exact: true }))
+      .or(page.getByRole("link", { name: "School", exact: true })),
   ).toBeVisible({ timeout: 15_000 });
 
   await page.getByRole("button", { name: "Go to School", exact: true })
     .or(page.getByRole("button", { name: "School workspace", exact: true }))
     .or(page.getByRole("link", { name: /School workspace/i }))
+    .or(page.getByRole("button", { name: "School", exact: true }))
+    .or(page.getByRole("link", { name: "School", exact: true }))
     .click();
   await expect(page).toHaveURL(/\\/school\\/student/);
   await expect(page.getByRole("navigation", { name: "School learning sections" })).toBeVisible();
