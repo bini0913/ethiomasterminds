@@ -153,11 +153,12 @@ BEGIN
     RETURN NEW;
   END IF;
 
-  IF TG_TABLE_NAME = 'learn_units'
-     AND NEW.source_verification IS DISTINCT FROM OLD.source_verification
-     AND NEW.source_verification = 'verified'
-     AND NOT v_is_admin THEN
-    RAISE EXCEPTION 'Only an administrator can verify a curriculum source';
+  IF TG_TABLE_NAME = 'learn_units' THEN
+    IF NEW.source_verification IS DISTINCT FROM OLD.source_verification
+       AND NEW.source_verification = 'verified'
+       AND NOT v_is_admin THEN
+      RAISE EXCEPTION 'Only an administrator can verify a curriculum source';
+    END IF;
   END IF;
 
   IF NEW.status IS DISTINCT FROM OLD.status AND NEW.status = 'approved' THEN
