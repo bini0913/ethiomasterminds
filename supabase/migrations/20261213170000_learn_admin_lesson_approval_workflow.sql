@@ -66,7 +66,7 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $$
 BEGIN
   IF NEW.entity_type = 'lesson' AND NEW.decision = 'approved' THEN
     UPDATE public.learn_lessons
@@ -101,7 +101,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 
 REVOKE ALL ON FUNCTION public.learn_apply_content_review_outcome() FROM PUBLIC, anon, authenticated;
 
