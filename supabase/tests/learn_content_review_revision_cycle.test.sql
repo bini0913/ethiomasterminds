@@ -24,7 +24,7 @@ SELECT ok(
 SELECT ok(
   NOT has_function_privilege('anon', 'public.learn_apply_content_review_outcome()', 'EXECUTE')
   AND NOT has_function_privilege('authenticated', 'public.learn_apply_content_review_outcome()', 'EXECUTE')
-  AND position('pg_temp' IN lower(pg_get_functiondef('public.learn_apply_content_review_outcome()'::regprocedure))) > 0,
+  AND coalesce((SELECT proconfig @> ARRAY['search_path=""'] FROM pg_proc WHERE oid = 'public.learn_apply_content_review_outcome()'::regprocedure), false),
   'review outcome handler is private and uses a fixed search path'
 );
 
