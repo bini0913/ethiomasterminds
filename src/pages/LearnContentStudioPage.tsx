@@ -2,7 +2,7 @@ import { cloneElement, isValidElement, useCallback, useEffect, useId, useMemo, u
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { FormEvent, ReactElement, ReactNode } from "react";
-import { ArrowLeft, BookOpen, CalendarDays, CheckCircle2, Clock3, FileText, GraduationCap, Layers3, Loader2, Plus, RefreshCw, Search, ShieldCheck, SlidersHorizontal, UserRound, XCircle } from "lucide-react";
+import { ArrowLeft, BookOpen, CalendarDays, CheckCircle2, Clock3, FileText, GraduationCap, Layers3, Loader2, Plus, RefreshCw, Search, ShieldCheck, SlidersHorizontal, Upload, UserRound, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useUser } from "@/context/UserContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import LessonBlockBuilder from "@/components/learn/LessonBlockBuilder";
 import LessonStudentPreview from "@/components/learn/LessonStudentPreview";
+import { parseLessonImportFile } from "@/lib/learnLessonImport";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 type ContentType = "curriculum" | "unit" | "topic" | "lesson";
@@ -50,6 +51,11 @@ const blankForm = (type: ContentType): Record<string, string> => {
 
 const toLines = (value: unknown) => Array.isArray(value) ? value.join("\n") : "";
 const fromLines = (value: string) => value.split("\n").map((item) => item.trim()).filter(Boolean);
+const normaliseLookup = (value: unknown) => String(value ?? "").normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const normaliseUnitCode = (value: unknown) => {
+  const normalised = normaliseLookup(value);
+  return normalised.startsWith("unit") ? `u${normalised.slice(4)}` : normalised;
+};
 const safeHttpUrl = (value: string) => {
   if (!value.trim()) return null;
   try {
@@ -89,6 +95,8 @@ export default function LearnContentStudioPage() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [contentSearch, setContentSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [importDialogOpen, setImportDialogOpen] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -140,6 +148,50 @@ export default function LearnContentStudioPage() {
     setContentSearch("");
     setStatusFilter("all");
     setEditorOpen(open);
+  };
+
+  const handleImportFile = async (file: File) => {
+    setImporting(true);
+    try {
+      const imported = await parseLessonImportFile(file);
+      const matchingTopics = imported.topicTitle
+        ? topics.filter((topic) => {
+            const parentUnit = units.find((unit) => unit.id === topic.unit_id);
+            const parentCurriculum = parentUnit && curricula.find((curriculum) => curriculum.id === parentUnit.curriculum_id);
+            if (!parentUnit || parentCurriculum?.status !== "published" || parentUnit.status === "archived" || topic.status === "archived") return false;
+            if (!isAdmin && !(topic.status === "published" || (topic.created_by === user?.id && ["draft", "in_review"].includes(topic.status)))) return false;
+            if (imported.gradeLevel && Number(parentUnit.grade_level) !== imported.gradeLevel) return false;
+            if (imported.subject && normaliseLookup(parentUnit.subject) !== normaliseLookup(imported.subject)) return false;
+            if (imported.unitCode && normaliseUnitCode(parentUnit.unit_code) !== normaliseUnitCode(imported.unitCode)) return false;
+            if (imported.unitTitle && normaliseLookup(parentUnit.title) !== normaliseLookup(imported.unitTitle)) return false;
+            return normaliseLookup(topic.title) === normaliseLookup(imported.topicTitle);
+          })
+        : [];
+      const matchedTopic = matchingTopics.length === 1 ? matchingTopics[0] : undefined;
+      setEditorType("lesson");
+      setEditingId(null);
+      setEditingVersion(null);
+      setForm({
+        ...blankForm("lesson"),
+        topic_id: matchedTopic?.id || "",
+        title: imported.title,
+        sequence_number: String(imported.sequenceNumber),
+        learning_objectives: imported.learningObjectives.join("\\n"),
+        estimated_minutes: String(imported.estimatedMinutes),
+        source_reference: imported.sourceReference,
+        body: JSON.stringify({ blocks: imported.blocks }, null, 2),
+      });
+      setTab("lessons");
+      setEditorOpen(true);
+      setImportDialogOpen(false);
+      toast.success(matchedTopic
+        ? "Lesson imported and matched to " + matchedTopic.title + ". Review it before saving."
+        : "Lesson imported. Confirm its parent topic and complete any missing fields before saving.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "The lesson file could not be imported.");
+    } finally {
+      setImporting(false);
+    }
   };
 
   const editItem = (type: ContentType, row: ContentRow) => {
@@ -392,8 +444,11 @@ export default function LearnContentStudioPage() {
           <Button variant="outline" onClick={() => void load()} disabled={loading}>
             <RefreshCw className="mr-2 h-4 w-4" />Refresh
           </Button>
+          <Button variant="outline" onClick={() => setImportDialogOpen(true)}>
+            <Upload className="mr-2 h-4 w-4" />Import lesson file
+          </Button>
           <Button onClick={() => { resetEditor("lesson"); setTab("lessons"); }}>
-            <Plus className="mr-2 h-4 w-4" />{isAdmin ? "Create lesson" : "Create lesson"}
+            <Plus className="mr-2 h-4 w-4" />Create lesson
           </Button>
         </div>
       </div>
@@ -772,6 +827,30 @@ export default function LearnContentStudioPage() {
       </Card>
     </>)}
     {tab === "history" && <Card><CardHeader><CardTitle>Version history</CardTitle><CardDescription>Every saved edit is recorded as an immutable snapshot.</CardDescription></CardHeader><CardContent className="space-y-3">{revisions.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 border-b pb-3 last:border-0"><div><p className="font-medium">{LABELS[item.entity_type as ContentType]} · {item.change_summary}</p><p className="text-xs text-muted-foreground">Version {item.version} · {new Date(item.created_at).toLocaleString()}</p></div><Badge variant="outline">Snapshot</Badge></div>)}{revisions.length === 0 && <p className="text-sm text-muted-foreground">No version snapshots are available yet.</p>}</CardContent></Card>}
+    <Dialog open={importDialogOpen} onOpenChange={(open) => { if (!importing) setImportDialogOpen(open); }}>
+      <DialogContent className="max-w-xl">
+        <DialogHeader>
+          <DialogTitle>Import a lesson file</DialogTitle>
+          <DialogDescription>Bring a prepared lesson into the editor as a draft. It will still follow the normal teacher submission and Admin approval process.</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div className="rounded-xl border border-border bg-muted/30 p-4">
+            <p className="text-sm font-semibold">Supported formats</p>
+            <p className="mt-1 text-sm leading-6 text-muted-foreground">Master Minds lesson package (.json) imports its title, curriculum details, objectives, source reference and structured blocks. Markdown (.md) and text (.txt) import as lesson body text; you complete the other fields in the editor.</p>
+            <p className="mt-2 text-xs text-muted-foreground">Maximum file size: 5 MB. PDF and Word files are not automatically parsed yet. The file is read in your browser and is not stored separately.</p>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="learn-lesson-import-file">Choose lesson file</Label>
+            <Input id="learn-lesson-import-file" type="file" accept=".json,.md,.markdown,.txt,application/json,text/markdown,text/plain" disabled={importing} onChange={(event) => {
+              const selectedFile = event.currentTarget.files?.[0];
+              event.currentTarget.value = "";
+              if (selectedFile) void handleImportFile(selectedFile);
+            }}/>
+          </div>
+          {importing && <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin"/>Reading and validating lesson file…</p>}
+        </div>
+      </DialogContent>
+    </Dialog>
     <Dialog open={Boolean(reviewPreview)} onOpenChange={(open) => { if (!open) setReviewPreview(null); }}>
       <DialogContent className="max-w-3xl">
         {reviewPreview && <ReviewPreview type={reviewPreview.type} row={reviewPreview.row} curricula={curricula} units={units} topics={topics}/>}
