@@ -189,7 +189,7 @@ const AppChrome = ({ children }: { children: React.ReactNode }) => {
     "/root-control-portal-9xA7",
   ];
   const isStandalonePortal =
-    location.pathname.startsWith("/school/") ||
+    (location.pathname.startsWith("/school/") && location.pathname !== "/school/student") ||
     standalonePortalPaths.some((path) =>
       location.pathname === path || location.pathname.startsWith(`${path}/`)
     );
