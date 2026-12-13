@@ -269,11 +269,7 @@ export default function LearnContentStudioPage() {
     toast.success("Decision recorded for version " + row.version + ".");
     setReviewDecision(null);
     setReviewNote("");
-    if (type === "lesson" && decision === "approved") {
-      await setStatus(type, row, "approved");
-    } else {
-      await load();
-    }
+    await load();
   };
 
   const reviewForVersion = (type: ContentType, row: ContentRow) => reviews.find((review) =>
