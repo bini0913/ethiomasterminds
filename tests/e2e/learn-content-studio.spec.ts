@@ -270,7 +270,6 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
         format: "blocks",
         blocks: [
           { type: "heading", text: "The main idea" },
-          { type: "paragraph", text: "A mathematical explanation prepared as part of the imported lesson." },
           {
             type: "question",
             prompt: "Which answer is correct?",
