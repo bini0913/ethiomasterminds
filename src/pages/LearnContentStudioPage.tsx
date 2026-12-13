@@ -2,7 +2,7 @@ import { cloneElement, isValidElement, useCallback, useEffect, useId, useMemo, u
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { FormEvent, ReactElement, ReactNode } from "react";
-import { BookOpen, CheckCircle2, Clock3, FileText, Loader2, Plus, RefreshCw, ShieldCheck, XCircle } from "lucide-react";
+import { ArrowLeft, BookOpen, CalendarDays, CheckCircle2, Clock3, FileText, GraduationCap, Layers3, Loader2, Plus, RefreshCw, Search, ShieldCheck, SlidersHorizontal, UserRound, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useUser } from "@/context/UserContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -86,6 +86,9 @@ export default function LearnContentStudioPage() {
   const [pendingAction, setPendingAction] = useState<{ kind: "revision" | "archive"; type: ContentType; row: ContentRow } | null>(null);
   const [savingPendingAction, setSavingPendingAction] = useState(false);
   const [form, setForm] = useState<Record<string, string>>(blankForm("unit"));
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [contentSearch, setContentSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -123,12 +126,20 @@ export default function LearnContentStudioPage() {
   ] as Array<ContentRow & { entity_type: ContentType }>), [curricula, units, topics, lessons]);
 
   const inReview = allItems.filter((item) => item.status === "in_review");
+  const adminLessonQueue = lessons.filter((item) => item.status === "in_review");
+  const readyToPublishLessons = lessons.filter((item) => item.status === "approved");
+  const teacherCurriculumQueue = inReview.filter((item) =>
+    item.entity_type !== "lesson" && item.created_by !== user?.id
+  );
 
-  const resetEditor = (type = editorType) => {
+  const resetEditor = (type = editorType, open = true) => {
     setEditorType(type);
     setEditingId(null);
     setEditingVersion(null);
     setForm(blankForm(type));
+    setContentSearch("");
+    setStatusFilter("all");
+    setEditorOpen(open);
   };
 
   const editItem = (type: ContentType, row: ContentRow) => {
@@ -137,6 +148,7 @@ export default function LearnContentStudioPage() {
       return;
     }
     setEditorType(type);
+    setEditorOpen(true);
     setEditingId(row.id);
     setEditingVersion(row.version);
     if (type === "curriculum") {
@@ -280,6 +292,29 @@ export default function LearnContentStudioPage() {
     .filter((review) => review.entity_type === type && review.entity_id === row.id)
     .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())[0]?.review_note || "";
 
+  const contentContextFor = (type: ContentType, row: ContentRow) => {
+    if (type === "curriculum") {
+      return Array.isArray(row.grade_levels) ? `Grades ${row.grade_levels.join(", ")}` : "Curriculum";
+    }
+    const unit = type === "unit"
+      ? row
+      : units.find((item) => item.id === (type === "topic" ? row.unit_id : topics.find((topic) => topic.id === row.topic_id)?.unit_id));
+    const topic = type === "topic" ? row : type === "lesson" ? topics.find((item) => item.id === row.topic_id) : undefined;
+    const curriculum = unit ? curricula.find((item) => item.id === unit.curriculum_id) : undefined;
+    const details = [
+      unit?.grade_level ? `Grade ${unit.grade_level}` : "",
+      unit?.subject || "",
+      unit?.unit_code ? `Unit ${unit.unit_code}` : "",
+      topic?.title || "",
+      curriculum?.name || "",
+    ].filter(Boolean);
+    return details.join(" · ") || LABELS[type];
+  };
+
+  const formatDate = (value?: string) => value
+    ? new Date(value).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
+    : "Date unavailable";
+
   const renderStatusActions = (type: ContentType, row: ContentRow) => {
     const currentApproval = reviewForVersion(type, row);
     return <div className="flex flex-wrap gap-2">
@@ -307,15 +342,30 @@ export default function LearnContentStudioPage() {
 
   const itemsFor = (type: ContentType) => type === "curriculum" ? curricula : type === "unit" ? units : type === "topic" ? topics : isTeacher ? lessons.filter((lesson) => lesson.created_by === user?.id) : lessons;
   const tabs: { id: StudioTab; label: string }[] = isAdmin ? [
-    { id: "overview", label: "Overview" }, { id: "curricula", label: "Curricula" },
-    { id: "units", label: "Units" }, { id: "topics", label: "Topics" },
-    { id: "lessons", label: "Lessons" }, { id: "reviews", label: "Review queue" },
-    { id: "history", label: "Version history" },
+    { id: "overview", label: "Overview" },
+    { id: "curricula", label: "Curricula" }, { id: "units", label: "Units" },
+    { id: "topics", label: "Topics" }, { id: "lessons", label: "Lessons" },
+    { id: "reviews", label: "Review queue" }, { id: "history", label: "Version history" },
   ] : [
     { id: "overview", label: "Overview" },
     { id: "lessons", label: "My lessons" },
     { id: "reviews", label: "Review queue" },
   ];
+  const activeContentType: ContentType | null =
+    tab === "curricula" ? "curriculum" : tab === "units" ? "unit" : tab === "topics" ? "topic" : tab === "lessons" ? "lesson" : null;
+  const rawContentItems = activeContentType ? itemsFor(activeContentType) : [];
+  const visibleContentItems = activeContentType ? rawContentItems.filter((row) => {
+    const matchesStatus = statusFilter === "all" || row.status === statusFilter;
+    const context = contentContextFor(activeContentType, row).toLowerCase();
+    const title = String(row.title || row.name || row.code || "").toLowerCase();
+    return matchesStatus && (!contentSearch.trim() || title.includes(contentSearch.toLowerCase()) || context.includes(contentSearch.toLowerCase()));
+  }) : [];
+  const dashboardDrafts = isAdmin
+    ? allItems.filter((item) => item.status === "draft")
+    : lessons.filter((item) => item.created_by === user?.id && item.status === "draft").map((item) => ({ ...item, entity_type: "lesson" as const }));
+  const dashboardReviews = isAdmin ? adminLessonQueue : reviews.filter((item) =>
+    lessons.some((lesson) => lesson.id === item.entity_id && lesson.created_by === user?.id)
+  );
 
   if (loading) return <div className="flex min-h-[55vh] items-center justify-center gap-3 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin"/>Loading Content Studio…</div>;
 
