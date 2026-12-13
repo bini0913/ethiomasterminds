@@ -77,7 +77,7 @@ const Index: React.FC = () => {
           .map((membership) => membership.id);
         setRoleRouteResolving(true);
         void (async () => {
-          const today = new Date().toLocaleDateString("en-CA");
+          const today = new Date().toISOString().slice(0, 10);
           const { data, error } = await (supabase as any)
             .from("school_leadership_appointments")
             .select("id")
