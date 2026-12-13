@@ -111,6 +111,9 @@ BEGIN
 
   IF NOT FOUND THEN RAISE EXCEPTION 'Content item not found'; END IF;
   IF v_status <> 'in_review' THEN RAISE EXCEPTION 'Only content submitted for review can be reviewed'; END IF;
+  IF NEW.entity_type = 'lesson' AND v_creator IS NULL THEN
+    RAISE EXCEPTION 'A teacher author must be assigned before lesson review';
+  END IF;
   IF v_creator = NEW.reviewer_id THEN RAISE EXCEPTION 'Authors cannot review their own content'; END IF;
   IF v_version <> NEW.reviewed_version THEN RAISE EXCEPTION 'Review must reference the current content version'; END IF;
   RETURN NEW;
