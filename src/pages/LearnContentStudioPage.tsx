@@ -370,97 +370,242 @@ export default function LearnContentStudioPage() {
   if (loading) return <div className="flex min-h-[55vh] items-center justify-center gap-3 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin"/>Loading Content Studio…</div>;
 
   return <div className="learn-content-studio mx-auto min-w-0 max-w-7xl space-y-6 pb-10">
-    <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-      <div><p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Master Minds · Learn</p><h1 className="mt-1 text-2xl font-extrabold sm:text-3xl">Content Studio</h1><p className="mt-2 max-w-2xl text-sm text-muted-foreground">Create curriculum content, review it carefully and publish only approved, source-grounded learning material.</p></div>
-      <div className="flex flex-wrap items-center gap-2"><Badge variant="outline">{isAdmin ? "Administrator" : "Teacher workspace"}</Badge>{isTeacher && <Button onClick={() => { resetEditor("lesson"); setTab("lessons"); }}><Plus className="mr-2 h-4 w-4"/>Create lesson</Button>}<Button variant="outline" onClick={() => void load()}><RefreshCw className="mr-2 h-4 w-4"/>Refresh</Button></div>
+    <header className="relative overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
+      <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-primary/10 blur-3xl" />
+      <div className="relative flex flex-col gap-5 p-5 sm:p-7 lg:flex-row lg:items-end lg:justify-between">
+        <div className="min-w-0">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <span className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Master Minds · Learn</span>
+            <span className="h-1 w-1 rounded-full bg-muted-foreground" />
+            <Badge variant="outline" className="rounded-full">{isAdmin ? "Admin workspace" : "Teacher workspace"}</Badge>
+          </div>
+          <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Content Studio</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
+            {isAdmin
+              ? "A focused control room for lesson quality, approval decisions and publication."
+              : "Build clear, engaging lessons and send finished drafts to Admin for approval."}
+          </p>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <Button variant="outline" onClick={() => void load()} disabled={loading}>
+            <RefreshCw className="mr-2 h-4 w-4" />Refresh
+          </Button>
+          <Button onClick={() => { resetEditor("lesson"); setTab("lessons"); }}>
+            <Plus className="mr-2 h-4 w-4" />{isAdmin ? "Create lesson" : "Create lesson"}
+          </Button>
+        </div>
+      </div>
     </header>
-    {error && <Card className="border-destructive/40"><CardContent className="p-4 text-sm text-destructive">{error}</CardContent></Card>}
-    <nav className="learn-studio-tabs flex gap-2 overflow-x-auto pb-2" aria-label="Content Studio sections">
-      {tabs.filter((item) => item.id !== "curricula" || isAdmin).filter((item) => item.id !== "history" || isAdmin || revisions.length > 0).map((item) => <Button key={item.id} size="sm" variant={tab === item.id ? "default" : "outline"} onClick={() => { setTab(item.id); if (item.id in TYPE_BY_TAB) resetEditor(TYPE_BY_TAB[item.id as keyof typeof TYPE_BY_TAB]); }}>{item.label}</Button>)}
+    {error && <Card className="border-destructive/40"><CardContent className="flex items-start gap-3 p-4 text-sm text-destructive"><XCircle className="mt-0.5 h-4 w-4 shrink-0"/><span>{error}</span><Button size="sm" variant="outline" className="ml-auto" onClick={() => void load()}>Retry</Button></CardContent></Card>}
+    <nav className="learn-studio-tabs flex min-w-0 flex-wrap items-center gap-1 rounded-2xl border border-border bg-muted/50 p-1.5" aria-label="Content Studio sections" role="tablist">
+      {tabs.filter((item) => item.id !== "curricula" || isAdmin).filter((item) => item.id !== "history" || isAdmin || revisions.length > 0).map((item) => {
+        const active = tab === item.id;
+        const queueCount = item.id === "reviews" ? (isAdmin ? adminLessonQueue.length + readyToPublishLessons.length : teacherCurriculumQueue.length) : 0;
+        return <Button
+          key={item.id}
+          role="tab"
+          aria-selected={active}
+          size="sm"
+          variant={active ? "secondary" : "ghost"}
+          className={active ? "border border-border bg-background shadow-sm" : "text-muted-foreground"}
+          onClick={() => {
+            setTab(item.id);
+            setContentSearch("");
+            setStatusFilter("all");
+            if (item.id in TYPE_BY_TAB) resetEditor(TYPE_BY_TAB[item.id as keyof typeof TYPE_BY_TAB], true);
+            else setEditorOpen(false);
+          }}
+        >
+          {item.label}
+          {queueCount > 0 && <span className="ml-1 rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-bold leading-none text-primary-foreground">{queueCount}</span>}
+        </Button>;
+      })}
     </nav>
 
     {tab === "overview" && <>
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {(isAdmin ? [
-          { label: "Pending lesson approvals", value: lessons.filter((item) => item.status === "in_review").length, icon: Clock3 },
-          { label: "Approved lessons", value: lessons.filter((item) => item.status === "approved").length, icon: CheckCircle2 },
-          { label: "Published lessons", value: lessons.filter((item) => item.status === "published").length, icon: BookOpen },
-          { label: "Draft lessons", value: lessons.filter((item) => item.status === "draft").length, icon: FileText },
+          { label: "Awaiting decision", value: adminLessonQueue.length, detail: "Teacher submissions", icon: Clock3, target: "reviews" as StudioTab },
+          { label: "Ready to publish", value: readyToPublishLessons.length, detail: "Approved lessons", icon: BookOpen, target: "reviews" as StudioTab },
+          { label: "Published", value: lessons.filter((item) => item.status === "published").length, detail: "Visible to students", icon: CheckCircle2, target: "lessons" as StudioTab },
+          { label: "Draft lessons", value: lessons.filter((item) => item.status === "draft").length, detail: "Not yet submitted", icon: FileText, target: "lessons" as StudioTab },
         ] : [
-          { label: "My drafts", value: lessons.filter((item) => item.created_by === user?.id && item.status === "draft").length, icon: FileText },
-          { label: "Awaiting Admin", value: lessons.filter((item) => item.created_by === user?.id && item.status === "in_review").length, icon: Clock3 },
-          { label: "Published lessons", value: lessons.filter((item) => item.created_by === user?.id && item.status === "published").length, icon: CheckCircle2 },
-        ]).map((metric) => <Card key={metric.label}><CardContent className="flex items-center justify-between p-4"><div><p className="text-sm text-muted-foreground">{metric.label}</p><p className="mt-1 text-2xl font-bold tabular-nums">{metric.value}</p></div><metric.icon className="h-6 w-6 text-primary"/></CardContent></Card>)}
+          { label: "My drafts", value: lessons.filter((item) => item.created_by === user?.id && item.status === "draft").length, detail: "Ready when you are", icon: FileText, target: "lessons" as StudioTab },
+          { label: "Awaiting Admin", value: lessons.filter((item) => item.created_by === user?.id && item.status === "in_review").length, detail: "Submitted for a decision", icon: Clock3, target: "lessons" as StudioTab },
+          { label: "Published lessons", value: lessons.filter((item) => item.created_by === user?.id && item.status === "published").length, detail: "Live for students", icon: CheckCircle2, target: "lessons" as StudioTab },
+        ]).map((metric) => <button key={metric.label} type="button" onClick={() => { setTab(metric.target); if (metric.target === "lessons") resetEditor("lesson", false); }} className="text-left">
+          <Card className="h-full transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md">
+            <CardContent className="flex items-center justify-between gap-3 p-4 sm:p-5">
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-muted-foreground">{metric.label}</p>
+                <p className="mt-1 text-3xl font-extrabold tabular-nums tracking-tight">{metric.value}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{metric.detail}</p>
+              </div>
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary"><metric.icon className="h-5 w-5"/></span>
+            </CardContent>
+          </Card>
+        </button>)}
       </section>
-      <Card><CardHeader><CardTitle>{isAdmin ? "Lesson approval process" : "Your lesson workflow"}</CardTitle><CardDescription>{isAdmin ? "Review each teacher submission, then publish approved lessons for eligible students." : "Create your lesson, submit it to Admin, and track its progress here. Students only see it after Admin publishes it."}</CardDescription></CardHeader><CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {(isAdmin ? ["Teacher saves a lesson draft", "Teacher submits to Admin", "Admin approves or rejects", "Admin publishes approved lesson"] : ["Create your lesson", "Save as draft", "Submit to Admin", "Admin reviews and publishes"]).map((step, index) => <div key={step} className="rounded-xl border p-4"><p className="text-xs font-bold text-primary">STEP {index + 1}</p><p className="mt-2 text-sm font-semibold">{step}</p></div>)}
-      </CardContent></Card>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card><CardHeader><CardTitle>Recent drafts</CardTitle></CardHeader><CardContent className="space-y-3">{allItems.filter((item) => item.status === "draft").slice(0, 5).map((item) => <div key={item.id} className="flex items-center justify-between gap-3 border-b pb-2 last:border-0"><div><p className="font-medium">{item.title || item.name || item.code}</p><p className="text-xs text-muted-foreground">{LABELS[item.entity_type]} · v{item.version}</p></div><Badge variant="secondary">Draft</Badge></div>)}{allItems.filter((item) => item.status === "draft").length === 0 && <p className="text-sm text-muted-foreground">No drafts yet. Start by creating a curriculum or unit.</p>}</CardContent></Card>
-        <Card><CardHeader><CardTitle>Review activity</CardTitle></CardHeader><CardContent className="space-y-3">{reviews.slice(0, 5).map((item) => <div key={item.id} className="flex items-center justify-between gap-3 border-b pb-2 last:border-0"><div><p className="font-medium">{LABELS[item.entity_type as ContentType]} review</p><p className="text-xs text-muted-foreground">Version {item.reviewed_version} · {new Date(item.created_at).toLocaleDateString()}</p></div><Badge variant={item.decision === "approved" ? "default" : "outline"}>{item.decision.replace("_", " ")}</Badge></div>)}{reviews.length === 0 && <p className="text-sm text-muted-foreground">No review decisions have been recorded.</p>}</CardContent></Card>
-      </div>
-    </>}
 
-    {(["curricula", "units", "topics", "lessons"] as const).includes(tab as any) && <>
-      <div className="learn-studio-workspace grid items-start gap-5 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
-        <Card><CardHeader><CardTitle>{LABELS[TYPE_BY_TAB[tab as keyof typeof TYPE_BY_TAB]]} library</CardTitle><CardDescription>Only content allowed by your account permissions appears here.</CardDescription></CardHeader><CardContent className="space-y-3">
-          {itemsFor(TYPE_BY_TAB[tab as keyof typeof TYPE_BY_TAB]).map((row) => <div key={row.id} className="rounded-xl border p-3">
-            <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-semibold">{row.title || row.name || row.code}</p><p className="mt-1 text-xs text-muted-foreground">Version {row.version} · {row.status.replace("_", " ")}</p>{row.source_verification && <p className="mt-1 text-xs text-muted-foreground">Source: {row.source_verification}</p>}{latestReviewNoteFor(TYPE_BY_TAB[tab as keyof typeof TYPE_BY_TAB], row) && <p className="mt-2 max-w-2xl rounded-lg bg-muted/60 p-2 text-xs text-muted-foreground">Latest review: {latestReviewNoteFor(TYPE_BY_TAB[tab as keyof typeof TYPE_BY_TAB], row)}</p>}</div><StatusPill status={row.status} /></div>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {renderStatusActions(TYPE_BY_TAB[tab as keyof typeof TYPE_BY_TAB], row)}
+      <section className="grid gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(280px,0.85fr)]">
+        <Card className="overflow-hidden border-primary/20">
+          <CardContent className="flex flex-col gap-5 p-5 sm:p-6 lg:flex-row lg:items-center lg:justify-between">
+            <div className="min-w-0">
+              <Badge variant="outline" className="mb-3">{isAdmin ? "Priority workspace" : "Your next step"}</Badge>
+              <h2 className="text-xl font-bold tracking-tight">
+                {isAdmin
+                  ? adminLessonQueue.length > 0 ? "Review new lesson submissions" : readyToPublishLessons.length > 0 ? "Approved lessons are ready to publish" : "Your approval queue is clear"
+                  : lessons.some((item) => item.created_by === user?.id && item.status === "draft") ? "Continue building your lessons" : lessons.some((item) => item.created_by === user?.id && item.status === "in_review") ? "Your lessons are with Admin" : "Start with your first lesson"}
+              </h2>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
+                {isAdmin
+                  ? adminLessonQueue.length > 0
+                    ? `${adminLessonQueue.length} lesson${adminLessonQueue.length === 1 ? "" : "s"} need an Admin decision. Check the lesson context and preview before approving or rejecting.`
+                    : readyToPublishLessons.length > 0
+                      ? `${readyToPublishLessons.length} approved lesson${readyToPublishLessons.length === 1 ? " is" : "s are"} waiting for publication.`
+                      : "New teacher submissions will appear here. Published lessons remain separate from drafts and pending decisions."
+                  : "Save a draft as you work. When it is ready, submit it to Admin. Students only see the approved published version."}
+              </p>
             </div>
-          </div>)}
-          {itemsFor(TYPE_BY_TAB[tab as keyof typeof TYPE_BY_TAB]).length === 0 && <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">No {tab} are available yet.</p>}
-        </CardContent></Card>
-        <Card className="learn-studio-editor order-first min-w-0 xl:order-last"><CardHeader><CardTitle>{editingId ? "Edit draft" : "Create " + LABELS[editorType].toLowerCase()}</CardTitle><CardDescription>{editorType === "curriculum" ? "Curricula are created and governed by administrators." : "Save as a draft first. You can submit it for independent review when it is ready."}</CardDescription></CardHeader><CardContent>
-          {editorType === "curriculum" && !isAdmin ? <p className="text-sm text-muted-foreground">Only administrators can create or edit curriculum records.</p> : <form className="space-y-5" onSubmit={save}>
-            {editorType === "curriculum" && <>
-              <Field label="Curriculum code"><Input required value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="ethiopia_national"/></Field>
-              <Field label="Curriculum name"><Input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Ethiopian National Curriculum"/></Field>
-              <Field label="Region / jurisdiction"><Input value={form.region} onChange={(e) => setForm({ ...form, region: e.target.value })} placeholder="National / Oromia / Addis Ababa"/></Field>
-              <Field label="Academic year (optional)"><Input value={form.academic_year_label} onChange={(e) => setForm({ ...form, academic_year_label: e.target.value })}/></Field>
-              <Field label="Grades (comma-separated: 9, 10, 11, 12)"><Input required value={form.grade_levels} onChange={(e) => setForm({ ...form, grade_levels: e.target.value })}/></Field>
-            </>}
-            {editorType === "unit" && <>
-              <Field label="Curriculum"><select required className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={form.curriculum_id} onChange={(e) => { const selected = curricula.find((item) => item.id === e.target.value); setForm({ ...form, curriculum_id: e.target.value, grade_level: String(selected?.grade_levels?.[0] ?? 9) }); }}><option value="">Choose published curriculum</option>{curricula.filter((item) => item.status === "published").map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
-              <div className="grid grid-cols-2 gap-3"><Field label="Grade"><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={form.grade_level} onChange={(e) => setForm({ ...form, grade_level: e.target.value })}>{[9,10,11,12].filter((grade) => !form.curriculum_id || curricula.find((item) => item.id === form.curriculum_id)?.grade_levels?.includes(grade)).map((grade) => <option key={grade}>{grade}</option>)}</select></Field><Field label="Sequence"><Input type="number" min="1" required value={form.sequence_number} onChange={(e) => setForm({ ...form, sequence_number: e.target.value })}/></Field></div>
-              <Field label="Subject"><Input required value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} placeholder="Mathematics"/></Field>
-              <Field label="Unit code"><Input required value={form.unit_code} onChange={(e) => setForm({ ...form, unit_code: e.target.value })} placeholder="U1"/></Field>
-              <Field label="Unit title"><Input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })}/></Field>
-              <Field label="Description"><Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })}/></Field>
-              <Field label="Learning objectives (one per line)"><Textarea value={form.learning_objectives} onChange={(e) => setForm({ ...form, learning_objectives: e.target.value })}/></Field>
-              <Field label="Textbook / source title"><Input required value={form.source_title} onChange={(e) => setForm({ ...form, source_title: e.target.value })}/></Field>
-              <Field label="Page / section reference"><Input required value={form.source_reference} onChange={(e) => setForm({ ...form, source_reference: e.target.value })} placeholder="Unit 1, pages 12–18"/></Field>
-              <Field label="Source URL (optional)"><Input value={form.source_url} onChange={(e) => setForm({ ...form, source_url: e.target.value })} placeholder="https://…"/></Field>
-            </>}
-            {editorType === "topic" && <>
-              <Field label="Parent unit"><select required className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={form.unit_id} onChange={(e) => setForm({ ...form, unit_id: e.target.value })}><option value="">Choose a unit you can access</option>{units.filter((item) => curricula.find((curriculum) => curriculum.id === item.curriculum_id)?.status === "published" && (isAdmin ? item.status !== "archived" : item.status === "published" || (item.created_by === user?.id && ["draft", "in_review"].includes(item.status)))).map((item) => <option key={item.id} value={item.id}>{item.title} · Grade {item.grade_level}</option>)}</select></Field>
-              <Field label="Topic title"><Input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })}/></Field>
-              <Field label="Description"><Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })}/></Field>
-              <Field label="Sequence"><Input type="number" min="1" required value={form.sequence_number} onChange={(e) => setForm({ ...form, sequence_number: e.target.value })}/></Field>
-              <Field label="Textbook / source reference"><Input required value={form.source_reference} onChange={(e) => setForm({ ...form, source_reference: e.target.value })} placeholder="Pages 15–17"/></Field>
-            </>}
-            {editorType === "lesson" && <>
-              <Field label="Parent topic"><select required className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={form.topic_id} onChange={(e) => setForm({ ...form, topic_id: e.target.value })}><option value="">Choose a topic you can access</option>{topics.filter((item) => { const parentUnit = units.find((unit) => unit.id === item.unit_id); const parentCurriculum = curricula.find((curriculum) => curriculum.id === parentUnit?.curriculum_id); return parentUnit && parentUnit.status !== "archived" && parentCurriculum?.status === "published" && (isAdmin ? item.status !== "archived" : item.status === "published" || (item.created_by === user?.id && ["draft", "in_review"].includes(item.status))); }).map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></Field>
-              <Field label="Lesson title"><Input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })}/></Field>
-              <div className="grid grid-cols-2 gap-3"><Field label="Sequence"><Input type="number" min="1" required value={form.sequence_number} onChange={(e) => setForm({ ...form, sequence_number: e.target.value })}/></Field><Field label="Estimated minutes"><Input type="number" min="1" max="240" value={form.estimated_minutes} onChange={(e) => setForm({ ...form, estimated_minutes: e.target.value })}/></Field></div>
-              <Field label="Learning objectives (one per line)"><Textarea value={form.learning_objectives} onChange={(e) => setForm({ ...form, learning_objectives: e.target.value })}/></Field>
-              <Field label="Textbook / source reference"><Input required value={form.source_reference} onChange={(e) => setForm({ ...form, source_reference: e.target.value })}/></Field>
-              <div className="flex flex-wrap items-center justify-between gap-3 border-y border-border py-3"><p className="text-sm font-bold">Lesson workspace</p><LessonStudentPreview value={form.body} title={form.title} sourceReference={form.source_reference} /></div>
-              <LessonBlockBuilder value={form.body} onChange={(body) => setForm({ ...form, body })} />
-              <p className="text-xs text-muted-foreground">Use heading, paragraph, markdown, example, formula, image, callout, divider and question blocks. Answer keys and explanations are withheld from students until an answer is submitted. Existing Markdown lessons remain readable.</p>
-            </>}
-            <div className="learn-studio-save flex flex-wrap gap-2 border-t border-border bg-card pt-4"><Button type="submit" disabled={saving}>{saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Plus className="mr-2 h-4 w-4"/>}{editingId ? "Save draft" : "Create draft"}</Button><Button type="button" variant="outline" onClick={() => resetEditor(editorType)}>Clear</Button></div>
-          </form>}
-        </CardContent></Card>
-      </div>
+            <div className="flex shrink-0 flex-wrap gap-2">
+              {isAdmin
+                ? <Button onClick={() => setTab(adminLessonQueue.length || readyToPublishLessons.length ? "reviews" : "lessons")}>{adminLessonQueue.length ? "Open approval queue" : readyToPublishLessons.length ? "Publish approved lessons" : "Open lesson library"}<ArrowLeft className="ml-2 h-4 w-4 rotate-180"/></Button>
+                : <Button onClick={() => {
+                    const draft = lessons.find((item) => item.created_by === user?.id && item.status === "draft");
+                    if (draft) editItem("lesson", draft);
+                    else { resetEditor("lesson"); setTab("lessons"); }
+                  }}>{lessons.some((item) => item.created_by === user?.id && item.status === "draft") ? "Continue a draft" : "Create lesson"}<Plus className="ml-2 h-4 w-4"/></Button>}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-3"><CardTitle className="text-base">The publishing journey</CardTitle><CardDescription>One clear path from authoring to students.</CardDescription></CardHeader>
+          <CardContent>
+            <ol className="space-y-3">
+              {(isAdmin
+                ? [{ title: "Teacher submits", detail: "A version enters your queue." }, { title: "Admin reviews", detail: "Preview, approve or reject." }, { title: "Admin publishes", detail: "Approved content goes live." }, { title: "Students learn", detail: "Only published content appears." }]
+                : [{ title: "Create lesson", detail: "Choose a topic and learning goals." }, { title: "Save draft", detail: "Build and preview the lesson." }, { title: "Submit to Admin", detail: "Your submitted version is locked." }, { title: "Published", detail: "Students can then access it." }]
+              ).map((step, index) => <li key={step.title} className="flex items-start gap-3">
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-primary/25 bg-primary/10 text-xs font-bold text-primary">{index + 1}</span>
+                <div className="min-w-0"><p className="text-sm font-semibold">{step.title}</p><p className="text-xs leading-5 text-muted-foreground">{step.detail}</p></div>
+              </li>)}
+            </ol>
+          </CardContent>
+        </Card>
+      </section>
+
+      <section className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
+            <div><CardTitle>{isAdmin ? "Recent lesson submissions" : "My recent lessons"}</CardTitle><CardDescription className="mt-1">{isAdmin ? "Newest work from lesson authors." : "Your latest drafts and submissions."}</CardDescription></div>
+            <Button size="sm" variant="ghost" onClick={() => setTab(isAdmin ? "reviews" : "lessons")}>View all<ArrowLeft className="ml-1 h-4 w-4 rotate-180"/></Button>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {(isAdmin ? lessons.filter((item) => item.status === "in_review") : lessons.filter((item) => item.created_by === user?.id)).slice(0, 5).map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 p-3">
+              <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{item.title || "Untitled lesson"}</p><p className="mt-1 text-xs text-muted-foreground">{contentContextFor("lesson", item)}</p><p className="mt-1 text-xs text-muted-foreground">Updated {formatDate(item.updated_at || item.created_at)}</p></div>
+              <StatusPill status={item.status}/>
+            </div>)}
+            {(isAdmin ? adminLessonQueue.length : lessons.filter((item) => item.created_by === user?.id).length) === 0 && <div className="rounded-xl border border-dashed p-6 text-center"><p className="text-sm font-semibold">Nothing here yet</p><p className="mt-1 text-xs text-muted-foreground">{isAdmin ? "New lesson submissions will appear here." : "Your lesson drafts and progress will appear here."}</p></div>}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader><CardTitle>{isAdmin ? "Ready to publish" : "Latest Admin feedback"}</CardTitle><CardDescription>{isAdmin ? "Approved lessons awaiting the final publish action." : "Decisions and guidance on your submitted lessons."}</CardDescription></CardHeader>
+          <CardContent className="space-y-3">
+            {isAdmin
+              ? readyToPublishLessons.slice(0, 5).map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 p-3"><div className="min-w-0"><p className="text-sm font-semibold">{item.title || "Untitled lesson"}</p><p className="mt-1 text-xs text-muted-foreground">{contentContextFor("lesson", item)}</p></div><StatusPill status={item.status}/></div>)
+              : dashboardReviews.slice(0, 5).map((item) => <div key={item.id} className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-border/70 p-3"><div className="min-w-0"><p className="text-sm font-semibold">{item.review_note || "Admin decision recorded"}</p><p className="mt-1 text-xs text-muted-foreground">Version {item.reviewed_version} · {formatDate(item.created_at)}</p></div><Badge variant={item.decision === "approved" ? "default" : "outline"}>{String(item.decision || "reviewed").replace("_", " ")}</Badge></div>)}
+            {(isAdmin ? readyToPublishLessons.length : dashboardReviews.length) === 0 && <div className="rounded-xl border border-dashed p-6 text-center"><p className="text-sm font-semibold">{isAdmin ? "No lessons waiting to publish" : "No Admin feedback yet"}</p><p className="mt-1 text-xs text-muted-foreground">{isAdmin ? "Approved lessons will appear here." : "Admin decisions and revision notes will appear here."}</p></div>}
+          </CardContent>
+        </Card>
+      </section>
     </>}
+    {activeContentType && <>
+      <div className={`learn-studio-workspace grid min-w-0 items-start gap-5 ${editorOpen ? "xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]" : "grid-cols-1"}`}>
+        <Card className="min-w-0 overflow-hidden">
+          <CardHeader className="border-b border-border/70 bg-muted/20">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-primary"><Layers3 className="h-3.5 w-3.5"/>{isTeacher ? "Author workspace" : "Content library"}</div>
+                <CardTitle>{activeContentType === "lesson" && isTeacher ? "My lessons" : `${LABELS[activeContentType]} library`}</CardTitle>
+                <CardDescription className="mt-1">{activeContentType === "lesson" ? isTeacher ? "Manage your drafts, track Admin decisions and find published lessons you authored." : "Search every lesson and review its place in the curriculum." : "Browse and manage the curriculum structure at each level."}</CardDescription>
+              </div>
+              <Button onClick={() => resetEditor(activeContentType)}><Plus className="mr-2 h-4 w-4"/>{activeContentType === "lesson" ? "New lesson" : `New ${LABELS[activeContentType].toLowerCase()}`}</Button>
+            </div>
+            <div className="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_190px]">
+              <div className="relative min-w-0">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"/>
+                <Input value={contentSearch} onChange={(event) => setContentSearch(event.target.value)} placeholder={activeContentType === "lesson" ? "Search by lesson, topic, subject or grade…" : `Search ${LABELS[activeContentType].toLowerCase()}s…`} className="pl-9"/>
+              </div>
+              <div className="relative">
+                <SlidersHorizontal className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"/>
+                <select aria-label="Filter by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="h-11 w-full appearance-none rounded-md border border-input bg-background pl-9 pr-8 text-sm">
+                  <option value="all">All statuses</option><option value="draft">Draft</option><option value="in_review">Awaiting Admin</option><option value="approved">Approved</option><option value="published">Published</option><option value="archived">Archived</option>
+                </select>
+              </div>
+            </div>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span>Showing <strong className="text-foreground">{visibleContentItems.length}</strong> of <strong className="text-foreground">{rawContentItems.length}</strong> items</span>
+              {(contentSearch || statusFilter !== "all") && <Button type="button" size="sm" variant="ghost" onClick={() => { setContentSearch(""); setStatusFilter("all"); }}>Clear filters</Button>}
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-3 p-4 sm:p-5">
+            {visibleContentItems.map((row) => <article key={row.id} className="rounded-2xl border border-border/80 bg-card p-4 transition-colors hover:border-primary/30">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <div className="mb-2 flex flex-wrap items-center gap-2">
+                    <Badge variant="outline">{LABELS[activeContentType]}</Badge>
+                    <StatusPill status={row.status}/>
+                    <span className="text-xs text-muted-foreground">Version {row.version}</span>
+                  </div>
+                  <h3 className="break-words text-base font-semibold">{row.title || row.name || row.code}</h3>
+                  <p className="mt-1 flex items-start gap-1.5 text-xs leading-5 text-muted-foreground"><GraduationCap className="mt-0.5 h-3.5 w-3.5 shrink-0"/><span>{contentContextFor(activeContentType, row)}</span></p>
+                  <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                    <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5"/>Updated {formatDate(row.updated_at || row.created_at)}</span>
+                    {activeContentType === "lesson" && isAdmin && <span className="inline-flex items-center gap-1.5"><UserRound className="h-3.5 w-3.5"/>{row.created_by ? "Teacher author assigned" : "Author needs assignment"}</span>}
+                    {row.source_verification && <span>Source {row.source_verification}</span>}
+                  </div>
+                  {latestReviewNoteFor(activeContentType, row) && <p className="mt-3 rounded-xl bg-muted/60 p-3 text-xs leading-5 text-muted-foreground"><strong className="text-foreground">Latest feedback:</strong> {latestReviewNoteFor(activeContentType, row)}</p>}
+                </div>
+              </div>
+              <div className="mt-4 flex flex-wrap gap-2 border-t border-border/70 pt-3">{renderStatusActions(activeContentType, row)}</div>
+            </article>)}
+            {visibleContentItems.length === 0 && <div className="rounded-2xl border border-dashed border-border p-8 text-center">
+              <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-muted text-muted-foreground"><Search className="h-5 w-5"/></span>
+              <h3 className="mt-3 text-sm font-semibold">{rawContentItems.length === 0 ? `No ${LABELS[activeContentType].toLowerCase()}s yet` : "No matching content"}</h3>
+              <p className="mx-auto mt-1 max-w-md text-xs leading-5 text-muted-foreground">{rawContentItems.length === 0 ? "Create your first item to start building the curriculum." : "Try another search term or clear the status filter."}</p>
+              {rawContentItems.length === 0 && <Button className="mt-4" onClick={() => resetEditor(activeContentType)}><Plus className="mr-2 h-4 w-4"/>Create {LABELS[activeContentType].toLowerCase()}</Button>}
+            </div>}
+          </CardContent>
+        </Card>
 
-    {tab === "reviews" && <Card><CardHeader><CardTitle>{isAdmin ? "Admin approval queue" : "Curriculum review queue"}</CardTitle><CardDescription>{isAdmin ? "Review teacher lesson submissions, approve or reject them, then publish approved lessons for students." : "Review curriculum, unit and topic submissions. Lessons are reviewed and published by Admin."}</CardDescription></CardHeader><CardContent className="space-y-3">
-      {inReview.map((item) => <div key={item.entity_type + item.id} className="rounded-xl border p-4"><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-semibold">{item.title || item.name || item.code}</p><p className="text-xs text-muted-foreground">{LABELS[item.entity_type]} · Version {item.version}</p></div><Badge variant="outline">In review</Badge></div><div className="mt-3">{renderStatusActions(item.entity_type, item)}</div></div>)}
-      {inReview.length === 0 && <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">The review queue is clear.</p>}
-    </CardContent></Card>}
-
+        {editorOpen && <Card className="learn-studio-editor min-w-0 overflow-hidden">
+          <CardHeader className="border-b border-border/70 bg-muted/20">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <Badge variant="outline" className="mb-2">{editingId ? `Editing version ${editingVersion || ""}` : "Draft editor"}</Badge>
+                <CardTitle className="text-xl">{editingId ? "Edit draft" : `Create ${LABELS[editorType].toLowerCase()}`}</CardTitle>
+                <CardDescription className="mt-1 leading-5">
+                  {editorType === "lesson"
+                    ? isTeacher
+                      ? "Save a private draft as you work. When it is ready, submit it to Admin for approval."
+                      : "Create a structured lesson draft. Teacher submissions are reviewed by Admin before publication."
+                    : editorType === "curriculum"
+                      ? "Curriculum records define the grade and regional scope for Learn."
+                      : "Keep the curriculum structure accurate and grounded in its textbook source."}
+                </CardDescription>
+              </div>
+              <Button type="button" size="icon" variant="ghost" aria-label="Close editor" onClick={() => setEditorOpen(false)}><XCircle className="h-5 w-5"/></Button>
+            </div>
+            {editorType === "lesson" && <div className="mt-4 grid grid-cols-3 gap-2">
+              <div className="rounded-xl border border-primary/20 bg-primary/5 p-2 text-center"><p className="text-[10px] font-bold uppercase text-primary">01</p><p className="mt-1 text-xs font-semibold">Details</p></div>
+              <div className="rounded-xl border border-primary/20 bg-primary/5 p-2 text-center"><p className="text-[10px] font-bold uppercase text-primary">02</p><p className="mt-1 text-xs font-semibold">Learning content</p></div>
+              <div className="rounded-xl border border-border p-2 text-center"><p className="text-[10px] font-bold uppercase text-muted-foreground">03</p><p className="mt-1 text-xs font-semibold">Preview & save</p></div>
+            </div>}
+          </CardHeader>
+          <CardContent className="p-4 sm:p-6">
+            {editorType === "curriculum" && !isAdmin ? <p className="text-sm text-muted-foreground">Only administrators can create or edit curriculum records.</p> : <form className="space-y-5" onSubmit={save}>
     {tab === "history" && <Card><CardHeader><CardTitle>Version history</CardTitle><CardDescription>Every saved edit is recorded as an immutable snapshot.</CardDescription></CardHeader><CardContent className="space-y-3">{revisions.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 border-b pb-3 last:border-0"><div><p className="font-medium">{LABELS[item.entity_type as ContentType]} · {item.change_summary}</p><p className="text-xs text-muted-foreground">Version {item.version} · {new Date(item.created_at).toLocaleString()}</p></div><Badge variant="outline">Snapshot</Badge></div>)}{revisions.length === 0 && <p className="text-sm text-muted-foreground">No version snapshots are available yet.</p>}</CardContent></Card>}
     <Dialog open={Boolean(reviewPreview)} onOpenChange={(open) => { if (!open) setReviewPreview(null); }}>
       <DialogContent className="max-w-3xl">
