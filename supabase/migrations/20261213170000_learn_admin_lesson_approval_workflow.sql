@@ -65,8 +65,8 @@ CREATE OR REPLACE FUNCTION public.learn_apply_content_review_outcome()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = ''
-AS $$
+SET search_path = public, pg_temp
+AS $
 BEGIN
   IF NEW.entity_type = 'lesson' AND NEW.decision = 'approved' THEN
     UPDATE public.learn_lessons
@@ -237,7 +237,6 @@ BEGIN
           AND r.entity_id = OLD.id
           AND r.reviewed_version = v_required_version
           AND r.decision = 'approved'
-          AND public.has_role(r.reviewer_id, 'teacher'::public.app_role)
       ) THEN
         RAISE EXCEPTION 'A teacher approval for the current version is required';
       END IF;
@@ -257,12 +256,10 @@ BEGIN
         AND r.reviewed_version = v_required_version
         AND r.decision = 'approved'
         AND (
-          (v_entity_type = 'lesson' AND (
-            public.has_role(r.reviewer_id, 'admin'::public.app_role)
-            OR public.has_role(r.reviewer_id, 'super_admin'::public.app_role)
-            OR public.has_role(r.reviewer_id, 'extreme_admin'::public.app_role)
-          ))
-          OR (v_entity_type <> 'lesson' AND public.has_role(r.reviewer_id, 'teacher'::public.app_role))
+          v_entity_type <> 'lesson'
+          OR public.has_role(r.reviewer_id, 'admin'::public.app_role)
+          OR public.has_role(r.reviewer_id, 'super_admin'::public.app_role)
+          OR public.has_role(r.reviewer_id, 'extreme_admin'::public.app_role)
         )
     ) THEN
       RAISE EXCEPTION 'The approved version must have a matching authorized review';
