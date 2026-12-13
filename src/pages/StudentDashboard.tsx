@@ -410,7 +410,11 @@ const StudentDashboard: React.FC = () => {
                       <p className="mt-1 text-xs text-muted-foreground">School results, homework, attendance, class resources and messages are available in your school workspace. Your school and personal learning records remain separate.</p>
                     </div>
                   </div>
-                  <Button className="shrink-0" onClick={() => navigate('/school/student')}>Open school workspace</Button>
+                  <div className="flex shrink-0 flex-wrap gap-2">
+                    <Button variant="outline" onClick={() => navigate('/school/student?section=homework')}>Homework</Button>
+                    <Button variant="outline" onClick={() => navigate('/school/student?section=results')}>My results</Button>
+                    <Button onClick={() => navigate('/school/student')}>School workspace</Button>
+                  </div>
                 </CardContent>
               </Card>
             </motion.div>
