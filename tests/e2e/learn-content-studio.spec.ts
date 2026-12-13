@@ -192,7 +192,7 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
 
     await reviewer.page.goto("/learn/studio", { waitUntil: "domcontentloaded" });
     await expectStudioReady(reviewer.page);
-    await expect(reviewer.page.getByRole("button", { name: "Review queue", exact: true })).toHaveCount(0);
+    await expect(reviewer.page.getByRole("button", { name: "Review queue", exact: true })).toBeVisible();
 
     console.log("LEARN_STUDIO_QA: curriculum workflow");
     // The migration supplies the draft Oromia curriculum for this test. Review and
@@ -351,7 +351,7 @@ test("Learn Content Studio completes the author-review-publish lifecycle with ro
     console.log("LEARN_STUDIO_QA: sequential lesson fixture");
     // Add a second lesson in the same topic to prove that the road and server
     // both keep later lessons locked until the earlier lesson is completed.
-    await author.page.getByRole("button", { name: "Lessons", exact: true }).click();
+    await author.page.getByRole("button", { name: "My lessons", exact: true }).click();
     await author.page.getByLabel("Parent topic").selectOption({ label: "Learn QA Topic" });
     await author.page.getByLabel("Lesson title").fill("Learn QA Lesson 2");
     await author.page.getByLabel("Sequence").fill("2");
