@@ -538,7 +538,7 @@ export default function LearnContentStudioPage() {
             <div className="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_190px]">
               <div className="relative min-w-0">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"/>
-                <Input value={contentSearch} onChange={(event) => setContentSearch(event.target.value)} placeholder={activeContentType === "lesson" ? "Search by lesson, topic, subject or grade…" : `Search ${LABELS[activeContentType].toLowerCase()}s…`} className="pl-9"/>
+                <Input aria-label={activeContentType === "lesson" ? "Search lessons by title or curriculum context" : `Search ${LABELS[activeContentType].toLowerCase()}s`} value={contentSearch} onChange={(event) => setContentSearch(event.target.value)} placeholder={activeContentType === "lesson" ? "Search by lesson, topic, subject or grade…" : `Search ${LABELS[activeContentType].toLowerCase()}s…`} className="pl-9"/>
               </div>
               <div className="relative">
                 <SlidersHorizontal className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"/>
