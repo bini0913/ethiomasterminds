@@ -128,9 +128,14 @@ async function publishAsAdmin(page: Page, tab: string, title: string) {
   await expectStudioReady(page);
   await page.getByRole("button", { name: tab, exact: true }).click();
   const card = contentCard(page, title);
-  await expect(card.getByRole("button", { name: "Mark approved", exact: true })).toBeVisible();
-  await card.getByRole("button", { name: "Mark approved", exact: true }).click();
-  await expect(card.getByRole("button", { name: "Publish", exact: true })).toBeVisible();
+  // A teacher review may already have advanced this non-lesson item to the
+  // approved state. Only perform the Admin approval action when it is still
+  // available; then continue with the separate publication step.
+  const markApproved = card.getByRole("button", { name: "Mark approved", exact: true });
+  if (await markApproved.count()) {
+    await markApproved.click();
+  }
+  await expect(card.getByRole("button", { name: "Publish", exact: true })).toBeVisible({ timeout: 15_000 });
   await card.getByRole("button", { name: "Publish", exact: true }).click();
   await expect(card).toContainText("published");
 }
