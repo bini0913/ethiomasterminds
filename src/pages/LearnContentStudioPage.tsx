@@ -176,7 +176,7 @@ export default function LearnContentStudioPage() {
         topic_id: matchedTopic?.id || "",
         title: imported.title,
         sequence_number: String(imported.sequenceNumber),
-        learning_objectives: imported.learningObjectives.join("\\n"),
+        learning_objectives: imported.learningObjectives.join("\n"),
         estimated_minutes: String(imported.estimatedMinutes),
         source_reference: imported.sourceReference,
         body: JSON.stringify({ blocks: imported.blocks }, null, 2),
