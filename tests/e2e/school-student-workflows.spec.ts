@@ -30,9 +30,8 @@ async function authenticatePage(page: Page) {
   });
 }
 
-async function navigate(page: Page, label: string, mobile: boolean) {
-  if (mobile) await page.getByRole("button", { name: "Open navigation" }).click();
-  await page.getByRole("button", { name: label, exact: true }).click();
+async function navigate(page: Page, label: string, _mobile: boolean) {
+  await page.getByRole("navigation", { name: "School learning sections" }).getByRole("button", { name: label, exact: true }).click();
 }
 
 test("School Student Portal workspaces render on desktop, tablet and mobile", async ({ page }, testInfo) => {
@@ -62,6 +61,8 @@ test("School Student Portal workspaces render on desktop, tablet and mobile", as
     await page.setViewportSize(viewport);
     await page.goto("/school/student", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: /Hello, CI Student/i })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("navigation", { name: "School learning sections" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /School Student Portal/i })).toHaveCount(0);
 
     for (const [label, heading] of workspaces) {
       await navigate(page, label, viewport.mobile);
