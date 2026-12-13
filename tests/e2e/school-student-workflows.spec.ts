@@ -754,3 +754,29 @@ test("school quiz attempts are membership-bound and never expose answer keys", a
   expect(replay.error).toBeNull();
   expect(replay.data?.already_submitted).toBe(true);
 });
+
+
+test("school students can open their school workspace from the shared student navigation", async ({ page }) => {
+  await authenticatePage(page);
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading").first()).toBeVisible({ timeout: 30_000 });
+
+  const directSchoolEntry = page.getByRole("button", { name: "Go to School", exact: true })
+    .or(page.getByRole("link", { name: /School workspace/i }));
+  if (await directSchoolEntry.count() === 0) {
+    await page.getByRole("button", { name: "More destinations" }).click();
+  }
+
+  await expect(
+    page.getByRole("button", { name: "Go to School", exact: true })
+      .or(page.getByRole("button", { name: "School workspace", exact: true }))
+      .or(page.getByRole("link", { name: /School workspace/i })),
+  ).toBeVisible({ timeout: 15_000 });
+
+  await page.getByRole("button", { name: "Go to School", exact: true })
+    .or(page.getByRole("button", { name: "School workspace", exact: true }))
+    .or(page.getByRole("link", { name: /School workspace/i }))
+    .click();
+  await expect(page).toHaveURL(/\\/school\\/student/);
+  await expect(page.getByRole("navigation", { name: "School learning sections" })).toBeVisible();
+});
