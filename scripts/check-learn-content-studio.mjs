@@ -62,6 +62,7 @@ assert.ok(page.includes("adminLessonQueue.map") && page.includes("readyToPublish
 assert.ok(page.includes("contentSearch") && page.includes("statusFilter") && page.includes("Search by lesson, topic, subject or grade"), "Content libraries must support contextual search and status filtering");
 assert.ok(page.includes("contentContextFor") && page.includes("Updated") && page.includes("Version"), "Content cards must expose curriculum context, version and recency");
 assert.ok(page.includes("Submitted lessons are read-only during Admin review") && page.includes('type !== "lesson" && row.status === "in_review"'), "Admin must not edit a lesson submitted for approval");
+assert.ok(page.includes("needs a teacher author assigned before Admin can approve or reject it") && page.includes("row.status === \"in_review\" && row.created_by"), "Admin decisions must not be offered for unassigned lesson authors");
 assert.ok(page.includes('aria-current={active ? "page" : undefined}') && !page.includes('role="tablist"'), "Section navigation must retain native, accessible button semantics");
 assert.ok(page.includes("Create clear, engaging lessons") || page.includes("Build clear, engaging lessons"), "Teacher landing page must explain the lesson-authoring task");
 
