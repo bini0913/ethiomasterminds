@@ -123,8 +123,6 @@ export default function LearnContentStudioPage() {
   ] as Array<ContentRow & { entity_type: ContentType }>), [curricula, units, topics, lessons]);
 
   const inReview = allItems.filter((item) => item.status === "in_review");
-  const publishedCount = allItems.filter((item) => item.status === "published").length;
-  const draftCount = allItems.filter((item) => item.status === "draft").length;
 
   const resetEditor = (type = editorType) => {
     setEditorType(type);
@@ -320,6 +318,7 @@ export default function LearnContentStudioPage() {
   ] : [
     { id: "overview", label: "Overview" },
     { id: "lessons", label: "My lessons" },
+    { id: "reviews", label: "Review queue" },
   ];
 
   if (loading) return <div className="flex min-h-[55vh] items-center justify-center gap-3 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin"/>Loading Content Studio…</div>;
@@ -411,7 +410,7 @@ export default function LearnContentStudioPage() {
       </div>
     </>}
 
-    {tab === "reviews" && <Card><CardHeader><CardTitle>Independent review queue</CardTitle><CardDescription>Teachers can review submitted content, but cannot review their own work. Administrators publish only after an approval for the current version.</CardDescription></CardHeader><CardContent className="space-y-3">
+    {tab === "reviews" && <Card><CardHeader><CardTitle>{isAdmin ? "Admin approval queue" : "Curriculum review queue"}</CardTitle><CardDescription>{isAdmin ? "Review teacher lesson submissions, approve or reject them, then publish approved lessons for students." : "Review curriculum, unit and topic submissions. Lessons are reviewed and published by Admin."}</CardDescription></CardHeader><CardContent className="space-y-3">
       {inReview.map((item) => <div key={item.entity_type + item.id} className="rounded-xl border p-4"><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-semibold">{item.title || item.name || item.code}</p><p className="text-xs text-muted-foreground">{LABELS[item.entity_type]} · Version {item.version}</p></div><Badge variant="outline">In review</Badge></div><div className="mt-3">{renderStatusActions(item.entity_type, item)}</div></div>)}
       {inReview.length === 0 && <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">The review queue is clear.</p>}
     </CardContent></Card>}
