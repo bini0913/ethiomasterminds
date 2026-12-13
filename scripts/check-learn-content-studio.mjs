@@ -95,6 +95,7 @@ assert.ok(page.includes('Archive this content?') && page.includes('Archive conte
 assert.ok(!page.includes("window.confirm"), "Content Studio must not rely on browser-native confirmation popups");
 const browserWorkflowTest = read("../tests/e2e/learn-content-studio.spec.ts");
 assert.ok(browserWorkflowTest.includes("learn/studio") && browserWorkflowTest.includes("Review queue"), "Content Studio must have an authenticated browser workflow test");
+assert.ok(browserWorkflowTest.includes("LEARN_STUDIO_QA: lesson file import") && browserWorkflowTest.includes("setInputFiles") && browserWorkflowTest.includes('format: "master-minds-lesson"'), "Browser QA must import a real structured lesson package through the teacher workflow");
 assert.ok(browserWorkflowTest.includes('page.getByText("No lessons need a decision", { exact: true })'), "Admin lesson approval and rejection tests must assert the Admin-specific empty queue state");
 assert.ok(browserWorkflowTest.includes("ci-teacher@masterminds.test") && browserWorkflowTest.includes("ci-academic-director@masterminds.test") && browserWorkflowTest.includes("ci-admin@masterminds.test") && browserWorkflowTest.includes("ci-student@masterminds.test"), "Browser workflow must exercise separate author, reviewer, admin and student accounts");
 assert.ok(browserWorkflowTest.includes("1440") && browserWorkflowTest.includes("768") && browserWorkflowTest.includes("390"), "Content Studio browser QA must cover desktop, tablet and mobile viewports");
