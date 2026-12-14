@@ -4,11 +4,16 @@ import { motion } from "framer-motion";
 import { Home, Gamepad2, Globe2, Gift, BookOpen, Swords, MessageCircle, BrainCircuit, Trophy, MoreHorizontal, Users, GraduationCap, Timer, Library, Bot, Settings, Bell, X, Target, CalendarDays, BarChart3, Route } from "lucide-react";
 import { useUser } from "@/context/UserContext";
 import { getUserTier } from "@/lib/getUserTier";
+import { useSchoolPortal } from "@/context/SchoolPortalContext";
 
 const StudentBottomNav: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useUser();
+  const { memberships, loading: schoolMembershipsLoading } = useSchoolPortal();
+  const hasSchoolStudentWorkspace = !schoolMembershipsLoading && memberships.some(
+    (membership) => membership.school_role === "student" && membership.status === "active",
+  );
   const tier = getUserTier(user?.grade);
   const [moreOpen, setMoreOpen] = useState(false);
   const early = tier === "early";
@@ -34,9 +39,12 @@ const StudentBottomNav: React.FC = () => {
     { icon: Swords, label: "Play", path: "/lobby", match: ["/lobby", "/multiplayer", "/tournaments", "/leaderboard", "/store"] },
     { icon: MessageCircle, label: "Social", path: "/social", match: ["/social", "/friends", "/chat", "/notifications"] },
   ];
-  const items = early ? earlyItems : upper ? upperItems : otherItems;
+  const schoolItem = { icon: GraduationCap, label: "School", path: "/school/student", match: ["/school/student"] };
+  const baseItems = early ? earlyItems : upper ? upperItems : otherItems;
+  const items = hasSchoolStudentWorkspace && !upper ? [...baseItems, schoolItem] : baseItems;
   const active = (paths: string[]) => paths.some(p => p === "/" ? location.pathname === "/" : location.pathname.startsWith(p));
   const moreItems = [
+    ...(hasSchoolStudentWorkspace && upper ? [schoolItem] : []),
     { icon: Timer, label: "Study Mode", path: "/study-mode" },
     { icon: GraduationCap, label: "Academic Preparation", path: "/academic" },
     { icon: Swords, label: "Play with a friend", path: "/multiplayer" },

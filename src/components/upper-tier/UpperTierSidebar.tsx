@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { useUser } from "@/context/UserContext";
+import { useSchoolPortal } from "@/context/SchoolPortalContext";
 import AvatarRenderer from "@/components/avatar/AvatarRenderer";
 
 type Props = { onNavigate?: () => void; onSignOut: () => void };
@@ -39,6 +40,13 @@ function isActive(path: string, to: string) {
 
 export default function UpperTierSidebar({ onNavigate, onSignOut }: Props) {
   const { user } = useUser();
+  const { memberships, loading: schoolMembershipsLoading } = useSchoolPortal();
+  const hasSchoolStudentWorkspace = !schoolMembershipsLoading && memberships.some(
+    (membership) => membership.school_role === "student" && membership.status === "active",
+  );
+  const navigationItems = hasSchoolStudentWorkspace
+    ? [...items, { label: "School workspace", to: "/school/student", icon: GraduationCap }]
+    : items;
   const location = useLocation();
   const navigate = useNavigate();
   const grade = user?.grade
@@ -80,7 +88,7 @@ export default function UpperTierSidebar({ onNavigate, onSignOut }: Props) {
         <p className="px-3 pb-2 text-[11px] font-bold uppercase tracking-[.14em] text-muted-foreground">
           Student space
         </p>
-        {items.map(({ label, to, icon: Icon }) => {
+        {navigationItems.map(({ label, to, icon: Icon }) => {
           const selected = isActive(location.pathname, to);
           return (
             <button

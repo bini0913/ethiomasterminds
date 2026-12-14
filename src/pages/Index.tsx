@@ -105,12 +105,11 @@ const Index: React.FC = () => {
       }
 
       if (user.role === "student") {
+        // School students use the same tier-specific learning home as every
+        // other student. The School workspace is an additional destination,
+        // not a replacement landing portal.
         setRoleRouteResolving(false);
-        if (hasSchoolRole("student")) {
-          navigate("/school/student", { replace: true });
-          return () => { cancelled = true; };
-        }
-        if (loginMode === "parent") {
+        if (loginMode === "parent" && !hasSchoolRole("student")) {
           navigate("/parent-dashboard", { replace: true });
           return () => { cancelled = true; };
         }

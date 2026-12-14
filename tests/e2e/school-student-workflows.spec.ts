@@ -754,3 +754,21 @@ test("school quiz attempts are membership-bound and never expose answer keys", a
   expect(replay.error).toBeNull();
   expect(replay.data?.already_submitted).toBe(true);
 });
+
+
+test("school students can open their school workspace from the shared student navigation", async ({ page }) => {
+  await authenticatePage(page);
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading").first()).toBeVisible({ timeout: 30_000 });
+  // An active school membership must not replace the unified tier-specific
+  // student landing page with the school-only workspace.
+  await expect(page).toHaveURL(/\/$/);
+
+  const schoolEntry = page.getByRole("button", { name: /^(Go to School|School workspace|School)$/ })
+    .or(page.getByRole("link", { name: /^(School workspace|School)$/ }))
+    .first();
+  await expect(schoolEntry).toBeVisible({ timeout: 15_000 });
+  await schoolEntry.click();
+  await expect(page).toHaveURL(/\/school\/student/);
+  await expect(page.getByRole("navigation", { name: "School learning sections" })).toBeVisible();
+});
