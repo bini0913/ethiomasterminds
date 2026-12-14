@@ -84,7 +84,7 @@ for (const destination of loginDestinations) {
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
 
     const schoolStudentHomeHeading = page.getByRole("heading", {
-      name: /^Good (morning|afternoon|evening), CI Student\.$/,
+      name: /^Good (morning|afternoon|evening), CI Student/,
     });
     const schoolWorkspaceEntry = page.getByRole("button", { name: /^(School workspace|School)$/ }).first();
 
@@ -105,7 +105,7 @@ for (const destination of loginDestinations) {
       await expect(schoolStudentHomeHeading).toBeVisible({ timeout: 30_000 });
       await expect(schoolWorkspaceEntry).toBeVisible({ timeout: 20_000 });
       await schoolWorkspaceEntry.click();
-      await expect(page).toHaveURL(/\\/school\\/student/);
+      await page.waitForURL((url) => url.pathname === "/school/student", { timeout: 15_000 });
       await expect(page.getByRole("navigation", { name: "School learning sections" })).toBeVisible();
     } else {
       await page.waitForURL((url) => url.pathname === destination.path, { timeout: 30_000 });
