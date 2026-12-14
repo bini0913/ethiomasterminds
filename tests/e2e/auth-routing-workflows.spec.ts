@@ -9,7 +9,7 @@ const loginDestinations = [
   { label: "school teacher", username: "ci_teacher", email: "ci-teacher@masterminds.test", path: "/school/teacher" },
   { label: "school finance", username: "ci_finance", email: "ci-finance@masterminds.test", path: "/school/finance" },
   { label: "HR Director", username: "ci_hr_director", email: "ci-hr-director@masterminds.test", path: "/school/admin" },
-  { label: "school student", username: "ci_student", email: "ci-student@masterminds.test", path: "/school/student" },
+  { label: "school student", username: "ci_student", email: "ci-student@masterminds.test", path: "/" },
   { label: "Super Admin", username: "ci_super_admin", email: "ci-super-admin@masterminds.test", path: "/super-admin" },
   { label: "Extreme Admin", username: "ci_extreme_admin", email: "ci-extreme-admin@masterminds.test", path: "/root-control-portal-9xA7" },
   { label: "standalone teacher", username: "ci_standalone_teacher", email: "ci-standalone-teacher@masterminds.test", path: "/teacher" },
@@ -83,13 +83,33 @@ for (const destination of loginDestinations) {
     await page.getByLabel("Password").fill(testPassword);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
 
-    await page.waitForURL((url) => url.pathname === destination.path, { timeout: 30_000 });
+    const schoolStudentHomeHeading = page.getByRole("heading", {
+      name: /^Good (morning|afternoon|evening), CI Student\\.$/,
+    });
+    const schoolWorkspaceEntry = page.getByRole("button", { name: /^(School workspace|School)$/ }).first();
+
+    if (destination.label === "school student") {
+      // School membership adds a workspace; it must not replace the normal
+      // tier-specific Student Portal landing page.
+      await expect(schoolStudentHomeHeading).toBeVisible({ timeout: 30_000 });
+      await expect(schoolWorkspaceEntry).toBeVisible({ timeout: 20_000 });
+    } else {
+      await page.waitForURL((url) => url.pathname === destination.path, { timeout: 30_000 });
+    }
     expect(unexpectedFinanceRoutes, "HR Director must not pass through a legacy Finance portal while membership appointments resolve").toEqual([]);
     await expect(page.getByRole("heading").first()).toBeVisible({ timeout: 20_000 });
     await expect.poll(async () => (await page.locator("body").innerText()).trim().length).toBeGreaterThan(40);
 
     await page.reload({ waitUntil: "domcontentloaded" });
-    await page.waitForURL((url) => url.pathname === destination.path, { timeout: 30_000 });
+    if (destination.label === "school student") {
+      await expect(schoolStudentHomeHeading).toBeVisible({ timeout: 30_000 });
+      await expect(schoolWorkspaceEntry).toBeVisible({ timeout: 20_000 });
+      await schoolWorkspaceEntry.click();
+      await expect(page).toHaveURL(/\\/school\\/student/);
+      await expect(page.getByRole("navigation", { name: "School learning sections" })).toBeVisible();
+    } else {
+      await page.waitForURL((url) => url.pathname === destination.path, { timeout: 30_000 });
+    }
     expect(unexpectedFinanceRoutes, "HR Director session restoration must not pass through a legacy Finance portal").toEqual([]);
     await expect(page.getByRole("heading").first()).toBeVisible({ timeout: 20_000 });
     expect(pageErrors, `Unexpected browser errors for ${destination.label} sign-in`).toEqual([]);
