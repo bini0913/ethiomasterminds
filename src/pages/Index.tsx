@@ -109,7 +109,7 @@ const Index: React.FC = () => {
         // other student. The School workspace is an additional destination,
         // not a replacement landing portal.
         setRoleRouteResolving(false);
-        if (loginMode === "parent") {
+        if (loginMode === "parent" && !hasSchoolRole("student")) {
           navigate("/parent-dashboard", { replace: true });
           return () => { cancelled = true; };
         }
