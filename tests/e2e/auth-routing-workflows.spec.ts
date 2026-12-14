@@ -100,6 +100,11 @@ for (const destination of loginDestinations) {
     await expect(page.getByRole("heading").first()).toBeVisible({ timeout: 20_000 });
     await expect.poll(async () => (await page.locator("body").innerText()).trim().length).toBeGreaterThan(40);
 
+    if (destination.label === "school student") {
+      // A stale parent-view preference must not override this account's
+      // permanent student school membership on session restoration.
+      await page.evaluate(() => window.localStorage.setItem("masterminds_login_mode", "parent"));
+    }
     await page.reload({ waitUntil: "domcontentloaded" });
     if (destination.label === "school student") {
       await expect(schoolStudentHomeHeading).toBeVisible({ timeout: 30_000 });
