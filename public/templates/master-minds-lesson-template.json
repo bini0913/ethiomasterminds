@@ -1,0 +1,48 @@
+{
+  "format": "master-minds-lesson",
+  "version": 1,
+  "metadata": {
+    "gradeLevel": 9,
+    "subject": "Physics",
+    "unitCode": "U1",
+    "unitTitle": "Replace with the exact published Unit 1 title",
+    "topicTitle": "Replace with the exact topic title in Master Minds",
+    "lessonTitle": "Replace with your lesson title",
+    "sequenceNumber": 1,
+    "learningObjectives": [
+      "Write one measurable learning objective.",
+      "Write another measurable learning objective."
+    ],
+    "estimatedMinutes": 35,
+    "sourceReference": "Add the textbook title and page or section reference."
+  },
+  "content": {
+    "schemaVersion": 2,
+    "format": "blocks",
+    "blocks": [
+      { "type": "heading", "text": "Introduction" },
+      { "type": "paragraph", "text": "Replace this paragraph with the lesson explanation." },
+      {
+        "type": "example",
+        "title": "Worked example",
+        "problem": "Write the question or problem.",
+        "reasoning": "Explain the reasoning in clear steps.",
+        "solution": "Show the solution.",
+        "answer": "State the final answer."
+      },
+      {
+        "type": "question",
+        "prompt": "Write a question to check student understanding.",
+        "options": [
+          { "id": "A", "text": "First option" },
+          { "id": "B", "text": "Second option" },
+          { "id": "C", "text": "Third option" },
+          { "id": "D", "text": "Fourth option" }
+        ],
+        "answerKey": "A",
+        "hint": "Give students a useful clue.",
+        "explanation": "Explain why the correct answer is correct."
+      }
+    ]
+  }
+}

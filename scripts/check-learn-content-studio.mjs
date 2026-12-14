@@ -9,6 +9,9 @@ const migration = read("../supabase/migrations/20261130110000_learn_curriculum_f
 const publicationMigration = read("../supabase/migrations/20261130120000_learn_published_content_snapshots.sql");
 const publicationAccessMigration = read("../supabase/migrations/20261130130000_learn_publication_access_hardening.sql");
 const lessonContract = read("../docs/learn-lesson-content-contract-v2.md");
+const lessonImport = read("../src/lib/learnLessonImport.ts");
+const lessonImportContract = read("../docs/learn-lesson-import-package.md");
+const lessonImportTemplate = read("../public/templates/master-minds-lesson-template.json");
 const lifecycleTest = read("../supabase/tests/learn_content_studio_role_lifecycle.test.sql");
 
 assert.ok(app.includes('path="/learn/studio"'), "Content Studio must have a route");
@@ -60,6 +63,16 @@ assert.ok(page.includes('item.entity_type !== "lesson" && item.created_by !== us
 assert.ok(page.includes('const readyToPublishLessons = lessons.filter((item) => item.status === "approved")'), "Admin must have a separate approved-to-publish queue");
 assert.ok(page.includes("adminLessonQueue.map") && page.includes("readyToPublishLessons.map") && page.includes("teacherCurriculumQueue.map"), "Teacher and Admin must have distinct role-aware queue panels");
 assert.ok(page.includes("contentSearch") && page.includes("statusFilter") && page.includes("Search by lesson, topic, subject or grade"), "Content libraries must support contextual search and status filtering");
+assert.ok(page.includes("parseLessonImportFile") && page.includes("handleImportFile"), "Content Studio must import prepared lesson files into the existing lesson editor");
+assert.ok(page.includes("Import lesson file") && page.includes("learn-lesson-import-file"), "Teacher and Admin workspaces must expose an accessible lesson file import action");
+assert.ok(page.includes("Submit to Admin") && page.includes("Import a lesson file"), "Imported lessons must continue through the normal draft and Admin review workflow");
+assert.ok(page.includes("Download lesson package template"), "The import dialog must provide the official package template");
+assert.ok(lessonImport.includes('parsed.format !== "master-minds-lesson"') && lessonImport.includes("validateBlocks"), "The importer must validate the package contract and supported lesson blocks");
+assert.ok(lessonImport.includes("MAX_FILE_BYTES") && lessonImport.includes("MAX_BLOCKS") && lessonImport.includes("answerKey"), "The importer must enforce file, block and answer-key validation");
+assert.ok(lessonImport.includes('["json", "md", "markdown", "txt"]'), "The importer must explicitly limit supported file extensions");
+assert.ok(lessonImportContract.includes('"format": "master-minds-lesson"') && lessonImportContract.includes("PDF and Word documents are not automatically parsed"), "The import contract must document its format and current file limitations");
+assert.ok(lessonImportTemplate.includes('"schemaVersion": 2') && lessonImportTemplate.includes('"answerKey"'), "The downloadable import template must use the current structured lesson schema");
+
 assert.ok(page.includes("contentContextFor") && page.includes("Updated") && page.includes("Version"), "Content cards must expose curriculum context, version and recency");
 assert.ok(page.includes("Submitted lessons are read-only during Admin review") && page.includes('type !== "lesson" && row.status === "in_review"'), "Admin must not edit a lesson submitted for approval");
 assert.ok(page.includes("needs a teacher author assigned before Admin can approve or reject it") && page.includes("row.status === \"in_review\" && row.created_by"), "Admin decisions must not be offered for unassigned lesson authors");
@@ -82,6 +95,7 @@ assert.ok(page.includes('Archive this content?') && page.includes('Archive conte
 assert.ok(!page.includes("window.confirm"), "Content Studio must not rely on browser-native confirmation popups");
 const browserWorkflowTest = read("../tests/e2e/learn-content-studio.spec.ts");
 assert.ok(browserWorkflowTest.includes("learn/studio") && browserWorkflowTest.includes("Review queue"), "Content Studio must have an authenticated browser workflow test");
+assert.ok(browserWorkflowTest.includes("LEARN_STUDIO_QA: lesson file import") && browserWorkflowTest.includes("setInputFiles") && browserWorkflowTest.includes('format: "master-minds-lesson"'), "Browser QA must import a real structured lesson package through the teacher workflow");
 assert.ok(browserWorkflowTest.includes('page.getByText("No lessons need a decision", { exact: true })'), "Admin lesson approval and rejection tests must assert the Admin-specific empty queue state");
 assert.ok(browserWorkflowTest.includes("ci-teacher@masterminds.test") && browserWorkflowTest.includes("ci-academic-director@masterminds.test") && browserWorkflowTest.includes("ci-admin@masterminds.test") && browserWorkflowTest.includes("ci-student@masterminds.test"), "Browser workflow must exercise separate author, reviewer, admin and student accounts");
 assert.ok(browserWorkflowTest.includes("1440") && browserWorkflowTest.includes("768") && browserWorkflowTest.includes("390"), "Content Studio browser QA must cover desktop, tablet and mobile viewports");
