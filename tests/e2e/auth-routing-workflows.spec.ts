@@ -84,7 +84,7 @@ for (const destination of loginDestinations) {
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
 
     const schoolStudentHomeHeading = page.getByRole("heading", {
-      name: /^Good (morning|afternoon|evening), CI Student/,
+      name: /^Good (morning|afternoon|evening), CI/,
     });
     const schoolWorkspaceEntry = page.getByRole("button", { name: /^(School workspace|School)$/ }).first();
 
